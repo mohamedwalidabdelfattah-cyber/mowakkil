@@ -4,11 +4,12 @@
 import { API_BASE } from '../config.js';
 import { saApiJson, setSAToken, clearSAToken } from '../api.js';
 import { esc, toast, fmtMoney, fmtDate } from '../ui.js';
-import { waLinkFor } from '../phone.js';
+import { waLinkFor, normalizePhone } from '../phone.js';
 import { mountFollowup } from './sa-followup.js';
 import { mountSources } from './sa-sources.js';
 import { mountAlerts } from './sa-alerts.js';
 import { mountLaws } from './sa-laws.js';
+import { toExcel } from '../exporter.js';
 
 let currentFilter = { search: '', plan: '', status: '', country: '' };
 // دولة المكتب (بتظهر كشارة جنب اسمه، وفيه فلتر بيها)
@@ -195,6 +196,7 @@ async function renderSABody() {
           <option value="expired">منتهي</option>
           <option value="cancelled">ملغي</option>
         </select>
+        <button class="btn btn-ghost" data-action="sa-export" style="margin-inline-start:auto" title="بيصدّر المكاتب اللي ظاهرة بالفلاتر الحالية">⬇️ تصدير للتليسيلز (Excel)</button>
       </div>
       <div id="sa-offices-list"></div>
     </div>
@@ -203,6 +205,7 @@ async function renderSABody() {
   host.querySelector('[data-action="sa-logout"]').addEventListener('click', doLogout);
   host.querySelector('[data-action="ai-health"]').addEventListener('click', runAiHealth);
   host.querySelector('[data-action="ai-reindex"]').addEventListener('click', runReindex);
+  host.querySelector('[data-action="sa-export"]').addEventListener('click', (e) => exportOfficesXlsx(e.currentTarget));
 
   const searchInput = host.querySelector('#sa-search');
   const planSelect = host.querySelector('#sa-filter-plan');
@@ -590,6 +593,86 @@ async function loadOffices() {
     });
   } catch (e) {
     el.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+  }
+}
+
+// ============================================================
+// ⬇️ تصدير المكاتب لفريق التليسيلز (Excel بالعربي، بنفس مُصدِّر باقي الشاشات)
+// ============================================================
+const EXPORT_PLAN = {
+  free: 'مجانية', starter: 'أساسية', pro: 'احترافية', plus: 'متقدمة',
+  lifetime_basic: 'تأسيس (مدى الحياة)', lifetime_pro: 'متكامل (مدى الحياة)',
+};
+const EXPORT_STATUS = { trial: 'تجربة', active: 'نشط', expired: 'منتهي', cancelled: 'ملغي' };
+
+// رقم دولي بـ + حسب دولة المكتب نفسه (مش دولة اللي بيصدّر)
+export function intlPhone(phone, officeCountry) {
+  const s = String(phone || '').trim();
+  if (!s) return '';
+  const d = s.replace(/\D/g, '');
+  if (officeCountry === 'SA' && !s.startsWith('+') && !d.startsWith('00')) {
+    if (/^966\d{8,9}$/.test(d)) return '+' + d;
+    if (/^0\d{8,9}$/.test(d)) return '+966' + d.slice(1);    // موبايل 05… أو أرضي 01…
+    if (/^5\d{8}$/.test(d)) return '+966' + d;
+  }
+  const n = normalizePhone(s);
+  return n ? '+' + n : '';
+}
+
+const dayTime = (s) => (s ? String(s).replace('T', ' ').slice(0, 16) : '');
+
+// الأعمدة بالترتيب اللي فريق المبيعات بيحتاجه: مين وإزاي نوصله، وبعدين وضعه واستخدامه
+export const EXPORT_COLUMNS = [
+  { label: 'رقم المكتب', value: o => o.id, type: 'number' },
+  { label: 'اسم المكتب', value: o => o.name_ar || o.name || '' },
+  { label: 'الدولة', value: o => (o.country === 'SA' ? 'السعودية' : 'مصر') },
+  { label: 'صاحب المكتب', value: o => o.owner_name || '' },
+  { label: 'موبايل صاحب المكتب', value: o => intlPhone(o.owner_phone, o.country) },
+  { label: 'رابط واتساب', value: o => { const p = intlPhone(o.owner_phone, o.country); return p ? 'https://wa.me/' + p.slice(1) : ''; } },
+  { label: 'إيميل صاحب المكتب', value: o => o.owner_email || '' },
+  { label: 'تليفون المكتب', value: o => intlPhone(o.office_phone, o.country) },
+  { label: 'إيميل المكتب', value: o => o.office_email || '' },
+  { label: 'الباقة', value: o => EXPORT_PLAN[o.sub_plan] || o.sub_plan || '' },
+  { label: 'حالة الاشتراك', value: o => EXPORT_STATUS[o.sub_status] || o.sub_status || '' },
+  { label: 'مرحلة التجربة', value: o => o.segment_label || '' },
+  { label: 'باقي على التجربة (يوم)', value: o => (o.days_left == null ? '' : Math.max(0, o.days_left)), type: 'number' },
+  { label: 'تاريخ التسجيل', value: o => o.created_at, type: 'date' },
+  { label: 'أيام من التسجيل', value: o => o.days_since_signup ?? '', type: 'number' },
+  { label: 'نهاية التجربة', value: o => o.trial_ends_at, type: 'date' },
+  { label: 'نهاية الاشتراك', value: o => o.expires_at, type: 'date' },
+  { label: 'المدفوع', value: o => o.amount_paid || 0, type: 'number' },
+  { label: 'المستخدمين', value: o => o.users_count ?? 0, type: 'number' },
+  { label: 'القضايا', value: o => o.cases_count ?? 0, type: 'number' },
+  { label: 'الموكلين', value: o => o.clients_count ?? 0, type: 'number' },
+  { label: 'آخر حركة', value: o => dayTime(o.last_activity_at) },
+  { label: 'آخر دخول', value: o => dayTime(o.last_login_at) },
+  { label: 'مصدر التسجيل', value: o => o.source_label || '' },
+  { label: 'الحملة', value: o => o.signup_campaign || '' },
+  { label: 'رسايل متابعة اتبعتت', value: o => o.sent_count ?? 0, type: 'number' },
+  { label: 'آخر رسالة متابعة', value: o => dayTime(o.last_sent_at) },
+  { label: 'المتابعة موقوفة', value: o => (o.stopped ? 'أيوه' : '') },
+  { label: 'ملاحظات المتابعة', value: o => o.note || '' },
+];
+
+async function exportOfficesXlsx(btn) {
+  const params = new URLSearchParams();
+  for (const k of ['search', 'plan', 'status', 'country']) if (currentFilter[k]) params.set(k, currentFilter[k]);
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ بيجهّز الملف…';
+  try {
+    const { rows } = await saApiJson('/api/superadmin/offices/export?' + params.toString());
+    if (!rows?.length) return toast('مفيش مكاتب مطابقة للفلاتر', 'bad');
+    await toExcel({
+      title: 'مكاتب مُوكِّل',
+      blocks: [{ type: 'table', columns: EXPORT_COLUMNS, rows }],
+    }, 'mowakkil-offices');
+    toast(`✅ اتصدّر ${rows.length} مكتب`, 'ok');
+  } catch (e) {
+    toast(e.message, 'bad');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
   }
 }
 

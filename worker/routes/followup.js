@@ -6,6 +6,7 @@
 import { ok, fail } from '../lib/response.js';
 import { toInt, safeJson, isStr } from '../lib/validation.js';
 import { SOURCE_LABELS } from '../lib/attribution.js';
+import { audit } from '../lib/audit.js';
 
 export const SEGMENTS = {
   not_started: 'مبدأش',
@@ -28,7 +29,75 @@ export const superadminRoutes = [
   { method: 'PATCH',  path: /^\/api\/superadmin\/followup-templates\/(\d+)$/,     handler: updateTemplate },
   { method: 'DELETE', path: /^\/api\/superadmin\/followup-templates\/(\d+)$/,     handler: deleteTemplate },
   { method: 'GET',    path: '/api/superadmin/signup-sources',                     handler: signupSources },
+  { method: 'GET',    path: '/api/superadmin/offices/export',                     handler: exportOffices },
 ];
+
+// ============================================================
+// تصدير المكاتب لفريق التليسيلز: كل مكتب بصاحبه وتليفونه واستخدامه وحالة متابعته
+// الفلاتر نفسها بتاعة تاب «المكاتب» (search / plan / status / country).
+// كل عدّ بـ GROUP BY مرة واحدة بدل استعلام لكل مكتب، عشان القراءة تفضل على قد عدد الصفوف.
+// ============================================================
+async function exportOffices({ env, url, request, superAdmin }) {
+  const search = (url.searchParams.get('search') || '').trim();
+  const plan = url.searchParams.get('plan');
+  const status = url.searchParams.get('status');
+  const country = url.searchParams.get('country');
+
+  let q = `SELECT o.id, o.name, o.name_ar, o.created_at, o.status AS office_status,
+            o.signup_source, o.signup_campaign,
+            COALESCE(oset.country, 'EG') AS country, oset.phone AS office_phone, oset.email AS office_email,
+            s.plan AS sub_plan, s.status AS sub_status, COALESCE(s.amount_paid, 0) AS amount_paid,
+            COALESCE(s.trial_ends_at, o.trial_ends_at) AS trial_ends_at, s.expires_at,
+            u.full_name AS owner_name, u.phone AS owner_phone, u.email AS owner_email,
+            COALESCE(uc.users_count, 0) AS users_count, uc.last_login_at,
+            COALESCE(cc.n, 0) AS cases_count, COALESCE(cl.n, 0) AS clients_count,
+            a.last_activity_at,
+            COALESCE(fl.n, 0) AS sent_count, fl.last_sent_at,
+            COALESCE(of.stopped, 0) AS stopped, of.note
+     FROM offices o
+     LEFT JOIN subscriptions s ON s.office_id = o.id
+     LEFT JOIN office_settings oset ON oset.office_id = o.id
+     LEFT JOIN (SELECT office_id, MIN(id) AS id FROM users WHERE role = 'admin' GROUP BY office_id) ow ON ow.office_id = o.id
+     LEFT JOIN users u ON u.id = ow.id
+     LEFT JOIN (SELECT office_id, COUNT(*) AS users_count, MAX(last_login_at) AS last_login_at FROM users GROUP BY office_id) uc ON uc.office_id = o.id
+     LEFT JOIN (SELECT office_id, COUNT(*) AS n FROM cases WHERE deleted_at IS NULL GROUP BY office_id) cc ON cc.office_id = o.id
+     LEFT JOIN (SELECT office_id, COUNT(*) AS n FROM clients WHERE deleted_at IS NULL GROUP BY office_id) cl ON cl.office_id = o.id
+     LEFT JOIN (SELECT office_id, MAX(created_at) AS last_activity_at FROM audit_log WHERE office_id IS NOT NULL GROUP BY office_id) a ON a.office_id = o.id
+     LEFT JOIN (SELECT office_id, COUNT(*) AS n, MAX(sent_at) AS last_sent_at FROM followup_log GROUP BY office_id) fl ON fl.office_id = o.id
+     LEFT JOIN office_followup of ON of.office_id = o.id
+     WHERE 1=1`;
+  const binds = [];
+  if (search) { q += ` AND (o.name LIKE ? OR o.name_ar LIKE ?)`; binds.push(`%${search}%`, `%${search}%`); }
+  if (plan)   { q += ` AND s.plan = ?`;   binds.push(plan); }
+  if (status) { q += ` AND s.status = ?`; binds.push(status); }
+  if (country === 'SA' || country === 'EG') { q += ` AND COALESCE(oset.country, 'EG') = ?`; binds.push(country); }
+  q += ` ORDER BY o.created_at DESC`;
+
+  const { results } = await env.DB.prepare(q).bind(...binds).all();
+  const now = new Date();
+  const rows = (results || []).map(o => {
+    const seg = classify(o, now);
+    // التقسيم (مبدأش/وقف/نشيط…) معناه للتجربة بس؛ المشترك بنقول حالته من الاشتراك
+    const inTrial = ['trial', 'expired'].includes(o.sub_status || o.office_status);
+    return {
+      ...o,
+      segment: inTrial ? seg.segment : null,
+      segment_label: inTrial ? SEGMENTS[seg.segment] : null,
+      days_since_signup: seg.days_since,
+      days_left: o.sub_status === 'trial' ? seg.days_left : null,
+      source_label: o.signup_source ? (SOURCE_LABELS[o.signup_source] || o.signup_source) : null,
+      stopped: !!o.stopped,
+    };
+  });
+
+  // تصدير بيانات تواصل → يتسجّل مين صدّر وإمتى وبأي فلاتر
+  await audit(env, {
+    action: 'offices_export', entity: 'super_admin', entity_id: superAdmin?.admin_id ?? null,
+    metadata: { count: rows.length, search: search || undefined, plan: plan || undefined, status: status || undefined, country: country || undefined },
+    request,
+  });
+  return ok(env, { rows, exported_at: now.toISOString() });
+}
 
 // ============================================================
 // مصادر التسجيل: كل مصدر/حملة/إعلان جاب كام تسجيل، وكام منهم بدأ يستخدم، وكام اشترك
