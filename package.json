@@ -21,8 +21,9 @@
     "esbuild@0.17.19": true,
     "esbuild@0.21.5": true,
     "workerd@1.20241230.0": true,
-    "workerd@1.20250718.0": true,
-    "sharp@0.33.5": true
+    "sharp@0.33.5": true,
+    "esbuild@0.28.2": true,
+    "workerd@1.20261019.1": true
   },
   "dependencies": {
     "aws4fetch": "^1.0.20",

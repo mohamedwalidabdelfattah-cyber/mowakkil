@@ -1,5 +1,5 @@
 # مُوكِّل — المرجع الشامل (نسخة مفصلة)
-**آخر تحديث:** 2026-11-24
+**آخر تحديث:** 2026-12-03
 **الغرض:** مرجع كامل لاستكمال العمل لو المحادثة قفلت
 
 > 👈 **لو مستعجل:** روح على آخر قسم في الملف «📘 الدليل الشامل — 2026-11-23». فيه كل اللي اتعمل بالشرح، والأوامر جاهزة للنسخ، والمهام اللي عليك.
@@ -11,7 +11,7 @@
 - **المنصة:** SaaS لإدارة مكاتب المحاماة (قضايا، موكلين، محاسبة، فواتير، بوابة موكل، AI).
 - **الوضع الحالي:** ✅ منشور وشغال على Cloudflare (Worker + Pages).
 - **الرابط الحي:** https://mowakkil-2026.pages.dev — بوابة الموكل: https://mowakkil-2026.pages.dev/client/
-- **المشروع على الجهاز:** `D:\Mohamed Walid\mowakkil`
+- **المشروع على الجهاز:** `D:\mowakkil` (الجهاز الجديد) و`D:\Mohamed Walid\mowakkil` (الجهاز القديم) — شوف «🖥️ الشغل على جهازين»
 - **GitHub (خاص/Private):** https://github.com/mohamedwalidabdelfattah-cyber/mowakkil — الفرع `master`
 - **المشروع:** HTML/CSS/JS عادي (Vanilla) + Cloudflare Worker (API) + D1 + KV + Vectorize + Backblaze B2.
 - **تطبيق أندرويد:** `web/downloads/mowakkil.apk` (التفاصيل في الدليل الشامل آخر الملف).
@@ -963,7 +963,7 @@ npx wrangler tail mowakkil-api --format pretty
 
 | إيه | فين |
 |---|---|
-| المشروع على جهازك | `D:\Mohamed Walid\mowakkil` |
+| المشروع على جهازك | `D:\mowakkil` (الجديد) — `D:\Mohamed Walid\mowakkil` (القديم) |
 | الموقع الحي | https://mowakkil-2026.pages.dev |
 | بوابة الموكل | https://mowakkil-2026.pages.dev/client/ |
 | الـ API (الـ Worker) | https://mowakkil-api.mohamed-walid-abdelfattah.workers.dev |
@@ -974,40 +974,41 @@ npx wrangler tail mowakkil-api --format pretty
 
 ## ٣) الأوامر اليومية (انسخ والصق)
 
-> ⚠️ على جهازك git مش متسجّل في PowerShell، فلازم نكتب مساره كامل: `& "C:\Program Files\Git\cmd\git.exe"`.
-> نفس الكلام لـ wrangler: `& "$env:APPDATA\npm\wrangler.cmd"`.
+> ⚠️ الأوامر مكتوبة لفولدر `D:\mowakkil`. على الجهاز القديم استبدله بـ `"D:\Mohamed Walid\mowakkil"`.
+> لو git مش متسجّل في PowerShell (الجهاز القديم)، اكتب `& "C:\Program Files\Git\cmd\git.exe" -c safe.directory=*` بدل `git`.
+> wrangler بيشتغل بـ `npx wrangler` من فولدر المشروع (بعد `npm install`).
 
 **ادخل فولدر المشروع (أول حاجة دايماً):**
 ```powershell
-cd "D:\Mohamed Walid\mowakkil"
+cd D:\mowakkil
 ```
 
 **شوف إيه اللي اتغير:**
 ```powershell
-& "C:\Program Files\Git\cmd\git.exe" -c safe.directory=* status
+git status
 ```
 
 **احفظ التعديلات (commit):**
 ```powershell
-& "C:\Program Files\Git\cmd\git.exe" -c safe.directory=* add -A
-& "C:\Program Files\Git\cmd\git.exe" -c safe.directory=* commit -m "وصف التعديل"
+git add -A
+git commit -m "وصف التعديل"
 ```
 
 **ارفع على GitHub:**
 ```powershell
-& "C:\Program Files\Git\cmd\git.exe" -c safe.directory=* push
+git push
 ```
 - أول مرة بتطلع نافذة تسجيل دخول GitHub. سجّل وارجع، والرفع بيكمل لوحده.
 - لو GitHub رفض الرفع وقال `Push cannot contain secrets`: ده معناه إن فيه باسورد أو رمز مكتوب في ملف. **متدوسش على رابط "allow"**. شيل الرمز من الملف الأول (الموضوع متشرح في قسم ٦).
 
 **انشر الـ API (الـ Worker) — بعد أي تعديل في فولدر `worker\`:**
 ```powershell
-& "$env:APPDATA\npm\wrangler.cmd" deploy
+npx wrangler deploy
 ```
 
 **انشر الموقع — بعد أي تعديل في فولدر `web\`:**
 ```powershell
-& "$env:APPDATA\npm\wrangler.cmd" pages deploy web --project-name=mowakkil-2026 --branch=production --commit-dirty=true
+npx wrangler pages deploy web --project-name=mowakkil-2026 --branch=production --commit-dirty=true
 ```
 - لازم `--branch=production` بالظبط، وإلا هيتنشر نسخة تجريبية مش الموقع الحقيقي.
 - مش محتاج تغيّر أي رقم كاش. التعديل بيوصل للناس على طول.
@@ -1020,21 +1021,21 @@ cd "D:\Mohamed Walid\mowakkil"
 
 **مرة واحدة بس — جهّز قاعدة البيانات المحلية (بنسحب الشكل من غير أي بيانات):**
 ```powershell
-cd "D:\Mohamed Walid\mowakkil"
-& "$env:APPDATA\npm\wrangler.cmd" d1 export mowakkil-db-v2 --remote --no-data --output schema-local.sql
-& "$env:APPDATA\npm\wrangler.cmd" d1 execute mowakkil-db-v2 --local --file schema-local.sql -y
+cd D:\mowakkil
+npx wrangler d1 export mowakkil-db-v2 --remote --no-data --output schema-local.sql
+npx wrangler d1 execute mowakkil-db-v2 --local --file schema-local.sql -y
 ```
 
 **كل مرة تجرب — افتح نافذتين PowerShell:**
 
 النافذة الأولى (السيرفر):
 ```powershell
-cd "D:\Mohamed Walid\mowakkil"; & "$env:APPDATA\npm\wrangler.cmd" dev --local --port 8787 --var "JWT_SECRET:local-test-only"
+cd D:\mowakkil; npx wrangler dev --local --port 8787 --var "JWT_SECRET:local-test-only"
 ```
 
 النافذة التانية (الموقع):
 ```powershell
-cd "D:\Mohamed Walid\mowakkil"; npx serve web -l 3000
+cd D:\mowakkil; npx serve web -l 3000
 ```
 
 بعدها افتح http://localhost:3000. الموقع وبوابة الموكل بيكلموا السيرفر المحلي لوحدهم لما يتفتحوا من localhost، والسيرفر المحلي على 8787. اعمل حساب تجريبي من صفحة التسجيل وجرّب براحتك.
@@ -1066,7 +1067,7 @@ cd "D:\Mohamed Walid\mowakkil"; npx serve web -l 3000
 
 ### بناء نسخة جديدة من التطبيق (لما تغيّر الاسم/الأيقونة/الألوان)
 ```powershell
-cd "D:\Mohamed Walid\mowakkil"
+cd D:\mowakkil
 powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Version 1.0.1
 ```
 - غيّر `1.0.1` لرقم أكبر من اللي قبله في كل مرة.
@@ -1149,7 +1150,7 @@ node seed-vectorize.mjs
 
 **الحالة (2026-11-23):** Gemini ✅ اتحفظ — Tavily ✅ اتحفظ — OpenRouter ✅ اتحفظ (النماذج المجانية `:free` بس، حوالي 50 طلب/يوم) — Groq ⏳ (الموقع مكانش بيعمل مفتاح، ومش ضروري).
 
-- شغّل الأوامر من فولدر المشروع: `cd "D:\Mohamed Walid\mowakkil"`.
+- شغّل الأوامر من فولدر المشروع: `cd D:\mowakkil`.
 - السكريبت بيجرّب المفتاح الأول، ولو اشتغل بيحفظه في Cloudflare. المفتاح **مش بيتكتب في أي ملف**.
 - **متبعتش المفتاح في أي شات.** لو حصل، امسحه من موقع المزود واعمل واحد جديد.
 - مفيش أي سكريبت بيدخل بإيميلك وباسوردك. ده ممنوع عند Google وممكن يقفل حسابك، ومش محتاجه لأن المفاتيح مش بتنتهي.
@@ -2856,24 +2857,81 @@ node seed-vectorize.mjs
   - يجيب النص النهائي لقانون العمل (الجريدة الرسمية العدد 18 في 3/5/2025).
   - يضغط «🔍 فهرسة» للقوانين الـ 8.
 
+## ٧.٦١) قراءة القوانين: بدائل لما Gemini يوصل للحد (2026-11-28) — commit `ca71c60`
+
+- **السيرفر (`worker/routes/laws-admin.js`):** الترتيب بقى Gemini Flash-Lite ← Gemini Flash ← NVIDIA Nemotron VL ← Gemma 4 من OpenRouter.
+  - رد `RECITATION` من Gemini (رفض نسخ نص منشور) ← بيعيد الطلب ويطلب النص سطور JSON.
+  - لو كلهم وصلوا للحد ← بيرجع 429 ومعاه `retry_after`.
+- **الموقع (`law-extract.js` + `api.js`):** الصفحة اللي بتفشل بيستنى ويعيدها لحد 4 مرات بدل ما يقف، وصورة الصفحة بقت JPEG أصغر.
+- **النشر:** السيرفر نسخة `5f140fa7` (2026-11-28 19:55) والموقع.
+
+## ٧.٦٢) قراءة القوانين: إعادة الصفحات اللي حوالين الفجوات بس (2026-11-28) — commit `fc4b78e`
+
+- **علامات الصفحات:** النص المقروء بالذكاء الاصطناعي فيه علامة لكل صفحة، و`law-splitter.js` بيربط كل فجوة في ترقيم المواد بالصفحات اللي حواليها.
+- **زرار جديد في «📚 القوانين» (`sa-laws.js`):** بيعيد قراءة صفحات الفجوات بس بـ Flash الأول، وبيحتفظ بالنتيجة الأحسن من القديمة والجديدة.
+- **ترويسة الجريدة الرسمية:** بتتشال لحد السنة بس، فعنوان المادة لو على نفس السطر مبيضيعش. والـ prompt بقى بيأكد على أول عنوان مادة تحت الترويسة.
+- **النشر:** السيرفر نسخة `8fc712b6` (2026-11-28 20:18) والموقع.
+- **فاضل على صاحب المشروع (زي ٧.٦٠):**
+  1. يقرا الإجراءات الجنائية 174/2025 بالذكاء الاصطناعي، ولو طلعت فجوات يستخدم زرار إعادة صفحات الفجوات، وبعدين يضيفه («بيلغي: قانون الاجراءات»).
+  2. يجيب النص النهائي لقانون العمل (الجريدة الرسمية العدد 18 في 3/5/2025).
+  3. يضغط «🔍 فهرسة» للقوانين الـ 8.
+
+## ٧.٦٣) الشغل على جهازين (2026-12-03)
+
+- المشروع اتنسخ من GitHub على جهاز تاني في `D:\mowakkil`. الجهاز القديم كان فيه `D:\Mohamed Walid\mowakkil`.
+- **الأوامر في الملف ده بقت شغالة على الجهازين:** بتتشغل من فولدر المشروع (أياً كان مكانه) وبتستخدم `npx wrangler` (نسخة المشروع نفسه) بدل مسار wrangler على جهاز معين.
+- `.claude/launch.json` بقى من غير مسار مستخدم معين.
+- `allowScripts` في `package.json`: اتضافت موافقة على `esbuild@0.28.2` و`workerd@1.20261019.1` (لازمين للـ build و`wrangler dev`).
+- خطوات تجهيز أي جهاز ونقل الملفات اللي مش على GitHub في قسم «🖥️ الشغل على جهازين» تحت.
+
+## 🖥️ الشغل على جهازين
+
+### تجهيز جهاز جديد (مرة واحدة)
+```powershell
+cd D:\
+git clone https://github.com/mohamedwalidabdelfattah-cyber/mowakkil.git
+cd mowakkil
+npm install
+npx wrangler login
+```
+- لو npm قال إن `esbuild` أو `workerd` محتاجين موافقة: `npm install-scripts approve esbuild` و`npm install-scripts approve workerd` وبعدين `npm rebuild esbuild workerd`.
+- لو git مش متسجّل في PowerShell (زي الجهاز القديم)، اكتب `& "C:\Program Files\Git\cmd\git.exe"` بدل `git`.
+
+### الملفات اللي مش على GitHub — انقلها بإيدك (فلاشة أو Drive خاص)
+| الملف | مكانه في فولدر المشروع | لازم؟ |
+|---|---|---|
+| `PROGRESS.secrets.md` | جنب `PROGRESS.md` | ✅ (الباسوردات وSETUP_KEY) |
+| `android\mowakkil-release.keystore` + `android\KEYSTORE-SECRETS.txt` | `android\` | ✅ لو هتبني APK |
+| `backups\` | فولدر المشروع | مهم (فيه نسخة مفتاح أندرويد ونسخ قاعدة البيانات) |
+| `laws-inbox\` | فولدر المشروع | لو هتكمّل قراءة القوانين |
+| `.dev.vars` | فولدر المشروع | لو موجود عندك |
+
+⚠️ **متحطش الملفات دي في git، ولا تبعتها في أي شات.**
+
+### كل مرة تقعد على جهاز
+1. **قبل ما تبدأ:** `git pull`، عشان تاخد شغل الجهاز التاني.
+2. **قبل ما تقوم:** `git add -A` ← `git commit -m "…"` ← `git push`.
+3. **متشتغلش على الجهازين في نفس الوقت من غير push.** لو نسيت ولقيت تعارض، ابعت لـ Claude رسالة git كاملة قبل ما تعمل أي حاجة.
+4. السيرفر والموقع وقاعدة البيانات واحدة للجهازين (على Cloudflare). أي `deploy` من أي جهاز بيغيّر الموقع الحقيقي، فاعمل `git pull` الأول عشان متنشرش نسخة قديمة.
+
 ## ٨) لو حاجة باظت — ارجع لنسخة سابقة
 
 **الموقع:** من لوحة Cloudflare → Workers & Pages → mowakkil-2026 → Deployments → اختار نسخة قديمة → «Rollback».
 
 **الـ API (الـ Worker):**
 ```powershell
-cd "D:\Mohamed Walid\mowakkil"; & "$env:APPDATA\npm\wrangler.cmd" rollback
+cd D:\mowakkil; npx wrangler rollback
 ```
 
 **الكود على جهازك (يرجّع آخر commit ويمسح التعديلات اللي ماتحفظتش):**
 ```powershell
-& "C:\Program Files\Git\cmd\git.exe" -c safe.directory=* reset --hard HEAD
+git reset --hard HEAD
 ```
 ⚠️ الأمر ده بيمسح أي تعديل ماتعملوش commit، فاتأكد الأول.
 
 ## ٩) جملة الاستكمال لو فتحت محادثة جديدة
 
-> «أنا بكمّل مشروع مُوكِّل في `D:\Mohamed Walid\mowakkil`. اقرأ ملف `PROGRESS.md`، وخصوصاً آخر قسم «📘 الدليل الشامل — 2026-11-23». الكود على GitHub الخاص، والباسوردات في `PROGRESS.secrets.md` على الجهاز بس، فمتطلبهاش مني.»
+> «أنا بكمّل مشروع مُوكِّل في `D:\mowakkil` (أو `D:\Mohamed Walid\mowakkil` على الجهاز القديم). اعمل `git pull` الأول. اقرأ ملف `PROGRESS.md`، وخصوصاً آخر قسم «📘 الدليل الشامل — 2026-11-23». الكود على GitHub الخاص، والباسوردات في `PROGRESS.secrets.md` على الجهاز بس، فمتطلبهاش مني.»
 
 ---
 

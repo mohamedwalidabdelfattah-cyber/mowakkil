@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "api",
-      "runtimeExecutable": "C:\\Users\\dell\\AppData\\Roaming\\npm\\wrangler.cmd",
-      "runtimeArgs": ["dev", "--remote", "--port", "8787"],
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\npx.cmd",
+      "runtimeArgs": ["wrangler", "dev", "--remote", "--port", "8787"],
       "port": 8787
     },
     {
