@@ -35,6 +35,7 @@ import * as analyzeRoutes         from './routes/analyze.js';
 import * as chatRoutes            from './routes/chat.js';  // ✅ جديد
 import * as teamRoutes            from './routes/team.js';
 import * as followupRoutes        from './routes/followup.js';
+import * as devEvalRoutes         from './routes/dev-eval.js';
 import { getAccess, permissionFor, can, canAccessCase } from './lib/permissions.js';
 import { isAiRequest, checkAiQuota, recordAiUse } from './lib/ai-quota.js';
 import { ensureFinanceRepaired } from './services/finance-repair.js';
@@ -46,6 +47,7 @@ const PUBLIC_ROUTES = [
   ...clientPortalRoutes.publicRoutes,
   ...subscriptionRoutes.publicRoutes,
   ...paymentRequestsRoutes.publicRoutes,
+  ...devEvalRoutes.publicRoutes,      // اختبار جودة الذكاء الاصطناعي — 404 في الإنتاج (محتاج AI_EVAL_KEY)
 ];
 
 const SUPERADMIN_ROUTES = [
