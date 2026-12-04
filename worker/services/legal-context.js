@@ -255,7 +255,9 @@ export async function buildLegalContext(env, {
   }
   const playbooks = ids.map(getPlaybook).filter(Boolean);
 
-  const lawNames = [...new Set(playbooks.flatMap(p => p.lawKeys).map(k => LAWS[k]?.db).filter(Boolean))];
+  // القضايا الجنائية: الإجراءات الجنائية دايماً معاها (المواعيد، الصلح، البطلان، الحبس الاحتياطي)
+  const lawKeys = playbooks.flatMap(p => p.branch === 'criminal' ? [...p.lawKeys, 'crimproc'] : p.lawKeys);
+  const lawNames = [...new Set(lawKeys.map(k => LAWS[k]?.db).filter(Boolean))];
   const core = await coreArticles(env, playbooks);
   const exclude = new Set(core.map(a => String(a.id)));
 

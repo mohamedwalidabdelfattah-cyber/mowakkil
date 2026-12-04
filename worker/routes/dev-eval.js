@@ -32,6 +32,20 @@ async function aiEval({ request, env }) {
 
   // البحث القانوني وتوليد المستند (بعد التعديل) — للتجربة السريعة
   if (b.mode === 'search') return json(await legalSearch(env, b.query || facts, { country: 'EG' }));
+  // فهرسة مواد اتضافت من سطر الأوامر (wrangler d1) بنطاق ids — نفس شكل reindexLaws في superadmin.js
+  if (b.mode === 'index') {
+    const from = Number(b.from_id) || 0, to = Number(b.to_id) || 0;
+    const { results } = await env.DB.prepare(
+      `SELECT id, law_name, article_number, article_text, country FROM law_articles WHERE id BETWEEN ? AND ? ORDER BY id LIMIT 25`
+    ).bind(from, to).all();
+    if (!results?.length) return json({ done: true, indexed: 0 });
+    const emb = await env.AI.run('@cf/baai/bge-m3', { text: results.map(a => `${a.law_name} - ${a.article_number}: ${a.article_text}`.slice(0, 2000)) });
+    await env.VECTORIZE.upsert(results.map((a, i) => ({
+      id: String(a.id), values: emb.data[i],
+      metadata: { law_name: String(a.law_name || '').slice(0, 200), article_number: String(a.article_number || '').slice(0, 100), country: a.country || 'EG' },
+    })));
+    return json({ indexed: results.length, last_id: results[results.length - 1].id });
+  }
   if (b.mode === 'doc') return json(await generateDocument(env, { doc_type: b.doc_type || 'مذكرة دفاع', facts, parties: b.parties || '', route, country: 'EG' }));
 
   // قبل: نفس البحث القديم (نص طويل + تلميحات المهارة العامة)
