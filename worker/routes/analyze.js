@@ -3,8 +3,8 @@ import { ok, fail, cors } from '../lib/response.js';
 import { requireFeature } from '../middleware/feature-gate.js';
 import { extractJson } from '../lib/json-extract.js';
 import { chatCompletion } from '../services/llm.js';
-import { findRelevantArticles } from '../services/legal-search.js';
 import { getSkill, formatSkill, GENERAL_METHOD } from '../services/legal-skills.js';
+import { buildLegalContext, STRICT_RULES, findOffTopic, offTopicFeedback, contextMeta } from '../services/legal-context.js';
 import { getCaseDocumentsText } from '../services/doc-text.js';
 import { toInt } from '../lib/validation.js';
 import { canAccessCase } from '../lib/permissions.js';
@@ -26,7 +26,7 @@ export const routes = [
   { method: 'GET',  path: /^\/api\/cases\/(\d+)\/analyses$/, handler: listCaseAnalyses },
 ];
 
-async function runJsonPrompt(env, system, prompt, maxTokens = 3000, { route = 'any', masker = null } = {}) {
+export async function runJsonPrompt(env, system, prompt, maxTokens = 3000, { route = 'any', masker = null } = {}) {
   const { message, provider } = await chatCompletion(env, {
     route,
     masker,
@@ -79,7 +79,7 @@ async function saveAnalysis(env, { officeId, userId, type, title, input, result,
 // Prompts (تحليل استراتيجي)
 // ============================================================
 
-const SYSTEM_PROMPT = `أنت مستشار قانوني مصري خبير، بتفكر زي محامٍ شاطر مش زي روبوت.
+export const SYSTEM_PROMPT = `أنت مستشار قانوني مصري خبير، بتفكر زي محامٍ شاطر مش زي روبوت.
 - بتحلل النصوص القانونية وتستنتج منها إجابات عملية.
 - بتربط المواد القانونية ببعضها لو ده يخدم الإجابة.
 - بتبين للمستخدم إيه اللي في صالحه وإيه اللي ضده.
@@ -277,8 +277,26 @@ async function runAnalysis({ env, officeId, userId, request, access, authUser },
   try {
     const masker = createMasker({ names: String(b.party_names || '').split(/[,،\n]/) });
     const country = await officeCountry(env, officeId);
-    ({ result, provider } = await runJsonPrompt(env, localizeLegalPrompt(SYSTEM_PROMPT, country), `${PROMPTS[type]}\n\nالنص:\n${text}`, 3000,
-      { route: routeFor(privacy.mode), masker }));
+    const route = routeFor(privacy.mode);
+    // تحليل قضية من نص ملصوق: نفس منظومة «افهم القضية الأول» (مهارة + مواد مركّزة + حدود الموضوع)
+    let system = localizeLegalPrompt(SYSTEM_PROMPT, country);
+    let prompt = `${PROMPTS[type]}\n\nالنص:\n${text}`;
+    let ctx = null;
+    if (type === 'case') {
+      ctx = await buildLegalContext(env, { caseType: String(b.case_type || ''), text: text.slice(0, 4000), country, route, masker });
+      system = localizeLegalPrompt(`${SYSTEM_PROMPT}\n\n${GENERAL_METHOD}${ctx.skillText ? '\n\n' + ctx.skillText : ''}\n\n${STRICT_RULES}`, country);
+      prompt = localizeLegalPrompt(`${prompt}\n\nالمواد القانونية من قاعدة البيانات:\n${ctx.articlesText}`, country);
+    }
+    ({ result, provider } = await runJsonPrompt(env, system, prompt, 3000, { route, masker }));
+    if (ctx) {
+      const issues = findOffTopic(result, ctx);
+      if (issues.length) {
+        ({ result, provider } = await runJsonPrompt(env, system, `${prompt}\n\n${offTopicFeedback(issues)}`, 3000, { route, masker }));
+        const left = findOffTopic(result, ctx);
+        if (left.length) result._off_topic = left.map(i => i.label);
+      }
+      result._legal = contextMeta(ctx);
+    }
     const checked = await verifyResult(env, result, { country });
     result = checked.result;
     result._citations = checked.summary;
@@ -308,7 +326,7 @@ async function runAnalysis({ env, officeId, userId, request, access, authUser },
 // ============================================================
 // تحليل قضية محفوظة (زر "تحليل بالذكاء الاصطناعي" في تفاصيل القضية)
 // ============================================================
-const CASE_ANALYSIS_PROMPT = `حلل القضية التالية تحليلاً قانونياً استراتيجياً كمحامٍ مصري متخصص، مستخدماً "المهارة القانونية" و"المواد القانونية من قاعدة البيانات" المرفقة.
+export const CASE_ANALYSIS_PROMPT = `حلل القضية التالية تحليلاً قانونياً استراتيجياً كمحامٍ مصري متخصص، مستخدماً "المهارة القانونية" و"المواد القانونية من قاعدة البيانات" المرفقة.
 
 أرجع JSON فقط بالشكل ده (بالعربية الفصحى، وكل عنصر محدد ومرتبط بوقائع القضية، مش كلام عام):
 {
@@ -379,12 +397,14 @@ async function analyzeSavedCase({ request, env, officeId, userId, params }) {
   }
 
   const skill = getSkill(caseType);
-  const searchQuery = [caseType, facts, requests, docText.slice(0, 1500), readable[0]?.text.slice(0, 1500)]
-    .filter(Boolean).join(' ').slice(0, 2500);
-  // مواد دولة المكتب بس (المكتب السعودي: الأنظمة السعودية، ومن غير تلميحات القوانين المصرية)
   const country = await officeCountry(env, officeId);
-  const { articles, method } = await findRelevantArticles(env, searchQuery,
-    country === 'SA' ? { topK: 8, country: 'SA' } : { lawHints: skill.lawHints, topK: 8, country: 'EG' });
+  const route = routeFor(privacy.mode);
+  // أسماء الأطراف اللي بنعرفها بتتخفي قبل ما النص يطلع لأي نموذج
+  const masker = createMasker({ names: [c.client_name, ...opponent.split(/[,،\n]/)] });
+  // «افهم القضية الأول»: المهارة التفصيلية من نوع القضية والوقائع، ثم مواد مركّزة من قوانينها بس
+  const factsForContext = [facts, requests, docText.slice(0, 2000), readable[0]?.text.slice(0, 2000)]
+    .filter(Boolean).join('\n').slice(0, 5000);
+  const ctx = await buildLegalContext(env, { caseType, text: factsForContext, country, route, masker });
 
   const caseBlock = `بيانات القضية:
 - رقم القضية: ${c.case_number || '—'}
@@ -404,19 +424,21 @@ ${(docs || []).length ? `المستندات المرفقة بالملف:\n${docs
 ${attachedText ? `نصوص مستندات القضية (مستخرجة من المرفقات — اعتمد عليها في الأسماء والتواريخ والمبالغ والطلبات):\n${attachedText}\n` : ''}
 ${docText ? `نص مستند لصقه المحامي:\n${docText}\n` : ''}`;
 
-  const articlesBlock = articles.length
-    ? articles.map((a, i) => `[${i + 1}] ${a.law_name}${a.law_number ? ' (' + a.law_number + ')' : ''} — ${a.article_number}:\n${a.article_text}`).join('\n\n')
-    : '(لم يتم العثور على مواد مطابقة في قاعدة البيانات — اعتمد على المهارة القانونية واذكر "(يُراجع النص)" بجانب أي رقم مادة)';
-
-  const system = localizeLegalPrompt(`${SYSTEM_PROMPT}\n\n${GENERAL_METHOD}\n\n${formatSkill(skill)}`, country);
-  const prompt = localizeLegalPrompt(`${CASE_ANALYSIS_PROMPT}\n\n${caseBlock}\n\nالمواد القانونية من قاعدة البيانات:\n${articlesBlock}`, country);
-
-  // أسماء الأطراف اللي بنعرفها بتتخفي قبل ما النص يطلع لأي نموذج
-  const masker = createMasker({ names: [c.client_name, ...opponent.split(/[,،\n]/)] });
+  // المهارة التفصيلية لو اتعرفت، وإلا المهارة العامة لنوع القضية
+  const skillText = ctx.skillText || formatSkill(skill);
+  const system = localizeLegalPrompt(`${SYSTEM_PROMPT}\n\n${GENERAL_METHOD}\n\n${skillText}\n\n${STRICT_RULES}`, country);
+  const prompt = localizeLegalPrompt(`${CASE_ANALYSIS_PROMPT}\n\n${caseBlock}\n\nالمواد القانونية من قاعدة البيانات:\n${ctx.articlesText}`, country);
 
   let result, provider;
   try {
-    ({ result, provider } = await runJsonPrompt(env, system, prompt, 4000, { route: routeFor(privacy.mode), masker }));
+    ({ result, provider } = await runJsonPrompt(env, system, prompt, 4000, { route, masker }));
+    // مراجعة ذاتية: لو الرد خرج عن موضوع القضية (مخدرات في قضية ضرب مثلاً) → إعادة مرة واحدة بتنبيه محدد
+    const issues = findOffTopic(result, ctx);
+    if (issues.length) {
+      ({ result, provider } = await runJsonPrompt(env, system, `${prompt}\n\n${offTopicFeedback(issues)}`, 4000, { route, masker }));
+      const left = findOffTopic(result, ctx);
+      if (left.length) result._off_topic = left.map(i => i.label);
+    }
   } catch (e) {
     console.error('case analysis failed:', e.message);
     return fail(env, 'فشل التحليل: ' + e.message, 503);
@@ -428,10 +450,9 @@ ${docText ? `نص مستند لصقه المحامي:\n${docText}\n` : ''}`;
   result._meta = {
     citations: checked.summary,
     privacy: { mode: privacy.mode, masked: masker.count },
-    skill: skill.title,
-    articles_found: articles.length,
-    search_method: method,
-    sources: articles.map(a => `${a.law_name} — ${a.article_number}`),
+    skill: ctx.playbooks[0]?.title || skill.title,
+    ...contextMeta(ctx),
+    search_method: ctx.method,
     documents: attached.map(d => ({ file_name: d.file_name, read: Boolean(d.text), chars: d.text.length, error: d.error || null })),
   };
 

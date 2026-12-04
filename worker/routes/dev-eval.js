@@ -1,0 +1,74 @@
+// worker/routes/dev-eval.js
+// اختبار جودة الذكاء الاصطناعي (قبل/بعد) — للتطوير بس.
+// شغال بس لو AI_EVAL_KEY متحط كـ var وقت التشغيل المحلي (wrangler dev --var AI_EVAL_KEY:...)،
+// وفي الإنتاج المتغير مش موجود فالمسار بيرجع 404 كأنه مش موجود. مفيش أي حفظ في قاعدة البيانات.
+import { json } from '../lib/response.js';
+import { findRelevantArticles, legalSearch, generateDocument } from '../services/legal-search.js';
+import { getSkill, formatSkill, GENERAL_METHOD } from '../services/legal-skills.js';
+import { buildLegalContext, STRICT_RULES, findOffTopic, offTopicFeedback, contextMeta } from '../services/legal-context.js';
+import { runJsonPrompt, SYSTEM_PROMPT, CASE_ANALYSIS_PROMPT } from './analyze.js';
+import { TOPICS } from '../services/legal-playbooks.js';
+import { normalizeAr } from '../lib/citations.js';
+
+export const publicRoutes = [
+  { method: 'POST', path: '/api/dev/ai-eval', handler: aiEval },
+];
+
+const list = arts => arts.map(a => `${a.law_name} — ${a.article_number}${a.score ? ` (${a.score})` : ''}`);
+const topicsIn = (obj, keys) => {
+  const t = normalizeAr(JSON.stringify(obj || '')).toLowerCase();
+  return keys.filter(k => TOPICS[k]?.re.test(t));
+};
+
+async function aiEval({ request, env }) {
+  const key = env.AI_EVAL_KEY;
+  if (!key || request.headers.get('x-eval-key') !== key) return json({ error: 'Not found' }, 404);
+  const b = await request.json();
+  const caseType = String(b.caseType || '');
+  const facts = String(b.facts || '');
+  const route = b.route || 'balanced';
+  const mustNot = Array.isArray(b.mustNot) ? b.mustNot : [];
+  const out = { name: b.name };
+
+  // البحث القانوني وتوليد المستند (بعد التعديل) — للتجربة السريعة
+  if (b.mode === 'search') return json(await legalSearch(env, b.query || facts, { country: 'EG' }));
+  if (b.mode === 'doc') return json(await generateDocument(env, { doc_type: b.doc_type || 'مذكرة دفاع', facts, parties: b.parties || '', route, country: 'EG' }));
+
+  // قبل: نفس البحث القديم (نص طويل + تلميحات المهارة العامة)
+  const skill = getSkill(caseType);
+  const oldQ = [caseType, facts].filter(Boolean).join(' ').slice(0, 2500);
+  const old = await findRelevantArticles(env, oldQ, { lawHints: skill.lawHints, topK: 8, country: 'EG' });
+  out.before = { method: old.method, articles: list(old.articles) };
+
+  // بعد: افهم القضية الأول
+  const ctx = await buildLegalContext(env, { caseType, text: facts, country: 'EG', route });
+  out.after = { ...contextMeta(ctx), ids: ctx.ids, forbidden: ctx.forbidden, articles: list(ctx.articles) };
+
+  if (b.full) {
+    const caseBlock = `بيانات القضية:\n- نوع القضية: ${caseType || 'غير محدد'}\n\nالوقائع كما رواها المحامي:\n${facts}`;
+    const t0 = Date.now();
+    if (b.old) {
+      const oldArts = old.articles.map((a, i) => `[${i + 1}] ${a.law_name} — ${a.article_number}:\n${a.article_text}`).join('\n\n');
+      try {
+        const r = await runJsonPrompt(env, `${SYSTEM_PROMPT}\n\n${GENERAL_METHOD}\n\n${formatSkill(skill)}`,
+          `${CASE_ANALYSIS_PROMPT}\n\n${caseBlock}\n\nالمواد القانونية من قاعدة البيانات:\n${oldArts}`, 4000, { route });
+        out.before.provider = r.provider;
+        out.before.result = r.result;
+        out.before.off_topic = topicsIn(r.result, mustNot);
+      } catch (e) { out.before.error = e.message; }
+    }
+    try {
+      const system = `${SYSTEM_PROMPT}\n\n${GENERAL_METHOD}\n\n${ctx.skillText || formatSkill(skill)}\n\n${STRICT_RULES}`;
+      const prompt = `${CASE_ANALYSIS_PROMPT}\n\n${caseBlock}\n\nالمواد القانونية من قاعدة البيانات:\n${ctx.articlesText}`;
+      let r = await runJsonPrompt(env, system, prompt, 4000, { route });
+      const issues = findOffTopic(r.result, ctx);
+      out.after.retried = issues.map(i => i.label);
+      if (issues.length) r = await runJsonPrompt(env, system, `${prompt}\n\n${offTopicFeedback(issues)}`, 4000, { route });
+      out.after.provider = r.provider;
+      out.after.result = r.result;
+      out.after.off_topic = topicsIn(r.result, mustNot);
+    } catch (e) { out.after.error = e.message; }
+    out.ms = Date.now() - t0;
+  }
+  return json(out);
+}

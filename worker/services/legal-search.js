@@ -4,6 +4,11 @@ import { completeText } from './llm.js';
 import { createMasker } from '../lib/redact.js';
 import { localizeLegalPrompt } from '../lib/country.js';
 import { verifyText, annotate, summarize, summaryText } from '../lib/citations.js';
+import { buildLegalContext, STRICT_RULES, findOffTopic, offTopicFeedback, contextMeta } from './legal-context.js';
+import { getDrafting } from './legal-playbooks.js';
+
+// نوع القضية من سطر «نوع القضية: ...» في بيانات القضية المربوطة بالمستند
+const caseTypeFromContext = ctx => ((String(ctx || '').match(/نوع القضية:\s*([^\n]+)/) || [])[1] || '').replace('—', '').trim();
 
 // مراجعة الأسانيد في أي نص طالع من الذكاء الاصطناعي
 async function withCitationCheck(env, text, country) {
@@ -107,12 +112,6 @@ export async function findRelevantArticles(env, query, { lawHints = [], topK = 8
   return { method: 'keyword', articles: rows.map(a => ({ ...a, article_text: trimArticle(a.article_text) })) };
 }
 
-const UNSUPPORTED_TOPICS = [
-  'زواج', 'طلاق', 'خلع', 'نفقة', 'حضانة', 'ميراث', 'وصية',
-  'أحوال شخصية', 'عقد زواج', 'عرفي', 'مهر', 'عدة', 'نسب',
-  'رؤية', 'حضانة أطفال', 'ولاية', 'وصاية', 'قوامة',
-];
-
 export async function legalSearch(env, query, { country = 'EG' } = {}) {
   const safeQuery = String(query).slice(0, 500);
 
@@ -154,99 +153,44 @@ ${context}
     }
   }
 
-  const lowerQuery = safeQuery.toLowerCase();
-  const unsupportedTopic = UNSUPPORTED_TOPICS.find(t => lowerQuery.includes(t));
-
-  if (unsupportedTopic) {
-    return {
-      answer: `⚠️ **تنبيه مهم:**\n\nالنظام الحالي بيغطي **القوانين المدنية والجنائية والتجارية والإدارية**، لكنه **مش بيغطي الأحوال الشخصية** (الزواج، الطلاق، النفقة، الحضانة، الميراث، إلخ).\n\nعشان تحلل "${safeQuery}" بشكل دقيق، محتاج ترجع لـ:\n\n1. **قانون الأحوال الشخصية** رقم 25 لسنة 1920 وتعديلاته.\n2. **قانون الأحوال الشخصية للمسيحيين** (لو الأطراف مسيحيين).\n3. **الفتاوى الشرعية** من دار الإفتاء المصرية أو الأزهر.\n4. **استشارة محامٍ متخصص** في الأحوال الشخصية.\n\n**ملحوظة:** الزواج العرفي له أحكام خاصة في القانون المصري، ومحتاج نصوص شرعية + قانونية دقيقة.`,
-      sources: [],
-      warning: 'unsupported_topic',
-    };
-  }
-
-  let queryEmbedding;
+  // مصر: «افهم السؤال الأول» — مهارة الموضوع + مواد مركّزة من قوانينه بس + حدود الموضوع
+  let ctx;
   try {
-    const aiResponse = await env.AI.run('@cf/baai/bge-m3', { text: [safeQuery] });
-    queryEmbedding = aiResponse.data[0];
+    ctx = await buildLegalContext(env, { text: safeQuery, country: 'EG', route: 'any' });
   } catch (e) {
-    console.error('Embedding failed:', e.message);
+    console.error('legal context failed:', e.message);
     return fallbackSearch(env, safeQuery);
   }
-
-  let vectorResults;
-  try {
-    vectorResults = await env.VECTORIZE.query(queryEmbedding, { 
-      topK: 15,
-      returnMetadata: 'none' 
-    });
-  } catch (e) {
-    console.error('Vectorize query failed:', e.message);
-    return fallbackSearch(env, safeQuery);
-  }
-
-  if (!vectorResults.matches || vectorResults.matches.length === 0) {
-    return fallbackSearch(env, safeQuery);
-  }
-
-  const THRESHOLD = 0.5;
-  const filteredMatches = vectorResults.matches.filter(m => (m.score ?? 0) >= THRESHOLD);
-
-  if (filteredMatches.length === 0) {
-    console.warn('No relevant matches above threshold');
-    return {
-      answer: `⚠️ **مفيش نصوص قانونية قريبة من السؤال ده في الداتابيز.**\n\nالنظام بيغطي القوانين المدنية والجنائية والتجارية فقط. عشان تحلل "${safeQuery}" بشكل دقيق:\n\n1. استخدم **بوابة التشريعات المصرية** الرسمية.\n2. ارجع لـ **القانون المختص** مباشرة.\n3. استشر **محامٍ متخصص**.\n\nممكن أعيد صياغة السؤال بشكل أوضح لو تحب.`,
-      sources: [],
-      warning: 'no_relevant_results',
-    };
-  }
-
-  const ids = filteredMatches.map(m => m.id);
-  const placeholders = ids.map(() => '?').join(',');
-  const dbResult = await env.DB.prepare(
-    `SELECT id, law_name, law_number, article_number, article_text, source_url, status, status_note
-     FROM law_articles WHERE country = 'EG' AND ${USABLE} AND id IN (${placeholders})`
-  ).bind(...ids).all();
-
-  const byId = new Map(dbResult.results.map(r => [String(r.id), withNote(r)]));
-  const results = filteredMatches.map(m => byId.get(String(m.id))).filter(Boolean);
-
-  if (results.length === 0) return fallbackSearch(env, safeQuery);
-
-  const context = results
-    .map((r, i) => `[${i + 1}] ${r.law_name} (${r.law_number || ''}) — ${r.article_number}:\n${r.article_text}`)
-    .join('\n\n');
+  const results = ctx.articles;
 
   const prompt = `أنت محامٍ مصري خبير بتقدم استشارة قانونية لزميل.
 
 **السؤال:** ${safeQuery}
-
+${ctx.skillText ? `\n${ctx.skillText}\n` : ''}
 **النصوص القانونية المتاحة من قاعدة البيانات:**
-${context}
+${ctx.articlesText}
 
-**قواعد صارمة:**
-1. لو النصوص دي **مش متعلقة بالسؤال** أو **مش كافية**، قول ده صراحةً في أول سطر: "⚠️ النصوص المتاحة مش كافية" — **متلفش وتدور**.
-2. **متستخدمش** نصوص عن "العقود" عشان تجاوب على سؤال عن "الزواج" — دي مواضيع مختلفة تماماً.
-3. لو النصوص متعلقة فعلاً، حللها كالتالي:
-   - **الإجابة المباشرة:** جملة أو جملتين.
-   - **التحليل القانوني:** إزاي المواد بتنطبق.
-   - **النقاط العملية:** إيه اللي المستخدم يعمله.
-   - **المصادر:** أرقام المواد وأسماء القوانين.
+${STRICT_RULES}
 
-**قواعد الإجابة:**
-- اكتب بالعربية الفصحى.
-- لا تخترع مواد قانونية.
-- لو السؤال عن **أحوال شخصية** (زواج، طلاق، ميراث)، قول إن النظام مش بيغطي ده ووجه المستخدم للمصادر الشرعية.`;
+**شكل الإجابة:**
+- **الإجابة المباشرة:** جملة أو جملتين.
+- **التحليل القانوني:** إزاي النصوص بتنطبق على السؤال.
+- **النقاط العملية:** إيه اللي الزميل يعمله (إجراءات، مواعيد، مستندات).
+- **المصادر:** أرقام المواد وأسماء القوانين.
+لو المتاح مش كافي للإجابة بدقة، قول ده صراحةً في أول سطر وحدد الناقص، ثم أجب بما أنت متأكد منه مع "(يُراجع النص)" بجانب أي رقم مادة غير مرفق.
+اكتب بالعربية الفصحى.`;
 
   try {
-    const answer = await callAI(env, prompt, 1200);
-    return { answer: answer ? await withCitationCheck(env, answer, country) : buildFallbackAnswer(results), sources: results };
+    let answer = await callAI(env, prompt, 1400);
+    const off = answer ? findOffTopic(answer, ctx) : [];
+    if (off.length) answer = (await callAI(env, `${prompt}\n\n${offTopicFeedback(off)}`, 1400)) || answer;
+    if (!answer) return { answer: buildFallbackAnswer(results), sources: results, legal: contextMeta(ctx) };
+    return { answer: await withCitationCheck(env, answer, country), sources: results, legal: contextMeta(ctx) };
   } catch (e) {
     console.error('AI failed:', e.message);
-    return { answer: buildFallbackAnswer(results), sources: results };
+    return { answer: results.length ? buildFallbackAnswer(results) : 'تعذر الحصول على إجابة الآن، حاول مرة أخرى.', sources: results };
   }
 }
-
 async function fallbackSearch(env, query) {
   const words = query.replace(/[؟?.,،:؛!]/g, ' ').split(/\s+/).filter(w => w.length > 2).slice(0, 6);
   if (!words.length) return { answer: 'اكتب سؤال أوضح', sources: [] };
@@ -286,22 +230,23 @@ function buildFallbackAnswer(results) {
 export async function searchLegalDb(env, query, { country = 'EG' } = {}) {
   const safeQuery = String(query).slice(0, 500);
 
-  // كشف المواضيع غير المغطاة (المصري بس — النظام السعودي للأحوال الشخصية موجود في القاعدة)
-  const lowerQuery = safeQuery.toLowerCase();
-  const unsupportedTopic = country === 'SA' ? null : UNSUPPORTED_TOPICS.find(t => lowerQuery.includes(t));
-
-  if (unsupportedTopic) {
+  // مصر: نفس البحث المركّز (مهارة الموضوع بالقواعد بس — من غير نداء ذكاء اصطناعي زيادة جوه المحادثة)
+  if (country !== 'SA') {
+    const ctx = await buildLegalContext(env, { text: safeQuery, country: 'EG', useAI: false });
+    const results = ctx.articles.map(r => ({
+      law_name: r.law_name, law_number: r.law_number, article_number: r.article_number, article_text: r.article_text,
+    }));
     return {
-      source: 'db',
-      warning: 'unsupported_topic',
-      message: 'الموضوع ده (أحوال شخصية) مش مغطى في قاعدة البيانات. استخدم search_web أو وجّه المستخدم للمصادر الشرعية.',
-      results: [],
+      source: 'db', method: ctx.method, results, count: results.length,
+      // المهارة والوضع التشريعي الحالي بيوصلوا للوكيل عشان مايعتمدش على نص قديم
+      guidance: ctx.skillText || undefined,
+      message: results.length ? undefined : 'مفيش نصوص مطابقة في قاعدة البيانات — أجب من معرفتك مع "(يُراجع النص)" بجانب أي رقم مادة، أو استخدم search_web',
     };
   }
 
   const { articles, method } = await findRelevantArticles(env, safeQuery, { topK: 8, country });
   if (!articles.length) {
-    return { source: 'db', results: [], message: country === 'SA' ? 'لا توجد مواد مطابقة في قاعدة الأنظمة السعودية — جرّب صياغة أخرى أو اسم النظام' : 'مفيش نتايج في الداتابيز' };
+    return { source: 'db', results: [], message: 'لا توجد مواد مطابقة في قاعدة الأنظمة السعودية — جرّب صياغة أخرى أو اسم النظام' };
   }
   const results = articles.map(r => ({
     law_name: r.law_name,
@@ -365,19 +310,23 @@ export async function generateDocument(env, { doc_type, facts, parties, extra, c
   const template = templates[doc_type]
     || (/عقد/.test(doc_type) ? templates['عقد'] : `${doc_type} بالشكل والبنية المتعارف عليها لهذا النوع من المستندات في العمل القانوني`);
 
-  // مواد قانونية حقيقية من قاعدة البيانات عشان المستند يستند عليها (بدل ما النموذج يخترع أرقام مواد)
-  let articlesBlock = '';
+  // الوقائع والأطراف بيانات موكلين → إخفاء الأسماء/الأرقام + توجيه حسب خصوصية المكتب
+  const masker = createMasker({ names: knownNames });
+
+  // «افهم القضية الأول»: مهارة نوع القضية + مواد مركّزة من قوانينها + مهارة صياغة نوع المستند
+  let ctx = null;
   try {
-    const { articles } = await findRelevantArticles(env, `${doc_type} ${safeFacts}`.slice(0, 1500), { topK: 6, country });
-    if (articles?.length) {
-      articlesBlock = `\n\nمواد قانونية ذات صلة من قاعدة البيانات (استند إليها عند الحاجة، ولا تذكر رقم مادة غير موجود هنا إلا مع "(يُراجع النص)"):\n`
-        + articles.map((a, i) => `[${i + 1}] ${a.law_name}${a.law_number ? ' (' + a.law_number + ')' : ''} — ${a.article_number}:\n${String(a.article_text || '').slice(0, 700)}`).join('\n\n');
-    }
-  } catch (e) { console.warn('generate doc articles failed:', e.message); }
+    ctx = await buildLegalContext(env, {
+      caseType: caseTypeFromContext(caseContext), text: `${safeFacts}\n${safeExtra}`, docType: doc_type, country, route, masker,
+    });
+  } catch (e) { console.warn('generate doc context failed:', e.message); }
+  const drafting = country === 'SA' ? null : getDrafting(doc_type);
+  const articlesBlock = ctx ? `\n\nالمواد القانونية من قاعدة البيانات:\n${ctx.articlesText}` : '';
+  const skillBlock = ctx?.skillText ? `\n\n${ctx.skillText}` : '';
 
   const prompt = `أنت محامٍ مصري محترف. اكتب ${doc_type} بالشكل الرسمي المعتمد في مصر.
 
-المطلوب: ${template}${caseContext}${articlesBlock}
+المطلوب: ${template}${drafting ? `\n\nمهارة الصياغة لهذا النوع من المستندات:\n${drafting}` : ''}${caseContext}${skillBlock}${articlesBlock}
 
 الوقائع:
 ${safeFacts}
@@ -386,21 +335,30 @@ ${safeFacts}
 
 ${safeExtra ? 'تفاصيل إضافية:\n' + safeExtra : ''}
 
-اكتب المستند كاملاً بالعربية الفصحى. ابدأ بالعنوان. لا تكتب أي تعليق من عندك.
+${STRICT_RULES}
+
+اكتب المستند كاملاً بالعربية الفصحى. ابدأ بالعنوان. لا تكتب أي تعليق من عندك. استند في الأسانيد القانونية للمواد المتعلقة بالوقائع فقط.
 في النهاية أضف:
 ---تنبيه---
 هذه المسودة أولية ومحتاجة مراجعة محامٍ متخصص.`;
 
   try {
-    // الوقائع والأطراف بيانات موكلين → إخفاء الأسماء/الأرقام + توجيه حسب خصوصية المكتب
-    const masker = createMasker({ names: knownNames });
     // المكتب السعودي: الصيغة والأنظمة السعودية
     // العقود والصحف بتطول — 3000 توكن عشان المستند ميتقطعش في النص
-    const document = await callAI(env, localizeLegalPrompt(prompt, country), 3000, localizeLegalPrompt(DEFAULT_SYSTEM, country), { route, masker });
+    const sys = localizeLegalPrompt(DEFAULT_SYSTEM, country);
+    let document = await callAI(env, localizeLegalPrompt(prompt, country), 3000, sys, { route, masker });
+    // مراجعة ذاتية: مستند خرج عن موضوع القضية → إعادة مرة واحدة بتنبيه محدد
+    let offTopic = ctx && document ? findOffTopic(document, ctx) : [];
+    if (offTopic.length) {
+      const again = await callAI(env, localizeLegalPrompt(`${prompt}\n\n${offTopicFeedback(offTopic)}`, country), 3000, sys, { route, masker });
+      if (again) { document = again; offTopic = findOffTopic(again, ctx); }
+    }
     return {
       document: document ? await withCitationCheck(env, document, country) : buildTemplateDocument(doc_type, safeFacts, safeParties, safeExtra),
       doc_type,
       generated_at: new Date().toISOString(),
+      ...(ctx ? { legal: contextMeta(ctx) } : {}),
+      ...(offTopic.length ? { warning: `راجع المستند: فيه إشارة لـ${offTopic.map(i => i.label).join('، ')} مش موجودة في الوقائع` } : {}),
     };
   } catch (e) {
     console.error('generate doc failed:', e.message);
