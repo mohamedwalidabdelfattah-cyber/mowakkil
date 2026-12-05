@@ -21,7 +21,7 @@ async function refineDoc({ request, env, officeId }) {
   const gate = await requireFeature(env, officeId, 'ai');
   if (gate) return gate;
   const b = await safeJson(request);
-  if (!b || !isStr(b.text, 12000)) return fail(env, 'المستند مش موجود', 400);
+  if (!b || !isStr(b.text, 30000)) return fail(env, 'المستند مش موجود أو أطول من 30 ألف حرف', 400);
   if (['clause', 'custom'].includes(b.action) && !String(b.instruction || '').trim()) return fail(env, 'اكتب المطلوب', 400);
   // نص المستند فيه بيانات موكلين → نفس قواعد خصوصية التوليد
   const privacy = await requireClientDataAi(env, officeId);
@@ -62,7 +62,7 @@ async function generateDoc({ request, env, officeId }) {
 
   const b = await safeJson(request);
   if (!b || !isStr(b.doc_type, 100)) return fail(env, 'اختار نوع المستند', 400);
-  if (!isStr(b.facts, 3000)) return fail(env, 'اكتب الوقائع', 400);
+  if (!isStr(b.facts, 20000)) return fail(env, 'اكتب الوقائع (لحد 20 ألف حرف)', 400);
   // الوقائع والأطراف بيانات موكلين → موافقة المكتب + توجيه حسب وضع الخصوصية
   const privacy = await requireClientDataAi(env, officeId);
   if (privacy.block) return privacy.block;

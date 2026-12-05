@@ -6,6 +6,7 @@ import { localizeLegalPrompt } from '../lib/country.js';
 import { verifyText, annotate, summarize, summaryText } from '../lib/citations.js';
 import { buildLegalContext, STRICT_RULES, findOffTopic, offTopicFeedback, contextMeta } from './legal-context.js';
 import { getDrafting } from './legal-playbooks.js';
+import { getCaseDocumentsText } from './doc-text.js';
 
 // نوع القضية من سطر «نوع القضية: ...» في بيانات القضية المربوطة بالمستند
 const caseTypeFromContext = ctx => ((String(ctx || '').match(/نوع القضية:\s*([^\n]+)/) || [])[1] || '').replace('—', '').trim();
@@ -262,13 +263,18 @@ export async function searchLegalDb(env, query, { country = 'EG' } = {}) {
 // توليد المستندات
 // ============================================================
 export async function generateDocument(env, { doc_type, facts, parties, extra, case_id, officeId, route = 'balanced', country = 'EG' }) {
-  const safeFacts = String(facts || '').trim().slice(0, 3000);
-  const safeParties = String(parties || '').trim().slice(0, 500);
-  const safeExtra = String(extra || '').trim().slice(0, 800);
+  // الوقائع ممكن تكون ملف القضية كامل (مقروء من PDF/صور) — مش ملخص بس
+  const safeFacts = String(facts || '').trim().slice(0, 20000);
+  const safeParties = String(parties || '').trim().slice(0, 800);
+  const safeExtra = String(extra || '').trim().slice(0, 3000);
   if (!safeFacts) return { error: 'اكتب الوقائع' };
 
   let caseContext = '';
-  const knownNames = String(parties || '').split(/[,،\n]|\s+ضد\s+/);
+  let caseDocs = '';
+  // «المتهم: كريم سامي» → الاسم بس هو اللي يتخفى والصفة تفضل ظاهرة للنموذج (عشان يعرف مين مين)
+  const knownNames = String(parties || '').split(/[,،\n—–]|\s+ضد\s+|\s+-\s+/)
+    .map(n => n.replace(/^[^:]*:\s*/, '').replace(/\([^)]*\)/g, '').trim())
+    .filter(n => n.length >= 3);
   if (case_id && officeId) {
     try {
       // ✅ لازم القضية تكون تبع نفس المكتب (منع تسريب بيانات بين المكاتب)
@@ -287,6 +293,14 @@ export async function generateDocument(env, { doc_type, facts, parties, extra, c
 - الموكل: ${c.client_name || '—'}${c.client_role ? ' (صفته: ' + c.client_role + ')' : ''}
 - الخصم: ${c.opponent_name || '—'}${c.subject ? '\n- موضوع الدعوى: ' + c.subject : ''}${c.claim_amount ? '\n- قيمة الدعوى: ' + c.claim_amount : ''}
 - الحالة: ${c.status || '—'}`;
+      }
+      // مستندات القضية المرفوعة (صحف، أحكام، محاضر) — المسودة تتبني على الورق الفعلي مش الملخص بس
+      if (c) {
+        const docs = (await getCaseDocumentsText(env, { officeId, caseId: case_id, max: 6 })).filter(d => d.text);
+        if (docs.length) {
+          const per = Math.floor(14000 / docs.length);
+          caseDocs = docs.map(d => `===== مستند: ${d.file_name}${d.doc_type ? ' (' + d.doc_type + ')' : ''} =====\n${d.text.slice(0, per)}`).join('\n\n');
+        }
       }
     } catch (e) { console.warn('case context failed:', e.message); }
   }
@@ -324,36 +338,57 @@ export async function generateDocument(env, { doc_type, facts, parties, extra, c
   const articlesBlock = ctx ? `\n\nالمواد القانونية من قاعدة البيانات:\n${ctx.articlesText}` : '';
   const skillBlock = ctx?.skillText ? `\n\n${ctx.skillText}` : '';
 
-  const prompt = `أنت محامٍ مصري محترف. اكتب ${doc_type} بالشكل الرسمي المعتمد في مصر.
+  const prompt = `أنت محامٍ مصري بالنقض، معروف بصياغة قوية ومقنعة. اكتب ${doc_type} جاهز للتقديم بالشكل الرسمي المعتمد في مصر، على مستوى أعلى من أي مسودة عامة.
 
 المطلوب: ${template}${drafting ? `\n\nمهارة الصياغة لهذا النوع من المستندات:\n${drafting}` : ''}${caseContext}${skillBlock}${articlesBlock}
 
 الوقائع:
 ${safeFacts}
-
+${caseDocs ? `\nنصوص مستندات القضية (المصدر الأدق للأسماء والتواريخ والأرقام والمنطوق — اعتمد عليها):\n${caseDocs}\n` : ''}
 الأطراف: ${safeParties || '.......................'}
 
 ${safeExtra ? 'تفاصيل إضافية:\n' + safeExtra : ''}
 
 ${STRICT_RULES}
 
-اكتب المستند كاملاً بالعربية الفصحى. ابدأ بالعنوان. لا تكتب أي تعليق من عندك. استند في الأسانيد القانونية للمواد المتعلقة بالوقائع فقط.
+**معايير الجودة (إلزامية):**
+1. استخدم كل التفاصيل الفعلية من الوقائع والمستندات: الأسماء، أرقام القضايا، التواريخ، المبالغ، المحكمة. أي بيان ناقص سيبه نقط (.................) ومتخترعوش.
+2. احسب المبالغ والمدد بالأرقام لو الوقائع بتسمح (مثلاً: الأجرة المتأخرة = الأجرة الشهرية × عدد الشهور، التعويض = أجر شهرين × سنين الخدمة) واكتبها بالأرقام وبالحروف.
+3. القانون الواجب التطبيق صح (ارجع لـ«الوضع التشريعي الحالي»): ممنوع الاستشهاد بقانون ملغى كأنه ساري.
+4. كل دفع أو طلب ليه سنده: المادة واسم القانون من المواد المرفقة، وبعده تطبيق السند على الوقائع (مش مجرد نقل نص المادة).
+5. في المذكرات والصحف: الدفوع الشكلية قبل الموضوعية، والطلبات الختامية محددة وقابلة للتنفيذ (أصلياً واحتياطياً لو مناسب).
+6. صياغة قانونية مصرية رصينة ("وحيث إن…"، "ولما كان ذلك…") من غير حشو ولا تكرار.
+
+اكتب المستند كاملاً بالعربية الفصحى. ابدأ بالعنوان. لا تكتب أي تعليق أو شرح من عندك قبل المستند أو بعده.
 في النهاية أضف:
 ---تنبيه---
 هذه المسودة أولية ومحتاجة مراجعة محامٍ متخصص.`;
 
   try {
     // المكتب السعودي: الصيغة والأنظمة السعودية
-    // العقود والصحف بتطول — 3000 توكن عشان المستند ميتقطعش في النص
+    // العقود والمذكرات بتطول — 7000 توكن عشان المستند ميتقطعش في النص
     const sys = localizeLegalPrompt(DEFAULT_SYSTEM, country);
-    let document = await callAI(env, localizeLegalPrompt(prompt, country), 3000, sys, { route, masker });
+    let document = await callAI(env, localizeLegalPrompt(prompt, country), 7000, sys, { route, masker });
     // مراجعة ذاتية: مستند خرج عن موضوع القضية → إعادة مرة واحدة بتنبيه محدد
     let offTopic = ctx && document ? findOffTopic(document, ctx) : [];
     if (offTopic.length) {
-      const again = await callAI(env, localizeLegalPrompt(`${prompt}\n\n${offTopicFeedback(offTopic)}`, country), 3000, sys, { route, masker });
+      const again = await callAI(env, localizeLegalPrompt(`${prompt}\n\n${offTopicFeedback(offTopic)}`, country), 7000, sys, { route, masker });
       if (again) { document = again; offTopic = findOffTopic(again, ctx); }
     }
+    // مراجعة «محامٍ أول» للمذكرات والصحف والإنذارات والبلاغات: بتشيل الدفوع اللي مش منطبقة وتصحح القانون
+    let reviewed = false;
+    if (document && country !== 'SA' && REVIEW_TYPES.test(doc_type)) {
+      try {
+        const fixed = await callAI(env, localizeLegalPrompt(reviewPrompt(doc_type, document, { facts: safeFacts, caseDocs, skill: ctx?.skillText, articles: ctx?.articlesText }), country), 7000, sys, { route, masker });
+        // المراجعة لازم ترجع المستند كامل — لو رجعت حاجة أقصر بكتير (اتقطعت/لخصت) نحتفظ بالأصل
+        if (fixed && fixed.length >= document.length * 0.7 && !(ctx && findOffTopic(fixed, ctx).length > offTopic.length)) {
+          document = fixed.replace(/^<<<\s*|\s*>>>$/g, '').trim();
+          reviewed = true;
+        }
+      } catch (e) { console.warn('doc review failed:', e.message); }
+    }
     return {
+      reviewed,
       document: document ? await withCitationCheck(env, document, country) : buildTemplateDocument(doc_type, safeFacts, safeParties, safeExtra),
       doc_type,
       generated_at: new Date().toISOString(),
@@ -371,6 +406,36 @@ ${STRICT_RULES}
   }
 }
 
+// المراجعة الذاتية للمستندات اللي بتتقدم لمحكمة/نيابة/خصم
+const REVIEW_TYPES = /مذكر|صحيف|دعوى|استئناف|طعن|نقض|إنذار|انذار|بلاغ|شكوى|تظلم|معارض|لائح/;
+function reviewPrompt(docType, draft, { facts, caseDocs, skill, articles }) {
+  return `أنت محامٍ أول بالنقض بتراجع مسودة «${docType}» كتبها زميل قبل ما تتقدم. مهمتك تطلعها أقوى وأدق، مش تكتب واحدة جديدة.
+
+راجع على الوقائع والمهارة والوضع التشريعي والمواد تحت، وصحّح:
+1. احذف أي دفع أو طلب أو حجة مش منطبقة على الوقائع دي، أو المسودة نفسها بتقول إنها لا تنطبق أو "ذُكرت للتمييز".
+2. صحح أي خطأ قانوني: قانون ملغى، رقم مادة غلط أو مش متعلق، تكييف غلط، شرط إجرائي مش موجود في القانون (مثلاً: طلب شكوى في جريمة مش من جرائم الشكوى)، أو عبارات قانونية غلط.
+3. أي واقعة في صالح الموكل ومش مستغلة (تأخر الإبلاغ، قرابة الشاهد، تناقض التواريخ، نقص المستندات…) حوّلها لدفع أو حجة في مكانها مع سندها.
+4. الأسماء والأرقام والتواريخ والمبالغ مطابقة للوقائع؛ والرموز زي [شخص-1] تفضل زي ما هي.
+   - أعد حساب كل عملية حسابية بنفسك خطوة خطوة (مثلاً 3 × 8,000 = 24,000) وصحح الرقم والتفقيط بالحروف في كل مكان اتكرر فيه.
+   - المدد والتواريخ (مدة الخدمة، آخر ميعاد) احسبها من التواريخ الفعلية.
+5. الطلبات الختامية محددة ومتسقة مع الدفوع.
+6. حافظ على الشكل الرسمي وعلى كل الأجزاء السليمة؛ متختصرش.
+
+الوقائع:
+${String(facts).slice(0, 8000)}
+${caseDocs ? `\nمستندات القضية (مختصر):\n${String(caseDocs).slice(0, 6000)}\n` : ''}
+${skill ? `\n${skill}\n` : ''}
+المواد:
+${String(articles || '').slice(0, 9000)}
+
+المسودة:
+<<<
+${draft}
+>>>
+
+أعد المستند كاملاً بعد التصحيح فقط (من العنوان لحد التنبيه الأخير)، من غير أي شرح أو قائمة بالتعديلات.`;
+}
+
 // ============================================================
 // أدوات تعديل مسودة موجودة: صياغة أقوى / اختصار / إضافة بند / تعديل حر
 // ============================================================
@@ -383,7 +448,7 @@ const REFINE = {
 };
 
 export async function refineDocument(env, { text, action = 'custom', instruction = '', route = 'balanced', country = 'EG' }) {
-  const doc = String(text || '').trim().slice(0, 12000);
+  const doc = String(text || '').trim().slice(0, 30000);
   if (doc.length < 30) return { error: 'المستند قصير جداً' };
   const task = REFINE[action] || REFINE.custom;
   const ask = String(instruction || '').trim().slice(0, 800);
@@ -397,7 +462,7 @@ ${doc}
 
 أعد المستند كاملاً بعد التعديل فقط، بدون أي شرح أو تعليق قبله أو بعده.`;
   const masker = createMasker();
-  const out = await callAI(env, localizeLegalPrompt(prompt, country), 3500, localizeLegalPrompt(DEFAULT_SYSTEM, country), { route, masker });
+  const out = await callAI(env, localizeLegalPrompt(prompt, country), 8000, localizeLegalPrompt(DEFAULT_SYSTEM, country), { route, masker });
   if (!out) return { error: 'الذكاء الاصطناعي مش متاح دلوقتي — جرّب تاني بعد دقيقة' };
   return { document: await withCitationCheck(env, out.replace(/^<<<\s*|\s*>>>$/g, '').trim(), country) };
 }

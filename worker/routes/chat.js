@@ -19,7 +19,7 @@ export const routes = [
 ];
 
 const MAX_MSG_CHARS = 4000;       // الرسايل القديمة
-const MAX_LAST_MSG_CHARS = 12000; // آخر رسالة (ممكن فيها ملف مرفق)
+const MAX_LAST_MSG_CHARS = 22000; // آخر رسالة (ممكن فيها ملف مرفق كامل — PDF/صور مقروءة)
 
 // ============================================================
 // POST /api/chat
@@ -56,7 +56,7 @@ async function chatHandler({ request, env, officeId, userId, access, authUser })
     return cors(fail(env, 'آخر رسالة لازم تكون من المستخدم', 400), env, request);
   }
 
-  const attachmentText = b.attachment_text ? String(b.attachment_text).slice(0, 8000) : null;
+  const attachmentText = b.attachment_text ? String(b.attachment_text).slice(0, 20000) : null;
 
   // ✅ لو فيه session_id لازم تكون تبع نفس المكتب
   let sessionId = b.session_id ? Number(b.session_id) : null;

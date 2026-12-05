@@ -8,6 +8,7 @@ import { getSkill, formatSkill, GENERAL_METHOD } from '../services/legal-skills.
 import { buildLegalContext, STRICT_RULES, findOffTopic, offTopicFeedback, contextMeta } from '../services/legal-context.js';
 import { runJsonPrompt, SYSTEM_PROMPT, CASE_ANALYSIS_PROMPT, PROMPTS, analyzeText, readUploadedFiles } from './analyze.js';
 import { verifyResult } from '../lib/citations.js';
+import { chatWithAgent } from '../services/agent.js';
 import { TOPICS } from '../services/legal-playbooks.js';
 import { normalizeAr } from '../lib/citations.js';
 
@@ -63,7 +64,18 @@ async function aiEval({ request, env }) {
     const checked = await verifyResult(env, result, { country: 'EG' });
     return json({ provider, ms: Date.now() - t0, citations: checked.summary, result: checked.result });
   }
-  if (b.mode === 'doc') return json(await generateDocument(env, { doc_type: b.doc_type || 'مذكرة دفاع', facts, parties: b.parties || '', route, country: 'EG' }));
+  if (b.mode === 'doc') {
+    const t0 = Date.now();
+    const r = await generateDocument(env, { doc_type: b.doc_type || 'مذكرة دفاع', facts, parties: b.parties || '', extra: b.extra || '', route, country: 'EG' });
+    return json({ ...r, ms: Date.now() - t0 });
+  }
+  // المحادثة (قسم الذكاء الاصطناعي) بنفس مسار الإنتاج — من غير مكتب (مصر) ومن غير حفظ
+  if (b.mode === 'chat') {
+    const t0 = Date.now();
+    const msgs = Array.isArray(b.messages) ? b.messages : [{ role: 'user', content: String(b.question || facts) }];
+    const r = await chatWithAgent(env, msgs, null, b.attachment || null, { route });
+    return json({ ...r, ms: Date.now() - t0 });
+  }
 
   // قبل: نفس البحث القديم (نص طويل + تلميحات المهارة العامة)
   const skill = getSkill(caseType);
@@ -89,7 +101,7 @@ async function aiEval({ request, env }) {
       } catch (e) { out.before.error = e.message; }
     }
     try {
-      const system = `${SYSTEM_PROMPT}\n\n${GENERAL_METHOD}\n\n${ctx.skillText || formatSkill(skill)}\n\n${STRICT_RULES}`;
+      const system = `${SYSTEM_PROMPT}\n\n${GENERAL_METHOD}\n\n${ctx.playbooks.length ? ctx.skillText : ctx.skillText + '\n\n' + formatSkill(skill)}\n\n${STRICT_RULES}`;
       const prompt = `${CASE_ANALYSIS_PROMPT}\n\n${caseBlock}\n\nالمواد القانونية من قاعدة البيانات:\n${ctx.articlesText}`;
       let r = await runJsonPrompt(env, system, prompt, 4000, { route });
       const issues = findOffTopic(r.result, ctx);

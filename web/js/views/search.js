@@ -392,7 +392,7 @@ export async function render(host) {
     let messageContent = text;
     if (attachmentText) {
       if (attachmentText.length > 10000) toast('⚠️ الملف طويل — هيتحلل أول 10,000 حرف بس', 'bad');
-      messageContent += `\n\n---\n📎 **محتوى الملف المرفق (${attachmentName}):**\n${attachmentText.slice(0, 10000)}`;
+      messageContent += `\n\n---\n📎 **محتوى الملف المرفق (${attachmentName}):**\n${attachmentText.slice(0, 20000)}`;
     }
 
     // نعرض للمستخدم النص الأساسي بس

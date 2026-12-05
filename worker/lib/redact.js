@@ -80,11 +80,12 @@ export function createMasker({ names = [] } = {}) {
   }
 
   function unmask(text) {
-    if (!text || !toValue.size) return text;
+    if (!text) return text;
     // النموذج أحياناً بيشيل الأقواس أو يحط مسافات: [شخص-1] / [ شخص - 1 ] / شخص-1
+    // ورمز بين أقواس مش بتاعنا (النموذج اخترعه لاسم مش معروف) → نقط بدل ما يظهر للمحامي
     return String(text).replace(
       /\[\s*(شخص|رقم-قومي|هاتف|بريد)\s*-\s*(\d+)\s*\]|(?<![\p{L}\p{N}])(شخص|رقم-قومي|هاتف|بريد)-(\d+)(?![\p{N}])/gu,
-      (m, k1, n1, k2, n2) => toValue.get(`[${k1 || k2}-${n1 || n2}]`) ?? m);
+      (m, k1, n1, k2, n2) => toValue.get(`[${k1 || k2}-${n1 || n2}]`) ?? (k1 ? '……………' : m));
   }
 
   return { mask, unmask, get count() { return toValue.size; } };

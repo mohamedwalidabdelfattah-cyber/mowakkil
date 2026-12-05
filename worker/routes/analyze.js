@@ -539,7 +539,7 @@ ${attachedText ? `نصوص مستندات القضية (مستخرجة من ال
 ${docText ? `نص مستند لصقه المحامي:\n${docText}\n` : ''}`;
 
   // المهارة التفصيلية لو اتعرفت، وإلا المهارة العامة لنوع القضية
-  const skillText = ctx.skillText || formatSkill(skill);
+  const skillText = ctx.playbooks.length ? ctx.skillText : `${ctx.skillText}\n\n${formatSkill(skill)}`;
   const system = localizeLegalPrompt(`${SYSTEM_PROMPT}\n\n${GENERAL_METHOD}\n\n${skillText}\n\n${STRICT_RULES}`, country);
   const prompt = localizeLegalPrompt(`${CASE_ANALYSIS_PROMPT}\n\n${caseBlock}\n\nالمواد القانونية من قاعدة البيانات:\n${ctx.articlesText}`, country);
 

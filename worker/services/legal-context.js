@@ -155,7 +155,10 @@ async function focusedVector(env, queries, { lawNames = [], country = 'EG', topK
       const id = String(m.id);
       if (!scoreById.has(id) || scoreById.get(id) < m.score) scoreById.set(id, m.score);
     }
-    const ids = [...scoreById.keys()].filter(id => !exclude.has(id));
+    // D1 بيقبل 100 متغير بس في الجملة: الأعلى تشابهاً أولاً، ونسيب مكان لأسماء القوانين والدولة
+    const ids = [...scoreById.keys()].filter(id => !exclude.has(id))
+      .sort((a, b) => scoreById.get(b) - scoreById.get(a))
+      .slice(0, Math.max(10, 95 - lawNames.length));
     if (!ids.length) return [];
     let sql = `SELECT id, law_name, law_number, article_number, article_text, status, status_note
                FROM law_articles WHERE country = ? AND ${USABLE} AND id IN (${ids.map(() => '?').join(',')})`;
@@ -220,7 +223,14 @@ export const STRICT_RULES = `قواعد الدقة (إلزامية):
 5. لا تُدخل جرائم أو موضوعات غير موجودة في الوقائع (مثلاً لا تتكلم عن مخدرات أو سرقة في قضية ضرب إلا لو مذكورة فعلاً).
 6. لو الوقائع ناقصة لتحديد التكييف (مثل مدة العلاج في التقرير الطبي)، اعرض الاحتمالات بشروطها وحدد المعلومة المطلوبة.
 7. لا تناقض نفسك: نفس الواقعة لها تكييف واحد في كل أجزاء الرد.
-8. المواعيد: اذكر فقط المواعيد الواردة في المهارة أو الوضع التشريعي الحالي أو التي أنت متأكد منها، ولا تخترع مواعيد (مثل مواعيد لتقديم مذكرات أو ردود) غير منصوص عليها.`;
+8. المواعيد: اذكر فقط المواعيد الواردة في المهارة أو الوضع التشريعي الحالي أو التي أنت متأكد منها، ولا تخترع مواعيد (مثل مواعيد لتقديم مذكرات أو ردود) غير منصوص عليها.
+9. الدفوع والحجج: اذكر بس اللي بينطبق فعلاً على الوقائع دي، مرتب من الأقوى للأضعف. قائمة الدفوع في المهارة اختيارات مش لازم تتذكر كلها — ممنوع تذكر دفع وتقول بعده إنه لا ينطبق.
+10. الرموز زي [شخص-1] و[رقم-قومي-1] بيانات حقيقية متخفية: استخدم الرمز نفسه زي ما هو في كل مكان محتاج الاسم أو الرقم (بيرجع للاسم الحقيقي تلقائياً)، ومتكتبش مكانه «(اسم المتهم)» أو نقط.`;
+
+export function todayLine() {
+  const d = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10); // توقيت مصر تقريباً
+  return `تاريخ اليوم: ${d} — احسب أي مدة أو ميعاد على أساسه (هل انتهت فعلاً ولا لسه).`;
+}
 
 function topicLabels(ids) { return ids.map(t => TOPICS[t]?.label).filter(Boolean); }
 
@@ -241,7 +251,7 @@ export async function buildLegalContext(env, {
     const articles = await focusedVector(env, qs, { country: 'SA', topK: 8, minScore: 0.5 });
     return {
       country: c, playbooks: [], ids: [], method: 'sa_vector', articles, coreCount: 0,
-      skillText: '', articlesText: formatArticles(articles), forbidden: [], inputNorm,
+      skillText: todayLine(), articlesText: formatArticles(articles), forbidden: [], inputNorm,
     };
   }
 
@@ -295,7 +305,8 @@ export async function buildLegalContext(env, {
     // لو مهارتين مختلفتين، أي موضوع مسموح في واحدة منهم ميتمنعش
     .filter(t => playbooks.every(p => (p.forbidTopics || []).includes(t)));
 
-  const parts = [];
+  // تاريخ اليوم: عشان حساب المواعيد و«المدة انتهت ولا لسه» يبقى صح
+  const parts = [todayLine()];
   if (playbooks.length) {
     parts.push(`=== المهارة القانونية التفصيلية (مراجَعة ${REVIEWED_AT}) ===\n${playbooks.map(playbookBlock).join('\n\n')}`);
   }

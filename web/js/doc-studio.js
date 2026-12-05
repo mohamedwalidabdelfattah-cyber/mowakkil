@@ -154,6 +154,11 @@ export function mountDocStudio(host) {
         <input id="doc-parties" placeholder="مثال: أحمد السيد (موكل) ضد شركة النيل (خصم)">
         <label style="margin-top:10px">الوقائع والمطلوب *</label>
         <textarea id="doc-facts" placeholder="اكتب ملخص الوقائع: إيه اللي حصل، امتى، وإيه المطالب… كل ما تفاصيلك أكتر المسودة أدق" style="min-height:120px"></textarea>
+        <label class="file-btn ghost" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:7px 12px;border-radius:8px;margin-top:6px;font-size:13px">
+          📎 اقرا الوقائع من ملفات القضية (PDF / صور / Word)
+          <input type="file" id="doc-files" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp,.heic" multiple style="display:none">
+        </label>
+        <div id="doc-files-status" style="font-size:12px;color:var(--ink-soft);margin-top:4px">لو المستند مربوط بقضية، مرفقاتها بتتقري لوحدها.</div>
         <label style="margin-top:10px">تفاصيل إضافية (اختياري)</label>
         <input id="doc-extra" placeholder="مبالغ، تواريخ، شروط خاصة…">
         <button class="primary" style="margin-top:10px" id="gen-btn">✍️ توليد المسودة</button>
@@ -164,6 +169,26 @@ export function mountDocStudio(host) {
     typeSel.addEventListener('change', () => { other.hidden = typeSel.value !== OTHER; if (!other.hidden) other.focus(); });
     const caseSel = box.querySelector('#doc-case');
     getCasesList().then(cs => { caseSel.innerHTML += cs.map(c => `<option value="${c.id}">${esc(caseLabel(c))}</option>`).join(''); });
+
+    // ملفات القضية (صحيفة، حكم، محضر…) → نصها بيتضاف للوقائع (PDF والصور بتتقري على السيرفر)
+    box.querySelector('#doc-files').addEventListener('change', async e => {
+      const files = [...e.target.files];
+      e.target.value = '';
+      if (!files.length) return;
+      const status = box.querySelector('#doc-files-status');
+      status.textContent = `⏳ جاري قراءة ${files.length} ملف… (الممسوح والصور ممكن تاخد دقيقة)`;
+      try {
+        const fd = new FormData();
+        files.forEach(f => fd.append('files', f, f.name));
+        const r = await apiJson('/api/analyze/extract', { method: 'POST', body: fd });
+        const facts = box.querySelector('#doc-facts');
+        if (r.text) facts.value = [facts.value.trim(), r.text.trim()].filter(Boolean).join('\n\n');
+        const bad = (r.files || []).filter(f => f.error);
+        status.textContent = `${r.text ? '✅ اتضاف نص ' + files.length + ' ملف للوقائع — راجعه' : '⚠️ مقدرناش نقرا الملفات'}${bad.length ? ' · ' + bad.map(f => f.name + ': ' + f.error).join(' · ') : ''}`;
+      } catch (err) {
+        status.textContent = '⚠️ ' + err.message;
+      }
+    });
 
     box.querySelector('#gen-btn').addEventListener('click', async () => {
       const doc_type = typeSel.value === OTHER ? other.value.trim() : typeSel.value;
