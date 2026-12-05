@@ -7,7 +7,7 @@ import { startNotifications, openNotifications } from './notifications.js';
 import { openSearch, initSearch } from './search.js';
 import { startIconify, icon } from './icons.js';
 import { applyChartTheme } from './chart-theme.js';
-import { applyAppearance } from './appearance.js';
+import { applyAppearance, initThemeButton } from './appearance.js';
 import { loadAccess, canView, guardActions, clearAccess } from './access.js';
 import { startOffline } from './offline.js';
 import { apiJson } from './api.js';
@@ -162,6 +162,7 @@ function showLoginGate() {
 function showApp() {
   document.documentElement.removeAttribute('data-boot');
   applyAppearance(true);
+  initThemeButton();
   document.getElementById('landing-view').hidden = true;
   document.getElementById('login-gate-view').hidden = true;
   document.getElementById('app-body').hidden = false;
@@ -329,6 +330,11 @@ if (getToken()) {
     startDateDom();
     const v = getCurrentView();
     if (v) showView(v);
+  });
+  // الرسوم البيانية بتاخد ألوانها وقت الرسم → الشاشات اللي فيها رسوم تترسم تاني بألوان الوضع الجديد
+  document.addEventListener('mowakkil:theme-changed', () => {
+    const v = getCurrentView();
+    if (v && /^(dashboard|fees|money|reports|accounting)/.test(v)) showView(v);
   });
   startNotifications();
   initBottomNav();

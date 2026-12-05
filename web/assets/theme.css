@@ -294,7 +294,7 @@ button .mi, .btn .mi { margin-inline-end: 6px; }
 /* Superadmin mode: لوحة المنصة من غير قائمة وأزرار المكتب */
 body.sa-mode .drawer, body.sa-mode .drawer-backdrop, body.sa-mode .bottom-nav,
 body.sa-mode .topbar .menu-btn, body.sa-mode .topbar .search-trigger, body.sa-mode #notif-btn,
-body.sa-mode #cfg-btn, body.sa-mode #pwa-install-btn, body.sa-mode .topbar a.icon-btn,
+body.sa-mode #cfg-btn, body.sa-mode #theme-btn, body.sa-mode #pwa-install-btn, body.sa-mode .topbar a.icon-btn,
 body.sa-mode #logout-btn, body.sa-mode #view-host { display: none !important; }
 body.sa-mode #app-body { padding-right: 0 !important; }
 body.sa-mode #app-body > .topbar { margin-right: 0 !important; }

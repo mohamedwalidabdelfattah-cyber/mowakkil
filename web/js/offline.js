@@ -152,9 +152,15 @@ const PROFILE_TTL = 24 * 60 * 60 * 1000;
 
 // صلاحيات المستخدم (من access.js — بنقراها من التخزين مباشرة عشان منعملش import دايري مع api.js)
 // عشان منطلبش قوايم الدور ده ممنوع منها (السيرفر كان بيرفضها بـ 403 على الفاضي)
+// (نفس قواعد السيرفر في worker/lib/permissions.js لطلبات العرض)
 const NEEDS = [
   ['/api/tasks', 'tasks.view'], ['/api/agenda', 'agenda.view'], ['/api/calendar', 'agenda.view'],
   ['/api/documents', 'documents.view'], ['/api/team', 'team.manage'],
+  ['/api/cases', 'cases.view'], ['/api/clients', 'clients.view'], ['/api/lawyers', 'lawyers.view'],
+  ['/api/fees', 'fees.view'], ['/api/payments', 'fees.view'], ['/api/invoices', 'invoices.view'],
+  ['/api/expenses', 'expenses.view'], ['/api/accounts', 'accounting.view'], ['/api/journal', 'accounting.view'],
+  ['/api/reports/monthly', 'reports.view'], ['/api/reports/monthly-trend', 'reports.view'],
+  ['/api/reports', 'accounting.view'],
 ];
 const ALWAYS = ['/api/team/me', '/api/team/directory'];
 function allowed(path) {
@@ -190,7 +196,15 @@ export async function prefetchAll(fetchJson, { force = false } = {}) {
     const ym = d => d.toISOString().slice(0, 7);
     const thisMonth = new Date(); const lastMonth = new Date(); lastMonth.setMonth(lastMonth.getMonth() - 1);
     const reports = [ym(thisMonth), ym(lastMonth)].map(m => `/api/reports/monthly?month=${m}`);
-    await pool([...LISTS, ...reports].filter(allowed), 4, p => fetchJson(p, { skipCache: true, silent: true }));
+    // المحاسبة (دفتر اليومية وملخصها) مش في كل الباقات — منطلبهاش لو الباقة مفيهاش (كانت بترجع 403 كل مرة)
+    let accountingOk = true;
+    try {
+      const api = await import('./api.js');
+      const sub = await api.fetchSubscription();
+      if (sub?.features) accountingOk = sub.features.accounting === true;
+    } catch {}
+    const planOk = p => accountingOk || !(p.startsWith('/api/journal') || p.startsWith('/api/reports/accounting-summary'));
+    await pool([...LISTS, ...reports].filter(allowed).filter(planOk), 4, p => fetchJson(p, { skipCache: true, silent: true }));
 
     // ملفات القضايا والموكلين والمهام — مرة في اليوم عشان منتقلش على السيرفر
     const last = await meta.get('profiles_at');

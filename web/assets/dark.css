@@ -8,40 +8,44 @@
 html[data-theme="dark"] {
   color-scheme: dark;
 
-  /* الأسطح والنصوص */
-  --bg: #0A0F1C;
-  --surface: #111827;
-  --surface-2: #172034;
-  --border: #243049;
-  --border-strong: #33415E;
-  --text: #F2F4F8;
-  --text-2: #CDD4E0;
-  --text-3: #98A2B6;
-  --text-4: #6E7991;
+  /* الأسطح: درجات كحلي-فحمي هادية، كل طبقة أفتح سنة عن اللي تحتها (خلفية ← كارت ← جوه الكارت ← نافذة) */
+  --bg: #0B0F17;
+  --surface: #121826;
+  --surface-2: #182031;
+  --surface-3: #1D2638;
+  --border: #222B3C;
+  --border-strong: #2E384C;
+  /* النصوص: أبيض مكسور مش ناصع (أريح للعين) */
+  --text: #E9EDF4;
+  --text-2: #C3CBD8;
+  --text-3: #8C96A8;
+  --text-4: #5F6A7D;
 
-  /* الكحلي في الوضع الليلي: أفتح شوية عشان الأزرار والتابات تبان على الأسطح الغامقة */
-  --navy-900: #22335A;
-  --navy-800: #2A3D68;
-  --navy-700: #34497A;
-  --navy-gradient: linear-gradient(135deg, #131D36 0%, #1F2E52 100%);
+  /* الكحلي للحالات النشطة (تاب مختار، زرار ثانوي نشط) */
+  --navy-900: #1E2A43;
+  --navy-800: #24324F;
+  --navy-700: #2C3B5C;
+  --navy-gradient: linear-gradient(135deg, #141C2E 0%, #1B2640 100%);
 
-  /* الذهبي الفاتح بقى درجات دافية غامقة */
-  --gold-100: #3A3218;
-  --gold-50: #211D10;
+  /* الذهبي: لمسات خفيفة شفافة بدل البني الصريح */
+  --gold-300: #E6C866;
+  --gold-100: rgba(212, 175, 55, .16);
+  --gold-50: rgba(212, 175, 55, .08);
 
-  /* الحالات */
-  --c-success: #47CD89; --c-success-bg: #0D2A1E; --c-success-bd: #1B5E3F;
-  --c-danger:  #F97066; --c-danger-bg:  #2E1515; --c-danger-bd:  #7A2A22;
-  --c-warning: #FDB022; --c-warning-bg: #2C200C; --c-warning-bd: #7A4E12;
-  --c-info:    #84CAFF; --c-info-bg:    #0F2140; --c-info-bd:    #1E4A8A;
+  /* الحالات: ألوان أهدى + خلفيات شفافة من نفس اللون */
+  --c-success: #4CC38A; --c-success-bg: rgba(76, 195, 138, .12); --c-success-bd: rgba(76, 195, 138, .30);
+  --c-danger:  #F07A70; --c-danger-bg:  rgba(240, 122, 112, .12); --c-danger-bd:  rgba(240, 122, 112, .30);
+  --c-warning: #EDB44F; --c-warning-bg: rgba(237, 180, 79, .12); --c-warning-bd: rgba(237, 180, 79, .30);
+  --c-info:    #6FB3F2; --c-info-bg:    rgba(111, 179, 242, .12); --c-info-bd:    rgba(111, 179, 242, .30);
 
-  --gray-100: #1B2438;
-  --primary-light: #2A2614;
+  --gray-100: #1A2232;
+  --primary-light: rgba(212, 175, 55, .12);
 
-  --sh-xs: 0 1px 2px rgba(0, 0, 0, .35);
-  --sh-sm: 0 1px 3px rgba(0, 0, 0, .45), 0 1px 2px rgba(0, 0, 0, .3);
-  --sh-md: 0 12px 24px -8px rgba(0, 0, 0, .6), 0 4px 8px -4px rgba(0, 0, 0, .4);
-  --sh-lg: 0 24px 48px -12px rgba(0, 0, 0, .7);
+  --sh-xs: 0 1px 2px rgba(0, 0, 0, .3);
+  --sh-sm: 0 1px 2px rgba(0, 0, 0, .35), 0 0 0 1px rgba(255, 255, 255, .02);
+  --sh-md: 0 12px 28px -10px rgba(0, 0, 0, .65), 0 0 0 1px rgba(255, 255, 255, .03);
+  --sh-lg: 0 24px 56px -12px rgba(0, 0, 0, .75), 0 0 0 1px rgba(255, 255, 255, .04);
+  --ring: 0 0 0 3px rgba(212, 175, 55, .28);
 }
 
 /* ---------- الأساس ---------- */
@@ -57,9 +61,9 @@ html[data-theme="dark"] ::-webkit-scrollbar-track { background: var(--bg); }
 html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: #2A3550; border-radius: 8px; border: 2px solid var(--bg); }
 
 /* الشريط العلوي والقائمة كانوا غامقين أصلاً: بس نفصلهم عن الخلفية */
-html[data-theme="dark"] .topbar { background: #070B15 !important; border-bottom-color: rgba(212, 175, 55, .2) !important; }
-html[data-theme="dark"] .drawer { background: #070B15 !important; }
-html[data-theme="dark"] .bottom-nav { background: rgba(7, 11, 21, .97) !important; border-top: 1px solid var(--border) !important; }
+html[data-theme="dark"] .topbar { background: #0E131D !important; border-bottom: 1px solid var(--border) !important; box-shadow: none !important; }
+html[data-theme="dark"] .drawer { background: #0E131D !important; border-inline-start-color: var(--border) !important; }
+html[data-theme="dark"] .bottom-nav { background: rgba(14, 19, 29, .96) !important; border-top: 1px solid var(--border) !important; box-shadow: none !important; }
 
 /* ---------- نصوص كانت بالكحلي (كانت على أبيض) ---------- */
 html[data-theme="dark"] :is(.stat .n.primary, .aip-title, .team-name, .role-title, .perm-matrix thead th,
@@ -74,21 +78,22 @@ html[data-theme="dark"] :is(.stat .n.primary, .aip-title, .team-name, .role-titl
 /* ---------- الأزرار ---------- */
 /* الزرار الأساسي بالذهبي في الليلي: واضح على الأسطح الغامقة ومن نفس الهوية */
 html[data-theme="dark"] .btn-primary {
-  background: var(--gold-400) !important; border-color: var(--gold-400) !important; color: #0B1222 !important;
-  box-shadow: var(--sh-xs) !important;
+  background: #CFAE45 !important; border-color: #CFAE45 !important; color: #10141D !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset, var(--sh-xs) !important;
 }
-html[data-theme="dark"] .btn-primary:hover { background: var(--gold-300) !important; border-color: var(--gold-300) !important; }
+html[data-theme="dark"] .btn-primary:hover { background: #DBBC55 !important; border-color: #DBBC55 !important; }
 html[data-theme="dark"] .btn-primary .mi { color: #0B1222 !important; }
 html[data-theme="dark"] :is(.btn-ghost, .btn-secondary, .btn-outline, .btn-light, .btn:not([class*="btn-"])) {
   background: var(--surface-2) !important; color: var(--text-2) !important; border-color: var(--border-strong) !important;
 }
-html[data-theme="dark"] :is(.btn-ghost, .btn-secondary, .btn-outline, .btn-light):hover { background: #1E2943 !important; color: var(--text) !important; }
+html[data-theme="dark"] :is(.btn-ghost, .btn-secondary, .btn-outline, .btn-light):hover { background: var(--surface-3) !important; color: var(--text) !important; border-color: #3A465C !important; }
 html[data-theme="dark"] .btn-danger { background: #B42318 !important; border-color: #B42318 !important; }
 
 /* ---------- الحقول ---------- */
 html[data-theme="dark"] :is(input, select, textarea, .input):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) {
-  background: #0D1422 !important; color: var(--text) !important; border-color: var(--border-strong) !important;
+  background: #0F1420 !important; color: var(--text) !important; border-color: var(--border-strong) !important;
 }
+html[data-theme="dark"] :is(input, select, textarea, .input):focus { border-color: rgba(212, 175, 55, .6) !important; box-shadow: var(--ring) !important; }
 html[data-theme="dark"] :is(input, textarea, .input)::placeholder { color: var(--text-4) !important; }
 html[data-theme="dark"] select option { background: #111827; color: var(--text); }
 html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
@@ -210,3 +215,43 @@ html[data-theme="dark"] .calendar-host .toastui-calendar-weekday-event-block [cl
 html[data-theme="dark"] .calendar-host .toastui-calendar-see-more-container,
 html[data-theme="dark"] .calendar-host .toastui-calendar-popup-container,
 html[data-theme="dark"] .toastui-calendar-see-more { background: var(--surface) !important; color: var(--text-2) !important; border-color: var(--border) !important; }
+
+/* زرار الوضع الليلي في الشريط العلوي: قمر في النهاري، شمس في الليلي */
+#theme-btn .th-sun { display: none; }
+html[data-theme="dark"] #theme-btn .th-sun { display: block; }
+html[data-theme="dark"] #theme-btn .th-moon { display: none; }
+
+/* ==========================================================================
+   لمسات احترافية للوضع الليلي: حدود رفيعة بدل الظلال التقيلة، وذهبي هادي للنشط
+   ========================================================================== */
+html[data-theme="dark"] :is(.card, .chart-card, .stat, .item) { border-color: var(--border) !important; box-shadow: none !important; }
+html[data-theme="dark"] :is(.card, .chart-card, .stat, .item):hover { border-color: var(--border-strong) !important; }
+html[data-theme="dark"] .stat-icon { background: rgba(212, 175, 55, .10) !important; border-color: rgba(212, 175, 55, .22) !important; color: var(--gold-300) !important; }
+html[data-theme="dark"] h2 .mi, html[data-theme="dark"] h3 .mi, html[data-theme="dark"] h4 .mi { color: #C9A94A; }
+/* كارت الترحيب في الرئيسية */
+html[data-theme="dark"] .welcome-hero {
+  background: linear-gradient(135deg, #161F33 0%, #111827 100%) !important; border: 1px solid var(--border) !important; box-shadow: none !important;
+}
+html[data-theme="dark"] .onb-card { background: var(--surface) !important; border-color: rgba(212, 175, 55, .22) !important; }
+html[data-theme="dark"] .onb-step { background: var(--surface-2) !important; border-color: var(--border) !important; }
+html[data-theme="dark"] .onb-check { background: var(--surface-3) !important; }
+/* التابات المختارة: سطح أفتح + خط ذهبي رفيع */
+html[data-theme="dark"] :is(.filter-tabs button, .case-tab, .tabs button, .money-tabs button, .accounting-tabs button).active {
+  background: var(--surface-3) !important; color: var(--text) !important; box-shadow: inset 0 -2px 0 rgba(212, 175, 55, .7) !important;
+}
+html[data-theme="dark"] .settings-tab.active { background: rgba(212, 175, 55, .10) !important; box-shadow: inset 0 0 0 1px rgba(212, 175, 55, .3) !important; }
+/* الشارات */
+html[data-theme="dark"] .badge { border: 1px solid transparent; }
+/* القوائم المنبثقة والنوافذ: طبقة أعلى */
+html[data-theme="dark"] :is(.modal, .modal-content, .modal-box, .modal-card, .dialog, .sheet, .popover, .dropdown-menu, .np-panel, .notif-panel, #notif-dropdown, .cmdk, .cmdk-box) {
+  background: var(--surface-3) !important; border: 1px solid var(--border-strong) !important; box-shadow: var(--sh-lg) !important;
+}
+/* قائمة «المزيد» */
+html[data-theme="dark"] .more-icon { background: rgba(212, 175, 55, .08) !important; color: #D8B95A !important; border: 1px solid rgba(212, 175, 55, .16); }
+html[data-theme="dark"] .more-item:hover .more-icon, html[data-theme="dark"] .more-item.open .more-icon { background: rgba(212, 175, 55, .16) !important; }
+/* الشريط السفلي: النشط ذهبي هادي */
+html[data-theme="dark"] .bottom-nav-item.active .bottom-nav-icon { background: rgba(212, 175, 55, .12) !important; }
+/* مفاتيح التشغيل */
+html[data-theme="dark"] .nt-switch input:checked + .nt-slider { background: #3FA877 !important; }
+html[data-theme="dark"] .nt-row-ic { background: var(--surface-2) !important; }
+html[data-theme="dark"] .welcome-hero::after { opacity: .45; }

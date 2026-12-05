@@ -27,8 +27,9 @@ const cacheKey = (period) => `${getToken().slice(-16)}|${period}`;
 // كل الطلبات مرة واحدة مع بعض
 async function fetchAll(period) {
   await fetchSubscription().catch(() => {}); // متخزنة بعد أول مرة، فمش بتأخّر
-  let hasFinance = hasFeature('finance');
-  const withAccounting = hasFinance && hasFeature('accounting');
+  // الأرقام المالية للي عنده صلاحية الأتعاب بس (المحامي من غيرها كان بيطلبها وبترجع 403)
+  let hasFinance = hasFeature('finance') && can('fees.view');
+  const withAccounting = hasFinance && hasFeature('accounting') && can('accounting.view');
   const range = getRangeForFilter(period);
   const months = period === 'year' ? 12 : period === '3m' ? 3 : 6;
   const locked = (e) => e?.message?.includes('🔒') || e?.message?.includes('ترقية');
@@ -38,7 +39,7 @@ async function fetchAll(period) {
   const [dashboard, sessions, trendData, summary, pl, cash] = await Promise.all([
     apiJson(`/api/dashboard?period=${period}`).catch(() => ({})),
     can('agenda.view') ? apiJson('/api/agenda?days=7').catch(() => []) : [],
-    hasFinance ? apiJson(`/api/reports/monthly-trend?months=${months}`).catch(() => []) : [],
+    hasFinance && can('reports.view') ? apiJson(`/api/reports/monthly-trend?months=${months}`).catch(() => []) : [],
     withAccounting ? fin(`/api/reports/accounting-summary?from=${range.from}&to=${range.to}`, { silent: true }) : null,
     withAccounting ? fin(`/api/reports/profit-loss?from=${range.from}&to=${range.to}`, { silent: true }) : null,
     hasFinance ? apiJson(`/api/fees/cash-summary?from=${range.from}&to=${range.to}`, { skipCache: true, silent: true }).catch(() => null) : null,
@@ -162,7 +163,7 @@ function paint(host, data, reload) {
                 <div class="chart-wrapper sm"><canvas id="chart-revenue"></canvas></div>
               </div>
             </div>
-          ` : `
+          ` : !can('fees.view') ? '' : `
             <div class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--gold-50) !important;border-color:var(--gold-100) !important">
               <div class="stat-icon">${icon('chart')}</div>
               <div style="flex:1;min-width:200px">

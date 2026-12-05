@@ -42,7 +42,37 @@ export function setAppearance({ theme, font } = {}) {
     if (THEMES.includes(theme)) localStorage.setItem(K_THEME, theme);
     if (FONTS.includes(font)) localStorage.setItem(K_FONT, font);
   } catch {}
+  const before = document.documentElement.getAttribute('data-theme');
   applyAppearance();
+  if (document.documentElement.getAttribute('data-theme') !== before) {
+    document.dispatchEvent(new CustomEvent('mowakkil:theme-changed'));
+  }
+}
+
+// زرار الشريط العلوي: يقلب بين نهاري وليلي (لو كان "تلقائي" بيثبت على عكس الحالي)
+export function toggleTheme() {
+  const next = resolvedTheme() === 'dark' ? 'light' : 'dark';
+  setAppearance({ theme: next });
+  return next;
+}
+export function initThemeButton() {
+  const btn = document.getElementById('theme-btn');
+  if (!btn || btn.dataset.bound) return;
+  btn.dataset.bound = '1';
+  const label = () => {
+    const t = resolvedTheme() === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي';
+    btn.title = t; btn.setAttribute('aria-label', t);
+  };
+  label();
+  btn.addEventListener('click', () => {
+    toggleTheme(); label();
+    // لو تبويب المظهر مفتوح يتحدث
+    document.querySelectorAll('[data-theme-opt]').forEach(b => {
+      const on = b.getAttribute('data-theme-opt') === getAppearance().theme;
+      b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on));
+    });
+  });
+  mq?.addEventListener?.('change', label);
 }
 
 // "تلقائي": لو الجهاز اتحوّل ليلي/نهاري والتطبيق مفتوح
