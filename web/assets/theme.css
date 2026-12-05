@@ -1105,6 +1105,30 @@ footer::before { content: none !important; display: none !important; }
 .nt-saved.show { opacity: 1; }
 .nt-saved.bad { color: var(--c-danger, #d92d20); }
 
+/* المظهر (الإعدادات ← المظهر): نهاري / ليلي / تلقائي + حجم الخط */
+.ap-group-title { font-size: 13px; font-weight: 700; color: var(--text-3); margin: 6px 0 10px; }
+.ap-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+.ap-opt { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 10px 10px 12px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; text-align: start; transition: border-color .15s, box-shadow .15s; }
+.ap-opt:hover { border-color: var(--border-strong); }
+.ap-opt.active { border-color: var(--gold-400); box-shadow: 0 0 0 3px rgba(212, 175, 55, .2); }
+.ap-opt-label { font-weight: 700; font-size: 14px; margin-top: 6px; }
+.ap-opt-desc { font-size: 12px; color: var(--text-3); }
+.ap-prev { position: relative; display: block; height: 64px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); padding: 18px 8px 8px; }
+.ap-prev i { position: absolute; inset: 0 0 auto 0; height: 12px; background: #070C18; }
+.ap-prev b { display: block; height: 10px; border-radius: 4px; margin-bottom: 6px; }
+.ap-prev b + b { width: 60%; }
+.ap-prev-light { background: #F4F5F7; }
+.ap-prev-light b { background: #FFFFFF; box-shadow: 0 0 0 1px #E4E7EC; }
+.ap-prev-dark { background: #0A0F1C; }
+.ap-prev-dark b { background: #172034; }
+.ap-prev-auto { background: linear-gradient(135deg, #F4F5F7 50%, #0A0F1C 50%); }
+.ap-prev-auto b { background: rgba(140, 150, 170, .35); }
+.ap-segs { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.ap-seg { display: inline-flex; align-items: baseline; gap: 6px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 13.5px; font-weight: 600; padding: 8px 16px; border-radius: 9px; cursor: pointer; }
+.ap-seg.active { background: var(--surface); color: var(--text); box-shadow: var(--sh-sm); }
+.ap-seg-a { font-weight: 700; line-height: 1; }
+@media (max-width: 520px) { .ap-choices { gap: 8px; } .ap-opt-desc { display: none; } .ap-prev { height: 54px; } .ap-segs { display: flex; } .ap-seg { flex: 1; justify-content: center; padding: 8px 6px; } }
+
 /* نافذة البحث: على الكمبيوتر كارت في النص فوق خلفية معتمة (على الموبايل تفضل شاشة كاملة) */
 @media (min-width: 641px) {
   body .search-modal { position: fixed !important; inset: 0 !important; z-index: 99999; display: flex !important; align-items: flex-start !important; justify-content: center !important; padding: 9vh 16px 16px !important; }

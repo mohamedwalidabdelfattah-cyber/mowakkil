@@ -109,3 +109,48 @@ self.addEventListener('fetch', (event) => {
   if (isAsset(url)) { event.respondWith(staleWhileRevalidate(req)); return; }
   if (isCode(url, req)) { event.respondWith(networkFirst(req, event)); return; }
 });
+
+// ============================================================
+// إشعارات الجهاز (Web Push): بتوصل حتى لو التطبيق مقفول
+// السيرفر بيبعت { title, body, link, tag } مشفّرة (worker/services/push-digest.js)
+// ============================================================
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { title: 'مُوكِّل', body: event.data?.text() || '' }; }
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // التطبيق مفتوح قدام المستخدم → الجرس اللي جوه بيتحدث، من غير إشعار على الشاشة
+    wins.forEach(w => w.postMessage({ type: 'mowakkil:push', data }));
+    if (wins.some(w => w.visibilityState === 'visible' && w.focused)) return;
+    await self.registration.showNotification(data.title || 'مُوكِّل', {
+      body: data.body || '',
+      tag: data.tag || 'mowakkil',
+      renotify: true,
+      icon: '/assets/app/icon-192.png',
+      lang: 'ar', dir: 'rtl',
+      data: { link: data.link || '' },
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const link = event.notification.data?.link || '';
+  const url = '/' + (link ? '?open=' + encodeURIComponent(link) : '');
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find(w => new URL(w.url).origin === self.location.origin);
+    if (win) {
+      await win.focus().catch(() => {});
+      win.postMessage({ type: 'mowakkil:open', link });
+      return;
+    }
+    await self.clients.openWindow(url);
+  })());
+});
+
+// المتصفح جدّد مفاتيح الاشتراك → نسجّل الجديد (الصفحة هتبعته للسيرفر أول ما تفتح)
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then(wins => wins.forEach(w => w.postMessage({ type: 'mowakkil:resubscribe' }))));
+});

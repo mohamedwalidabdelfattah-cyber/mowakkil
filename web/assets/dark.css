@@ -1,0 +1,212 @@
+/* ==========================================================================
+   مُوكِّل — الوضع الليلي (dark.css)
+   بيتحمّل بعد theme.css. بيشتغل لما <html data-theme="dark"> (بيتحدد في <head>
+   قبل الرسم من اختيار المستخدم على الجهاز: نهاري / ليلي / تلقائي).
+   الفكرة: نغيّر الـ tokens، وبعدين نصلّح الأماكن اللي فيها ألوان فاتحة ثابتة.
+   ========================================================================== */
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* الأسطح والنصوص */
+  --bg: #0A0F1C;
+  --surface: #111827;
+  --surface-2: #172034;
+  --border: #243049;
+  --border-strong: #33415E;
+  --text: #F2F4F8;
+  --text-2: #CDD4E0;
+  --text-3: #98A2B6;
+  --text-4: #6E7991;
+
+  /* الكحلي في الوضع الليلي: أفتح شوية عشان الأزرار والتابات تبان على الأسطح الغامقة */
+  --navy-900: #22335A;
+  --navy-800: #2A3D68;
+  --navy-700: #34497A;
+  --navy-gradient: linear-gradient(135deg, #131D36 0%, #1F2E52 100%);
+
+  /* الذهبي الفاتح بقى درجات دافية غامقة */
+  --gold-100: #3A3218;
+  --gold-50: #211D10;
+
+  /* الحالات */
+  --c-success: #47CD89; --c-success-bg: #0D2A1E; --c-success-bd: #1B5E3F;
+  --c-danger:  #F97066; --c-danger-bg:  #2E1515; --c-danger-bd:  #7A2A22;
+  --c-warning: #FDB022; --c-warning-bg: #2C200C; --c-warning-bd: #7A4E12;
+  --c-info:    #84CAFF; --c-info-bg:    #0F2140; --c-info-bd:    #1E4A8A;
+
+  --gray-100: #1B2438;
+  --primary-light: #2A2614;
+
+  --sh-xs: 0 1px 2px rgba(0, 0, 0, .35);
+  --sh-sm: 0 1px 3px rgba(0, 0, 0, .45), 0 1px 2px rgba(0, 0, 0, .3);
+  --sh-md: 0 12px 24px -8px rgba(0, 0, 0, .6), 0 4px 8px -4px rgba(0, 0, 0, .4);
+  --sh-lg: 0 24px 48px -12px rgba(0, 0, 0, .7);
+}
+
+/* ---------- الأساس ---------- */
+html[data-theme="dark"] body { background: var(--bg) !important; color: var(--text-2) !important; }
+html[data-theme="dark"] a { color: var(--gold-300); }
+html[data-theme="dark"] ::selection { background: rgba(212, 175, 55, .35); color: #fff; }
+html[data-theme="dark"] img:not([src$=".svg"]):not(.no-dim) { filter: brightness(.92); }
+html[data-theme="dark"] .topbar .brand-logo img { filter: drop-shadow(0 2px 6px rgba(212, 175, 55, .35)); }
+
+/* شريط التمرير */
+html[data-theme="dark"] ::-webkit-scrollbar { width: 10px; height: 10px; }
+html[data-theme="dark"] ::-webkit-scrollbar-track { background: var(--bg); }
+html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: #2A3550; border-radius: 8px; border: 2px solid var(--bg); }
+
+/* الشريط العلوي والقائمة كانوا غامقين أصلاً: بس نفصلهم عن الخلفية */
+html[data-theme="dark"] .topbar { background: #070B15 !important; border-bottom-color: rgba(212, 175, 55, .2) !important; }
+html[data-theme="dark"] .drawer { background: #070B15 !important; }
+html[data-theme="dark"] .bottom-nav { background: rgba(7, 11, 21, .97) !important; border-top: 1px solid var(--border) !important; }
+
+/* ---------- نصوص كانت بالكحلي (كانت على أبيض) ---------- */
+html[data-theme="dark"] :is(.stat .n.primary, .aip-title, .team-name, .role-title, .perm-matrix thead th,
+  .ai-meter strong, .ag-view:hover:not(.active), .ag-day-num, .ag-resched summary, .np-link, .ms-card strong,
+  .gate-card-login h1, .drawer-subtitle, .upgrade-foot a, .checkbox-label a, .signup-footer a, .notif-action-btn,
+  .install-step-body strong, .search-section-action, .plan-price-num, .item .num, .case-tab.active,
+  .filter-tabs button.active, .tabs button.active, .money-tabs button.active, .accounting-tabs button.active,
+  .settings-tab.active) {
+  color: var(--text) !important;
+}
+
+/* ---------- الأزرار ---------- */
+/* الزرار الأساسي بالذهبي في الليلي: واضح على الأسطح الغامقة ومن نفس الهوية */
+html[data-theme="dark"] .btn-primary {
+  background: var(--gold-400) !important; border-color: var(--gold-400) !important; color: #0B1222 !important;
+  box-shadow: var(--sh-xs) !important;
+}
+html[data-theme="dark"] .btn-primary:hover { background: var(--gold-300) !important; border-color: var(--gold-300) !important; }
+html[data-theme="dark"] .btn-primary .mi { color: #0B1222 !important; }
+html[data-theme="dark"] :is(.btn-ghost, .btn-secondary, .btn-outline, .btn-light, .btn:not([class*="btn-"])) {
+  background: var(--surface-2) !important; color: var(--text-2) !important; border-color: var(--border-strong) !important;
+}
+html[data-theme="dark"] :is(.btn-ghost, .btn-secondary, .btn-outline, .btn-light):hover { background: #1E2943 !important; color: var(--text) !important; }
+html[data-theme="dark"] .btn-danger { background: #B42318 !important; border-color: #B42318 !important; }
+
+/* ---------- الحقول ---------- */
+html[data-theme="dark"] :is(input, select, textarea, .input):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) {
+  background: #0D1422 !important; color: var(--text) !important; border-color: var(--border-strong) !important;
+}
+html[data-theme="dark"] :is(input, textarea, .input)::placeholder { color: var(--text-4) !important; }
+html[data-theme="dark"] select option { background: #111827; color: var(--text); }
+html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+html[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(.85); }
+
+/* ---------- الجداول ---------- */
+html[data-theme="dark"] table { color: var(--text-2); }
+html[data-theme="dark"] :is(th, thead td) { background: var(--surface-2) !important; color: var(--text) !important; border-color: var(--border) !important; }
+html[data-theme="dark"] td { border-color: var(--border) !important; }
+html[data-theme="dark"] tbody tr:hover td { background: rgba(255, 255, 255, .025); }
+
+/* ---------- نوافذ وقوائم منبثقة ---------- */
+html[data-theme="dark"] :is(.modal, .modal-content, .modal-box, .modal-card, .dialog, .sheet, .popover, .dropdown-menu, .np-panel, .notif-panel, .cmdk, .cmdk-box, .toast) {
+  background: var(--surface) !important; color: var(--text-2) !important; border-color: var(--border) !important;
+}
+html[data-theme="dark"] :is(.modal-backdrop, .modal-overlay) { background: rgba(0, 0, 0, .6) !important; }
+
+/* ---------- تفاصيل في theme.css بألوان ثابتة ---------- */
+html[data-theme="dark"] .more-item:hover .more-icon,
+html[data-theme="dark"] .more-item.open .more-icon { background: #3A3218 !important; }
+html[data-theme="dark"] .skeleton,
+html[data-theme="dark"] [class*="skeleton"] {
+  background: linear-gradient(90deg, #172034 0%, #1E2943 50%, #172034 100%) !important; background-size: 200% 100% !important;
+}
+html[data-theme="dark"] .fu-not_started { background: #3A1512; color: #FDA29B; }
+html[data-theme="dark"] .fu-stalled { background: #3A2A0E; color: #FEC84B; }
+html[data-theme="dark"] .fu-expired { background: #1B2438; color: #98A2B6; }
+html[data-theme="dark"] .nt-slider { background: #33415E; }
+html[data-theme="dark"] .period-btn:not(.active), html[data-theme="dark"] .chip:not(.active) { background: var(--surface-2) !important; color: var(--text-2) !important; }
+
+/* ---------- ستايلات مكتوبة جوه الصفحات (inline) بألوان فاتحة ---------- */
+html[data-theme="dark"] [style*="background:#fff"], html[data-theme="dark"] [style*="background: #fff"],
+html[data-theme="dark"] [style*="background:#FFF"], html[data-theme="dark"] [style*="background: #FFF"],
+html[data-theme="dark"] [style*="background:white"], html[data-theme="dark"] [style*="background: white"],
+html[data-theme="dark"] [style*="background:#ffffff"], html[data-theme="dark"] [style*="background: #ffffff"] {
+  background: var(--surface) !important;
+}
+html[data-theme="dark"] [style*="background:#f"]:not([style*="background:#fff"]):not([style*="background:#FFF"]),
+html[data-theme="dark"] [style*="background: #f"]:not([style*="background: #fff"]):not([style*="background: #FFF"]),
+html[data-theme="dark"] [style*="background:#F"]:not([style*="background:#FFF"]):not([style*="background:#fff"]),
+html[data-theme="dark"] [style*="background: #F"]:not([style*="background: #FFF"]):not([style*="background: #fff"]),
+html[data-theme="dark"] [style*="background:#e"], html[data-theme="dark"] [style*="background: #e"],
+html[data-theme="dark"] [style*="background:#E"], html[data-theme="dark"] [style*="background: #E"] {
+  background: var(--surface-2) !important;
+}
+html[data-theme="dark"] [style*="color:#0"], html[data-theme="dark"] [style*="color: #0"],
+html[data-theme="dark"] [style*="color:#1"], html[data-theme="dark"] [style*="color: #1"],
+html[data-theme="dark"] [style*="color:#3"], html[data-theme="dark"] [style*="color: #3"] {
+  color: var(--text) !important;
+}
+html[data-theme="dark"] [style*="color:#4"], html[data-theme="dark"] [style*="color: #4"],
+html[data-theme="dark"] [style*="color:#6"], html[data-theme="dark"] [style*="color: #6"] {
+  color: var(--text-3) !important;
+}
+
+/* ---------- محرر المستندات: الورقة تفضل فاتحة زي الطباعة ---------- */
+html[data-theme="dark"] :is(.doc-paper, .ds-paper, .doc-editor-paper) { background: #FBFAF7 !important; color: #101828 !important; }
+
+/* ==========================================================================
+   حجم الخط (الإعدادات ← المظهر) — بيكبّر/يصغّر محتوى الصفحات كله بنسبة ثابتة
+   ========================================================================== */
+html[data-fs="small"] #view-host { zoom: .92; }
+html[data-fs="large"] #view-host { zoom: 1.1; }
+html[data-fs="large"] .drawer-nav { zoom: 1.06; }
+
+/* ==========================================================================
+   مولَّد من الملفات القديمة (design-system.css / styles.css / styles.clean.css):
+   ألوان فاتحة ثابتة → أسطح ونصوص الوضع الليلي
+   ========================================================================== */
+html[data-theme="dark"] .trial-banner { color: hsl(23, 83%, 72%) !important; }
+html[data-theme="dark"] .trial-banner-close { color: hsl(23, 83%, 72%) !important; }
+html[data-theme="dark"] .notif-item.unread:hover { background: hsla(226, 75%, 50%, .14) !important; }
+html[data-theme="dark"] .notif-item-icon[data-priority="high"] { background: hsla(48, 75%, 50%, .14) !important; }
+html[data-theme="dark"] .notif-item-icon[data-priority="urgent"] { background: hsla(0, 75%, 50%, .14) !important; }
+html[data-theme="dark"] .settings-toggle-switch::after { background: var(--surface) !important; }
+html[data-theme="dark"] .search-result-item.selected .search-item-icon { background: var(--surface) !important; }
+html[data-theme="dark"] .search-mark { background: hsla(48, 75%, 50%, .14) !important; color: hsl(23, 83%, 72%) !important; }
+html[data-theme="dark"] .form-row .input { background: var(--surface) !important; border-color: var(--border) !important; }
+html[data-theme="dark"] .form-row .input:focus { background: var(--surface) !important; }
+html[data-theme="dark"] .chat-messages { background: var(--surface) !important; }
+html[data-theme="dark"] .chat-welcome { color: var(--text) !important; }
+html[data-theme="dark"] .chat-suggestion { background: var(--surface) !important; border-color: var(--border) !important; color: var(--text) !important; }
+html[data-theme="dark"] .chat-suggestion:hover { background: var(--surface) !important; }
+html[data-theme="dark"] .chat-bubble-assistant { background: var(--surface) !important; border-color: var(--border) !important; }
+html[data-theme="dark"] .chat-ai-icon { background: hsla(48, 75%, 50%, .14) !important; }
+html[data-theme="dark"] .chat-ai-text { color: var(--text) !important; }
+html[data-theme="dark"] .chat-ai-text strong { color: var(--text) !important; }
+html[data-theme="dark"] .chat-ai-text h3,
+html[data-theme="dark"] .chat-ai-text h4 { color: var(--text) !important; }
+html[data-theme="dark"] .chat-input-area { border-top-color: var(--border) !important; background: var(--surface) !important; }
+html[data-theme="dark"] .chat-input { border-color: var(--border) !important; }
+html[data-theme="dark"] .chat-new-btn { border-color: var(--border) !important; }
+html[data-theme="dark"] .chat-attachment { background: var(--surface) !important; border-top-color: hsla(48, 75%, 50%, .35) !important; }
+html[data-theme="dark"] .chat-attachment-info { color: hsl(23, 83%, 72%) !important; }
+html[data-theme="dark"] .chat-attachment-remove { color: hsl(0, 72%, 72%) !important; }
+html[data-theme="dark"] .chat-attach-btn { color: var(--text-3) !important; }
+html[data-theme="dark"] .chat-attach-btn:hover { background: var(--surface-2) !important; color: var(--text) !important; }
+html[data-theme="dark"] .chat-history-item { border-color: var(--border) !important; }
+html[data-theme="dark"] .chat-history-item:hover { background: var(--surface) !important; }
+html[data-theme="dark"] .chat-history-title { color: var(--text) !important; }
+html[data-theme="dark"] .chat-history-delete { color: hsl(0, 72%, 72%) !important; }
+
+/* ---------- تابات (segmented) وأزرار الفترة ---------- */
+html[data-theme="dark"] :is(.filter-tabs, .case-tabs, .tabs, .money-tabs, .accounting-tabs) { background: #0D1422 !important; box-shadow: inset 0 0 0 1px var(--border); }
+html[data-theme="dark"] :is(.filter-tabs button, .case-tab, .tabs button, .money-tabs button, .accounting-tabs button).active { background: var(--surface-2) !important; box-shadow: 0 0 0 1px var(--border-strong) !important; }
+html[data-theme="dark"] .period-btn { background: var(--surface-2) !important; }
+html[data-theme="dark"] .period-btn.active { background: var(--navy-800) !important; color: #fff !important; }
+
+/* ---------- الأجندة (Toast UI Calendar بيحط ألوان inline) ---------- */
+html[data-theme="dark"] .calendar-host [class*="toastui-calendar"]:not([class*="event"]):not([class*="dot"]):not([class*="today"]):not([class*="popup"]) { background-color: transparent !important; border-color: var(--border) !important; color: var(--text-2); }
+html[data-theme="dark"] .calendar-host .toastui-calendar-layout { background-color: var(--surface) !important; }
+html[data-theme="dark"] .calendar-host .toastui-calendar-month-dayname { background: var(--surface-2) !important; }
+html[data-theme="dark"] .calendar-host .toastui-calendar-weekday-grid-date { color: var(--text-2) !important; }
+html[data-theme="dark"] .calendar-host .toastui-calendar-holiday .toastui-calendar-weekday-grid-date,
+html[data-theme="dark"] .calendar-host .toastui-calendar-holiday-sun { color: #F97066 !important; }
+html[data-theme="dark"] .calendar-host :is(.toastui-calendar-grid-cell-dot, .toastui-calendar-weekday-event-dot) { opacity: .95; }
+html[data-theme="dark"] .calendar-host .toastui-calendar-weekday-event,
+html[data-theme="dark"] .calendar-host .toastui-calendar-weekday-event-block [class*="toastui-calendar"] { color: inherit; }
+html[data-theme="dark"] .calendar-host .toastui-calendar-see-more-container,
+html[data-theme="dark"] .calendar-host .toastui-calendar-popup-container,
+html[data-theme="dark"] .toastui-calendar-see-more { background: var(--surface) !important; color: var(--text-2) !important; border-color: var(--border) !important; }

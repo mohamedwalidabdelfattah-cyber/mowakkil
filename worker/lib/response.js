@@ -35,7 +35,7 @@ export function cors(resp, env, request) {
 
   resp.headers.set('access-control-allow-origin', allowOrigin);
   resp.headers.set('access-control-allow-headers', 'content-type,authorization');
-  resp.headers.set('access-control-allow-methods', 'GET,POST,DELETE,PATCH,OPTIONS');
+  resp.headers.set('access-control-allow-methods', 'GET,POST,PUT,DELETE,PATCH,OPTIONS');
   resp.headers.set('access-control-max-age', '86400'); // 24 ساعة
   resp.headers.set('vary', 'Origin');
 

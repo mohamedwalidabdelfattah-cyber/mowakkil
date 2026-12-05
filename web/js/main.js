@@ -7,6 +7,7 @@ import { startNotifications, openNotifications } from './notifications.js';
 import { openSearch, initSearch } from './search.js';
 import { startIconify, icon } from './icons.js';
 import { applyChartTheme } from './chart-theme.js';
+import { applyAppearance } from './appearance.js';
 import { loadAccess, canView, guardActions, clearAccess } from './access.js';
 import { startOffline } from './offline.js';
 import { apiJson } from './api.js';
@@ -139,6 +140,7 @@ function clearBoot() { document.documentElement.removeAttribute('data-boot'); wi
 
 function showLanding() {
   clearBoot();
+  applyAppearance(false);
   if (location.hash === '#login') history.replaceState(null, '', location.pathname);
   document.getElementById('landing-view').hidden = false;
   document.getElementById('login-gate-view').hidden = true;
@@ -149,6 +151,7 @@ function showLanding() {
 
 function showLoginGate() {
   clearBoot();
+  applyAppearance(false);
   document.getElementById('landing-view').hidden = true;
   document.getElementById('login-gate-view').hidden = false;
   document.getElementById('app-body').hidden = true;
@@ -158,6 +161,7 @@ function showLoginGate() {
 
 function showApp() {
   document.documentElement.removeAttribute('data-boot');
+  applyAppearance(true);
   document.getElementById('landing-view').hidden = true;
   document.getElementById('login-gate-view').hidden = true;
   document.getElementById('app-body').hidden = false;
@@ -333,6 +337,12 @@ if (getToken()) {
     e.stopPropagation();
     openNotifications();
   });
+  // فتح التطبيق من إشعار على الجهاز (service-worker.js بيفتح /?open=<link>)
+  const openParam = new URLSearchParams(location.search).get('open');
+  if (openParam) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    setTimeout(() => import('./notifications.js').then(m => m.openFromPush(openParam)).catch(() => {}), 800);
+  }
 } else if (location.hash === '#login' || location.pathname === '/login') {
   showLoginGate();
 } else {

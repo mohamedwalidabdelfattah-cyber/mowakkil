@@ -53,7 +53,9 @@ export async function checkUpcomingSessions(env) {
     let made = 0;
     for (const s of (sessions || [])) {
       const prefs = await getOfficePrefs(env, s.office_id);
-      const lead = Math.min(Math.max(Number(prefs.session_reminder_days) || 1, 0), 7);
+      // 0 = يوم الجلسة نفسه (كان بيتحوّل لـ 1 بالغلط عشان "|| 1")
+      const raw = prefs.session_reminder_days;
+      const lead = Math.min(Math.max(raw === null || raw === undefined || raw === '' || !Number.isFinite(Number(raw)) ? 1 : Number(raw), 0), 7);
       const left = daysBetween(today, String(s.session_date).slice(0, 10));
       if (left > lead) continue; // لسه بدري
       const ok = await createNotification(env, {

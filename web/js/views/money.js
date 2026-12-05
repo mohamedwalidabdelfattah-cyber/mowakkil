@@ -1,3 +1,4 @@
+import { PALETTE } from '../chart-theme.js';
 // web/js/views/money.js
 // الإدارة المالية المبسّطة
 
@@ -273,7 +274,7 @@ async function drawMoneyOverviewChart() {
             },
           },
           tooltip: {
-            backgroundColor: '#0B1222',
+            backgroundColor: PALETTE.navy,
             titleFont: { family: 'IBM Plex Sans Arabic', size: 13, weight: '700' },
             bodyFont: { family: 'IBM Plex Sans Arabic', size: 12.5 },
             padding: 12,

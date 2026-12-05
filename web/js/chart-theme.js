@@ -14,16 +14,20 @@ export const PALETTE = {
 };
 // ترتيب الألوان للفئات (doughnut / bar متعدد)
 export const SERIES = ['#0B1222', '#D4AF37', '#2A3654', '#E8CC72', '#667085', '#A8841F', '#98A2B3', '#475467'];
+const LIGHT_SERIES = [...SERIES];
+// في الوضع الليلي الكحلي الغامق مش بيبان على الخلفية — درجات أفتح من نفس العيلة
+const DARK_SERIES = ['#6F8FD0', '#D4AF37', '#9DB2DD', '#E8CC72', '#98A2B6', '#A8841F', '#5B6B8C', '#C3CAD9'];
+
+const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
 
 export function applyChartTheme() {
   const C = window.Chart;
-  if (!C || C.__mowakkilThemed) return;
+  if (!C) return;
+  if (C.__mowakkilThemed) { applyChartColors(); return; }
   C.__mowakkilThemed = true;
   const d = C.defaults;
   d.font.family = "'IBM Plex Sans Arabic', 'Segoe UI', system-ui, sans-serif";
   d.font.size = 12;
-  d.color = '#667085';
-  d.borderColor = '#EAECF0';
   d.maintainAspectRatio = false;
   d.responsive = true;
   // ⚠️ متستبدلش الكائن كله: Chart.js بيبني إعدادات الحركة من مفاتيحه (type/fn/from/to…)،
@@ -51,7 +55,6 @@ export function applyChartTheme() {
   p.legend.labels.boxWidth = 8;
   p.legend.labels.boxHeight = 8;
   p.legend.labels.padding = 16;
-  p.legend.labels.color = '#344054';
   p.legend.labels.font = { size: 12, weight: '500' };
 
   Object.assign(p.tooltip, {
@@ -79,15 +82,36 @@ export function applyChartTheme() {
   d.elements.bar.borderRadius = 6;
   d.elements.bar.borderSkipped = false;
   d.elements.arc.borderWidth = 2;
-  d.elements.arc.borderColor = '#FFFFFF';
 
   // محاور هادية
   for (const type of ['category', 'linear']) {
     const s = d.scales?.[type];
     if (!s) continue;
-    s.grid = { ...(s.grid || {}), color: '#F2F4F7', drawTicks: false };
+    s.grid = { ...(s.grid || {}), drawTicks: false };
     s.border = { ...(s.border || {}), display: false };
-    s.ticks = { ...(s.ticks || {}), padding: 8, color: '#98A2B3' };
+    s.ticks = { ...(s.ticks || {}), padding: 8 };
+  }
+  applyChartColors();
+}
+
+// الألوان حسب الوضع (نهاري/ليلي) — بتتنادى تاني لما المستخدم يغيّر الوضع، والرسوم الجاية تاخدها
+export function applyChartColors() {
+  const C = window.Chart;
+  const dark = isDark();
+  SERIES.splice(0, SERIES.length, ...(dark ? DARK_SERIES : LIGHT_SERIES));
+  PALETTE.navy = dark ? '#6F8FD0' : '#0B1222';
+  PALETTE.navy2 = dark ? '#9DB2DD' : '#2A3654';
+  if (!C) return;
+  const d = C.defaults;
+  d.color = dark ? '#98A2B6' : '#667085';
+  d.borderColor = dark ? '#243049' : '#EAECF0';
+  if (d.plugins?.legend?.labels) d.plugins.legend.labels.color = dark ? '#CDD4E0' : '#344054';
+  if (d.elements?.arc) d.elements.arc.borderColor = dark ? '#111827' : '#FFFFFF';
+  for (const type of ['category', 'linear']) {
+    const s = d.scales?.[type];
+    if (!s) continue;
+    s.grid = { ...(s.grid || {}), color: dark ? '#1E2840' : '#F2F4F7' };
+    s.ticks = { ...(s.ticks || {}), color: dark ? '#6E7991' : '#98A2B3' };
   }
 }
 

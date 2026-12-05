@@ -15,6 +15,13 @@
       try { if (localStorage.getItem('mowakkil_token')) boot = 'app'; } catch (e) {}
       if (boot !== 'app' && (location.hash === '#login' || location.pathname === '/login')) boot = 'login';
       document.documentElement.setAttribute('data-boot', boot);
+      // المظهر على الجهاز ده (الإعدادات ← المظهر): نهاري / ليلي / تلقائي + حجم الخط — قبل الرسم عشان مفيش وميض
+      var th = 'light', fs = 'medium';
+      try { th = localStorage.getItem('mowakkil_theme') || 'light'; fs = localStorage.getItem('mowakkil_font') || 'medium'; } catch (e) {}
+      if (th === 'auto') th = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+      // اللاندنج وصفحة الدخول دايماً نهاري — الليلي للتطبيق بس
+      document.documentElement.setAttribute('data-theme', th === 'dark' && boot === 'app' ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-fs', fs);
     })();
   </script>
   <style>
@@ -47,6 +54,7 @@
   
   <!-- ملف الهوية الجديدة (يغلب الألوان القديمة) -->
   <link rel="stylesheet" href="/assets/theme.css">
+  <link rel="stylesheet" href="/assets/dark.css">
   <link rel="stylesheet" href="/assets/tour.css">
   
   <!-- تنسيقات الصفحة الرئيسية -->

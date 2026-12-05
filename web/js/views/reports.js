@@ -1,3 +1,4 @@
+import { PALETTE } from '../chart-theme.js';
 // web/js/views/reports.js
 import { apiJson } from '../api.js';
 import { fmtMoney, esc, skeleton, cur, curName, localISO, monthStartISO, monthEndISO } from '../ui.js';
@@ -145,7 +146,7 @@ async function load(host) {
           plugins: {
             legend: { display: false },
             tooltip: {
-              backgroundColor: '#0B1222',
+              backgroundColor: PALETTE.navy,
               titleFont: { family: 'IBM Plex Sans Arabic', size: 13, weight: '700' },
               bodyFont: { family: 'IBM Plex Sans Arabic', size: 12.5 },
               padding: 12,

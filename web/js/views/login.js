@@ -55,7 +55,12 @@ export async function doLogin() {
   }
 }
 
-export function doLogout() {
+export async function doLogout() {
+  // الجهاز ميفضلش يستقبل إشعارات الحساب اللي خرج
+  try {
+    const { disablePush } = await import('../notifications.js');
+    await Promise.race([disablePush(), new Promise(r => setTimeout(r, 2500))]);
+  } catch {}
   clearSession();
   location.reload();
 }

@@ -44,6 +44,8 @@ const svg = (name, size = 18) => `<svg width="${size}" height="${size}" viewBox=
 // ============================================================
 export function startNotifications() {
   if (pollingInterval) return;
+  listenServiceWorker();
+  setTimeout(syncPush, 4000);
   updateBadge(true);
   pollingInterval = setInterval(() => { if (!document.hidden || deviceEnabled()) updateBadge(); }, POLL_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) updateBadge(); });
@@ -88,18 +90,93 @@ async function onNewNotifications(n) {
   const top = latest[0];
   if (document.hidden && deviceEnabled() && 'Notification' in window && Notification.permission === 'granted') {
     const seen = Number(localStorage.getItem(SEEN_KEY) || 0);
-    for (const it of latest.filter(x => x.id > seen).reverse()) {
-      try {
-        const nt = new Notification(stripEmoji(it.title), { body: it.body || '', tag: 'mowakkil-' + it.id, icon: '/assets/logos/logo-md.png', lang: 'ar', dir: 'rtl' });
-        nt.onclick = () => { window.focus(); openLink(it.link || '', it.reference_type || ''); nt.close(); };
-      } catch {}
-    }
+    for (const it of latest.filter(x => x.id > seen).reverse()) showDeviceNotification(it);
     if (latest[0]) localStorage.setItem(SEEN_KEY, String(latest[0].id));
   } else {
     toast(top ? `🔔 ${stripEmoji(top.title)}` : `🔔 عندك ${n} إشعار جديد`, 'ok');
   }
   if (soundEnabled()) beep();
   if (document.getElementById('notif-dropdown')) loadPanel(true);
+}
+
+// إشعار على الشاشة وهو مفتوح في الخلفية. الموبايل (أندرويد) مش بيقبل new Notification —
+// لازم من الـ service worker، وبنفس الـ tag بتاع الـ push عشان ميتكررش
+async function showDeviceNotification(it) {
+  const title = stripEmoji(it.title);
+  const opts = { body: it.body || '', tag: 'mowakkil-' + it.id, icon: '/assets/app/icon-192.png', lang: 'ar', dir: 'rtl', data: { link: it.link || '' } };
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg?.showNotification) { await reg.showNotification(title, opts); return; }
+  } catch {}
+  try {
+    const nt = new Notification(title, opts);
+    nt.onclick = () => { window.focus(); openLink(it.link || '', it.reference_type || ''); nt.close(); };
+  } catch {}
+}
+
+// ============================================================
+// Web Push: الإشعار يوصل حتى لو التطبيق مقفول (السيرفر بيبعته كل نص ساعة بالكتير)
+// ============================================================
+export function pushSupported() {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+function keyBytes(b64) {
+  const s = b64.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(s + '==='.slice((s.length + 3) % 4));
+  return Uint8Array.from(bin, c => c.charCodeAt(0));
+}
+let pushInfo = null; // { configured, public_key, devices }
+export async function getMyNotifPrefs(force = false) {
+  const r = await apiJson('/api/notifications/prefs', { skipCache: true });
+  if (r?.push) pushInfo = r.push;
+  return r;
+}
+async function currentSubscription() {
+  if (!pushSupported()) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+export async function pushActive() {
+  try { return !!(await currentSubscription()) && Notification.permission === 'granted'; } catch { return false; }
+}
+// بيشترك الجهاز ده ويبعت الاشتراك للسيرفر
+export async function enablePush() {
+  if (!pushSupported()) return false;
+  if (!pushInfo) { try { await getMyNotifPrefs(); } catch {} }
+  if (!pushInfo?.configured || !pushInfo.public_key) return false;
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(pushInfo.public_key) });
+  await apiJson('/api/notifications/push/subscribe', { method: 'POST', body: JSON.stringify(sub.toJSON()) });
+  return true;
+}
+export async function disablePush() {
+  try {
+    const sub = await currentSubscription();
+    if (!sub) return;
+    await apiJson('/api/notifications/push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+    await sub.unsubscribe().catch(() => {});
+  } catch {}
+}
+// عند فتح التطبيق: لو الإشعارات مفعّلة على الجهاز، نتأكد إن الاشتراك متسجّل للمستخدم ده (دخل بحساب تاني / المفاتيح اتجددت)
+async function syncPush() {
+  if (!deviceEnabled() || !pushSupported() || Notification.permission !== 'granted') return;
+  try { await enablePush(); } catch {}
+}
+// رسايل الـ service worker: push وصل والتطبيق مفتوح، أو المستخدم داس على إشعار
+function listenServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    const m = e.data || {};
+    if (m.type === 'mowakkil:push') updateBadge();
+    else if (m.type === 'mowakkil:open') openFromPush(m.link);
+    else if (m.type === 'mowakkil:resubscribe') syncPush();
+  });
+}
+export function openFromPush(link) {
+  if (!link) return;
+  if (link === 'notifications') { openNotifications(); return; }
+  openLink(link, '');
 }
 
 // ============================================================
@@ -119,6 +196,12 @@ export async function setDeviceEnabled(on) {
     if (p !== 'granted') throw new Error('المتصفح رافض الإشعارات — اسمح بيها من علامة القفل جنب عنوان الموقع');
   }
   try { localStorage.setItem(DEVICE_KEY, on ? '1' : '0'); } catch {}
+  // Web Push (يوصل والتطبيق مقفول). لو مش متاح على الجهاز ده: بتشتغل وهو مفتوح بس
+  if (on) {
+    try { return { push: await enablePush() }; } catch (e) { console.warn('push subscribe failed', e); return { push: false }; }
+  }
+  await disablePush();
+  return { push: false };
 }
 export function setSoundEnabled(on) {
   try { localStorage.setItem(SOUND_KEY, on ? '1' : '0'); } catch {}

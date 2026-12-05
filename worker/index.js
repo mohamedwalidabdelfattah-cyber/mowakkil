@@ -199,6 +199,9 @@ export default {
     if (event.cron === '*/30 * * * *') {
       const { healthCheck } = await import('./lib/monitor.js');
       ctx.waitUntil(healthCheck(env));
+      // الإشعارات الجديدة على أجهزة المستخدمين (Web Push) — حتى لو التطبيق مقفول
+      const { pushDigest } = await import('./services/push-digest.js');
+      ctx.waitUntil(pushDigest(env));
       return;
     }
     const { runTrialExpiry } = await import('../cron/trial-expiry.js');

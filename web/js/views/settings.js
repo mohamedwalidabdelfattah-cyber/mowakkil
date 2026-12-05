@@ -4,6 +4,7 @@
 import { apiJson, getRole, clearCache } from '../api.js';
 import { can } from '../access.js';
 import { toast, setOfficeMoneyPrefs } from '../ui.js';
+import { getAppearance, setAppearance } from '../appearance.js';
 import { pickerHTML, bindPicker } from '../ai-privacy.js';
 import { deviceSupported, getRootFolder, pickRootFolder, getDeviceLabel, setDeviceLabel } from '../device-storage.js';
 import { WA_KINDS, WA_DEFAULTS, WA_PLACEHOLDERS, fillTemplate, resetWaSettings } from '../whatsapp.js';
@@ -231,7 +232,7 @@ async function loadTab(host, tab, isAdmin) {
       await renderNotifTab(content, settings, isAdmin, () => loadTab(host, 'notifications', isAdmin));
       return;
     }
-    else if (tab === 'appearance')    content.innerHTML = renderAppearanceTab(settings, isAdmin);
+    else if (tab === 'appearance')    content.innerHTML = renderAppearanceTab();
     else if (tab === 'plan')          content.innerHTML = await renderPlanTab();
     else if (tab === 'storage') {
       await renderStorageTab(content, settings, isAdmin, () => loadTab(host, 'storage', isAdmin));
@@ -464,52 +465,63 @@ function renderAccountingTab(s, isAdmin) {
 //    - إشعارات المكتب (المدير بيعدّل): أنواع الإشعارات اللي بتتعمل + ميعاد تذكير الجلسات
 // ============================================================
 const NOTIF_GROUPS = [
-  { key: 'notif_sessions', icon: '⚖️', label: 'الجلسات', desc: 'تذكير قبل كل جلسة (بالساعة لو متسجلة)، وإشعار لما جلسة جديدة تتضاف.', extra: 'reminder' },
-  { key: 'notif_events',   icon: '🗓️', label: 'مواعيد الأجندة', desc: 'الموعد النهائي/ميعاد الطعن: قبله بـ 3 أيام وبيوم ويومها. الاجتماع والاستشارة والإجراء: قبلها بيوم ويومها.' },
-  { key: 'notif_tasks',    icon: '✅', label: 'المهام', desc: 'المهام المستحقة النهارده، ولما مهمة تتسند لحد.' },
-  { key: 'notif_fees',     icon: '💰', label: 'الأتعاب المتأخرة', desc: 'لما أتعاب تعدّي ميعادها بأسبوع، وبيتكرر كل أسبوع لحد ما تتدفع.' },
-  { key: 'notif_payments', icon: '💵', label: 'التحصيل والفواتير', desc: 'دفعة جديدة اتسجلت أو فاتورة جديدة اتعملت.' },
-  { key: 'notif_cases',    icon: '📁', label: 'القضايا الجديدة', desc: 'لما قضية جديدة تتضاف للمكتب.' },
-  { key: 'notif_clients',  icon: '👤', label: 'الموكلين الجدد', desc: 'لما موكل جديد يتضاف.' },
+  { key: 'notif_sessions', perm: 'agenda.view', icon: '⚖️', label: 'الجلسات', desc: 'تذكير قبل كل جلسة (بالساعة لو متسجلة)، وإشعار لما جلسة جديدة تتضاف.', extra: 'reminder' },
+  { key: 'notif_events',   perm: 'agenda.view',   icon: '🗓️', label: 'مواعيد الأجندة', desc: 'الموعد النهائي/ميعاد الطعن: قبله بـ 3 أيام وبيوم ويومها. الاجتماع والاستشارة والإجراء: قبلها بيوم ويومها.' },
+  { key: 'notif_tasks',    perm: 'tasks.view',    icon: '✅', label: 'المهام', desc: 'المهام المستحقة النهارده، ولما مهمة تتسند لحد.' },
+  { key: 'notif_fees',     perm: 'fees.view',     icon: '💰', label: 'الأتعاب المتأخرة', desc: 'لما أتعاب تعدّي ميعادها بأسبوع، وبيتكرر كل أسبوع لحد ما تتدفع.' },
+  { key: 'notif_payments', perm: 'fees.view', icon: '💵', label: 'التحصيل والفواتير', desc: 'دفعة جديدة اتسجلت أو فاتورة جديدة اتعملت.' },
+  { key: 'notif_cases',    perm: 'cases.view',    icon: '📁', label: 'القضايا الجديدة', desc: 'لما قضية جديدة تتضاف للمكتب.' },
+  { key: 'notif_clients',  perm: 'clients.view',  icon: '👤', label: 'الموكلين الجدد', desc: 'لما موكل جديد يتضاف.' },
 ];
 
 async function renderNotifTab(content, s, isAdmin, reload) {
   const notif = await import('../notifications.js');
   const support = notif.deviceSupport();
-  const dev = notif.deviceEnabled() && support === 'granted';
-  const on = (k) => s[k] === undefined || s[k] === null ? true : Number(s[k]) === 1;
+  const officeOn = (k) => s[k] === undefined || s[k] === null ? true : Number(s[k]) === 1;
   const lead = Number(s.session_reminder_days ?? 1);
   const leadOpts = [[0, 'يوم الجلسة الصبح'], [1, 'قبلها بيوم'], [2, 'قبلها بيومين'], [3, 'قبلها بـ 3 أيام'], [7, 'قبلها بأسبوع']];
 
+  // إعداداتي أنا (من السيرفر) — لو فشلت نكمّل بالافتراضي
+  let mine = { muted: [], quiet_hours: true, push: { configured: false, devices: 0 } };
+  try { mine = { ...mine, ...(await notif.getMyNotifPrefs()) }; } catch {}
+  const muted = new Set(mine.muted || []);
+  const pushOk = notif.pushSupported() && mine.push?.configured;
+  const dev = notif.deviceEnabled() && support === 'granted';
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const standalone = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
+  const myGroups = NOTIF_GROUPS.filter(g => can(g.perm));
+
   const sw = (id, checked, disabled = false) => `
     <span class="nt-switch"><input type="checkbox" id="${id}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span class="nt-slider" aria-hidden="true"></span></span>`;
+
+  const deviceDesc = support === 'unsupported'
+    ? (isIOS && !standalone ? 'على الآيفون: افتح مُوكِّل من Safari ← زرار المشاركة ← «إضافة للشاشة الرئيسية»، وبعدين افتحه من الأيقونة وفعّل من هنا.' : 'المتصفح ده مش بيدعم إشعارات الجهاز.')
+    : support === 'denied' ? '⚠️ المتصفح مانع الإشعارات للموقع — اسمح بيها من علامة القفل جنب عنوان الموقع وبعدين فعّلها هنا.'
+    : pushOk ? 'توصلك على الموبايل أو الكمبيوتر حتى والتطبيق مقفول.'
+    : 'توصلك والتطبيق مفتوح (حتى لو في الخلفية).';
 
   content.innerHTML = `
     <div class="card nt-card">
       <div class="nt-head">
         <div>
-          <h3>🔔 على الجهاز ده</h3>
-          <p class="meta">الإعدادات دي بتاعتك انت وعلى الجهاز ده بس.</p>
+          <h3>📱 على الجهاز ده</h3>
+          <p class="meta">فعّلها على كل جهاز بتستخدمه (الموبايل والكمبيوتر).</p>
         </div>
         <button class="btn btn-ghost btn-sm" id="nt-test">📨 ابعت إشعار تجريبي</button>
       </div>
       <label class="nt-row" for="nt-device">
-        <div class="nt-row-ic">🖥️</div>
+        <div class="nt-row-ic">🔔</div>
         <div class="nt-row-body">
-          <div class="nt-row-title">إشعارات الجهاز</div>
-          <div class="nt-row-desc">
-            ${support === 'unsupported' ? 'المتصفح ده مش بيدعم إشعارات الجهاز.'
-              : support === 'denied' ? '⚠️ المتصفح مانع الإشعارات للموقع — اسمح بيها من علامة القفل جنب عنوان الموقع وبعدين فعّلها هنا.'
-              : 'تظهر على الكمبيوتر أو الموبايل حتى لو الموقع مفتوح في الخلفية.'}
-          </div>
+          <div class="nt-row-title">إشعارات على الجهاز</div>
+          <div class="nt-row-desc" id="nt-device-desc">${deviceDesc}</div>
         </div>
         ${sw('nt-device', dev, support === 'unsupported')}
       </label>
       <label class="nt-row" for="nt-sound">
         <div class="nt-row-ic">🔊</div>
         <div class="nt-row-body">
-          <div class="nt-row-title">صوت مع الإشعار الجديد</div>
-          <div class="nt-row-desc">نغمة خفيفة لما يوصل إشعار جديد.</div>
+          <div class="nt-row-title">صوت والتطبيق مفتوح</div>
+          <div class="nt-row-desc">نغمة خفيفة لما يوصل إشعار جديد وانت شغال.</div>
         </div>
         ${sw('nt-sound', notif.soundEnabled())}
       </label>
@@ -518,16 +530,44 @@ async function renderNotifTab(content, s, isAdmin, reload) {
     <div class="card nt-card">
       <div class="nt-head">
         <div>
+          <h3>🙋 إشعاراتي</h3>
+          <p class="meta">اختار اللي يوصلك انت بس — مش بيأثر على باقي الفريق. بيتحفظ لوحده.</p>
+        </div>
+        <span class="nt-saved" id="nt-my-saved" role="status" aria-live="polite"></span>
+      </div>
+      ${myGroups.map(g => {
+        const off = !officeOn(g.key);
+        return `
+        <div class="nt-row ${off || muted.has(g.key) ? 'off' : ''}" data-my-row="${g.key}">
+          <div class="nt-row-ic">${g.icon}</div>
+          <div class="nt-row-body">
+            <label class="nt-row-title" for="nt-my-${g.key}">${g.label}</label>
+            <div class="nt-row-desc">${off ? 'مقفولة للمكتب كله من إعدادات المكتب.' : g.desc}</div>
+          </div>
+          ${sw('nt-my-' + g.key, !off && !muted.has(g.key), off)}
+        </div>`;
+      }).join('')}
+      <label class="nt-row" for="nt-quiet">
+        <div class="nt-row-ic">🌙</div>
+        <div class="nt-row-body">
+          <div class="nt-row-title">ساعات الهدوء</div>
+          <div class="nt-row-desc">من 10 بالليل لـ 7 الصبح الإشعارات مش بترن على الجهاز — بتوصلك الصبح مع بعض.</div>
+        </div>
+        ${sw('nt-quiet', mine.quiet_hours !== false)}
+      </label>
+    </div>
+
+    ${isAdmin ? `
+    <div class="card nt-card">
+      <div class="nt-head">
+        <div>
           <h3>🏢 إشعارات المكتب</h3>
-          <p class="meta">${isAdmin
-            ? 'اختار الإشعارات اللي تتبعت للفريق. التغيير بيتحفظ لوحده.'
-            : 'الإعدادات دي بيحددها مدير المكتب.'}
-            كل واحد بيشوف بس الإشعارات اللي من حقه حسب صلاحياته، والتذكيرات بتتبعت كل يوم الصبح بدري.</p>
+          <p class="meta">للفريق كله: الأنواع اللي بتتعمل أصلاً. كل واحد بيشوف بس اللي من حقه حسب صلاحياته، والتذكيرات بتتعمل كل يوم الصبح بدري.</p>
         </div>
         <span class="nt-saved" id="nt-saved" role="status" aria-live="polite"></span>
       </div>
       ${NOTIF_GROUPS.map(g => `
-        <div class="nt-row ${on(g.key) ? '' : 'off'}" data-row="${g.key}">
+        <div class="nt-row ${officeOn(g.key) ? '' : 'off'}" data-row="${g.key}">
           <div class="nt-row-ic">${g.icon}</div>
           <div class="nt-row-body">
             <label class="nt-row-title" for="nt-${g.key}">${g.label}</label>
@@ -535,21 +575,74 @@ async function renderNotifTab(content, s, isAdmin, reload) {
             ${g.extra === 'reminder' ? `
               <div class="nt-extra">
                 <label for="nt-lead">ميعاد التذكير:</label>
-                <select id="nt-lead" class="input" ${isAdmin ? '' : 'disabled'}>
+                <select id="nt-lead" class="input">
                   ${leadOpts.map(([v, l]) => `<option value="${v}" ${v === lead ? 'selected' : ''}>${l}</option>`).join('')}
                 </select>
               </div>` : ''}
           </div>
-          ${sw('nt-' + g.key, on(g.key), !isAdmin)}
+          ${sw('nt-' + g.key, officeOn(g.key))}
         </div>`).join('')}
-    </div>
+    </div>` : ''}
   `;
 
-  const saved = content.querySelector('#nt-saved');
-  const flash = (txt, bad = false) => {
-    saved.textContent = txt; saved.className = 'nt-saved show' + (bad ? ' bad' : '');
-    clearTimeout(saved._t); saved._t = setTimeout(() => saved.classList.remove('show'), 2200);
+  const flasher = (el) => (txt, bad = false) => {
+    if (!el) return;
+    el.textContent = txt; el.className = 'nt-saved show' + (bad ? ' bad' : '');
+    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2200);
   };
+  const flash = flasher(content.querySelector('#nt-saved'));
+  const flashMine = flasher(content.querySelector('#nt-my-saved'));
+
+  // على الجهاز
+  content.querySelector('#nt-device')?.addEventListener('change', async (e) => {
+    const on = e.target.checked;
+    e.target.disabled = true;
+    try {
+      const r = await notif.setDeviceEnabled(on);
+      if (!on) toast('إشعارات الجهاز اتقفلت', 'ok');
+      else if (r?.push) toast('✓ اتفعّلت — هتوصلك حتى والتطبيق مقفول', 'ok');
+      else toast('✓ اتفعّلت — هتوصلك والتطبيق مفتوح', 'ok');
+    } catch (err) { e.target.checked = false; toast('⚠️ ' + err.message, 'bad'); }
+    finally { e.target.disabled = false; }
+  });
+  content.querySelector('#nt-sound')?.addEventListener('change', (e) => notif.setSoundEnabled(e.target.checked));
+  content.querySelector('#nt-test')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    try {
+      const r = await apiJson('/api/notifications/test', { method: 'POST' });
+      const d = r?.data || r || {};
+      toast(d.delivered ? `✓ اتبعت — هتلاقيه في الجرس وعلى ${d.delivered === 1 ? 'جهازك' : d.delivered + ' أجهزة'}` : '✓ اتبعت — هتلاقيه في الجرس فوق', 'ok');
+      notif.updateBadge();
+    } catch (err) { toast('⚠️ ' + err.message, 'bad'); }
+    finally { setTimeout(() => { b.disabled = false; }, 1500); }
+  });
+
+  // إشعاراتي (لكل مستخدم)
+  const saveMine = async (body) => {
+    try {
+      await apiJson('/api/notifications/prefs', { method: 'PATCH', body: JSON.stringify(body) });
+      flashMine('✓ اتحفظ');
+      notif.updateBadge();
+      return true;
+    } catch (err) { flashMine('⚠️ ' + err.message, true); return false; }
+  };
+  for (const g of myGroups) {
+    content.querySelector('#nt-my-' + g.key)?.addEventListener('change', async (e) => {
+      const v = e.target.checked;
+      if (v) muted.delete(g.key); else muted.add(g.key);
+      content.querySelector(`[data-my-row="${g.key}"]`)?.classList.toggle('off', !v);
+      if (!(await saveMine({ muted: [...muted] }))) {
+        e.target.checked = !v;
+        if (v) muted.add(g.key); else muted.delete(g.key);
+        content.querySelector(`[data-my-row="${g.key}"]`)?.classList.toggle('off', v);
+      }
+    });
+  }
+  content.querySelector('#nt-quiet')?.addEventListener('change', async (e) => {
+    if (!(await saveMine({ quiet_hours: e.target.checked }))) e.target.checked = !e.target.checked;
+  });
+
+  if (!isAdmin) return;
   const patch = async (body) => {
     try {
       await apiJson('/api/settings', { method: 'PATCH', body: JSON.stringify(body) });
@@ -558,29 +651,12 @@ async function renderNotifTab(content, s, isAdmin, reload) {
       return true;
     } catch (e) { flash('⚠️ ' + e.message, true); return false; }
   };
-
-  // على الجهاز
-  content.querySelector('#nt-device')?.addEventListener('change', async (e) => {
-    try { await notif.setDeviceEnabled(e.target.checked); toast(e.target.checked ? '✓ إشعارات الجهاز اتفعّلت' : 'إشعارات الجهاز اتقفلت', 'ok'); }
-    catch (err) { e.target.checked = false; toast('⚠️ ' + err.message, 'bad'); }
-  });
-  content.querySelector('#nt-sound')?.addEventListener('change', (e) => notif.setSoundEnabled(e.target.checked));
-  content.querySelector('#nt-test')?.addEventListener('click', async (e) => {
-    const b = e.currentTarget; b.disabled = true;
-    try {
-      await apiJson('/api/notifications/test', { method: 'POST' });
-      toast('✓ اتبعت — هتلاقيه في الجرس فوق', 'ok');
-      notif.updateBadge();
-    } catch (err) { toast('⚠️ ' + err.message, 'bad'); }
-    finally { setTimeout(() => { b.disabled = false; }, 1500); }
-  });
-
-  if (!isAdmin) return;
   for (const g of NOTIF_GROUPS) {
     content.querySelector('#nt-' + g.key)?.addEventListener('change', async (e) => {
       const v = e.target.checked;
       content.querySelector(`[data-row="${g.key}"]`)?.classList.toggle('off', !v);
-      if (!(await patch({ [g.key]: v ? 1 : 0 }))) { e.target.checked = !v; content.querySelector(`[data-row="${g.key}"]`)?.classList.toggle('off', v); }
+      if (!(await patch({ [g.key]: v ? 1 : 0 }))) { e.target.checked = !v; content.querySelector(`[data-row="${g.key}"]`)?.classList.toggle('off', v); return; }
+      reload?.(); // "إشعاراتي" فوق تتحدث (المقفول للمكتب بيتقفل عند الكل)
     });
   }
   content.querySelector('#nt-lead')?.addEventListener('change', (e) => patch({ session_reminder_days: Number(e.target.value) }));
@@ -589,45 +665,60 @@ async function renderNotifTab(content, s, isAdmin, reload) {
 // ============================================================
 // 5. تبويب المظهر
 // ============================================================
-function renderAppearanceTab(s) {
+function renderAppearanceTab() {
+  const { theme, font } = getAppearance();
+  const themeOpt = (v, label, desc) => `
+    <button type="button" class="ap-opt ${theme === v ? 'active' : ''}" data-theme-opt="${v}" aria-pressed="${theme === v}">
+      <span class="ap-prev ap-prev-${v}" aria-hidden="true"><i></i><b></b><b></b></span>
+      <span class="ap-opt-label">${label}</span>
+      <span class="ap-opt-desc">${desc}</span>
+    </button>`;
+  const fontOpt = (v, label, px) => `
+    <button type="button" class="ap-seg ${font === v ? 'active' : ''}" data-font-opt="${v}" aria-pressed="${font === v}">
+      <span class="ap-seg-a" style="font-size:${px}px">أ</span> ${label}
+    </button>`;
   return `
-    <div class="card">
-      <h3>🎨 إعدادات المظهر</h3>
-      <div class="form-grid">
-        <div class="form-row">
-          <label class="label">الوضع</label>
-          <select class="input" id="s-theme">
-            <option value="light" ${s.theme === 'light' ? 'selected' : ''}>☀️ نهاري</option>
-            <option value="dark" ${s.theme === 'dark' ? 'selected' : ''}>🌙 ليلي</option>
-            <option value="auto" ${s.theme === 'auto' ? 'selected' : ''}>🔄 تلقائي</option>
-          </select>
+    <div class="card nt-card">
+      <div class="nt-head">
+        <div>
+          <h3>🎨 المظهر</h3>
+          <p class="meta">بيتطبّق على طول، وبيتحفظ على الجهاز ده بس — كل واحد في الفريق يختار اللي يريّحه.</p>
         </div>
-        <div class="form-row">
-          <label class="label">اللون الأساسي</label>
-          <input class="input" id="s-color" type="color" value="${s.primary_color || '#0F172A'}">
-        </div>
-        <div class="form-row">
-          <label class="label">حجم الخط</label>
-          <select class="input" id="s-font">
-            <option value="small" ${s.font_size === 'small' ? 'selected' : ''}>صغير</option>
-            <option value="medium" ${s.font_size === 'medium' ? 'selected' : ''}>متوسط</option>
-            <option value="large" ${s.font_size === 'large' ? 'selected' : ''}>كبير</option>
-          </select>
-        </div>
-        <div class="form-row">
-          <label class="label">اللغة</label>
-          <select class="input" id="s-lang">
-            <option value="ar" ${s.language === 'ar' ? 'selected' : ''}>🇪🇬 العربية</option>
-            <option value="en" ${s.language === 'en' ? 'selected' : ''}>🇬🇧 English</option>
-          </select>
-        </div>
+        <span class="nt-saved" id="ap-saved" role="status" aria-live="polite"></span>
       </div>
-      <button class="btn btn-primary" id="save-appearance" style="margin-top:16px">
-        💾 حفظ إعدادات المظهر
-      </button>
-      <div id="s-app-status" class="status" style="margin-top:12px"></div>
+      <div class="ap-group-title">الوضع</div>
+      <div class="ap-choices">
+        ${themeOpt('light', 'نهاري', 'خلفية فاتحة')}
+        ${themeOpt('dark', 'ليلي', 'مريح للعين بالليل')}
+        ${themeOpt('auto', 'تلقائي', 'زي إعداد الجهاز')}
+      </div>
+      <div class="ap-group-title">حجم الخط</div>
+      <div class="ap-segs" role="group" aria-label="حجم الخط">
+        ${fontOpt('small', 'صغير', 13)}
+        ${fontOpt('medium', 'متوسط', 16)}
+        ${fontOpt('large', 'كبير', 19)}
+      </div>
     </div>
   `;
+}
+
+function bindAppearanceTab(host) {
+  const saved = host.querySelector('#ap-saved');
+  const flash = () => {
+    if (!saved) return;
+    saved.textContent = '✓ اتطبّق'; saved.className = 'nt-saved show';
+    clearTimeout(saved._t); saved._t = setTimeout(() => saved.classList.remove('show'), 1800);
+  };
+  const mark = (attr, v) => host.querySelectorAll(`[${attr}]`).forEach(b => {
+    const on = b.getAttribute(attr) === v;
+    b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on));
+  });
+  host.querySelectorAll('[data-theme-opt]').forEach(b => b.addEventListener('click', () => {
+    const v = b.getAttribute('data-theme-opt'); setAppearance({ theme: v }); mark('data-theme-opt', v); flash();
+  }));
+  host.querySelectorAll('[data-font-opt]').forEach(b => b.addEventListener('click', () => {
+    const v = b.getAttribute('data-font-opt'); setAppearance({ font: v }); mark('data-font-opt', v); flash();
+  }));
 }
 
 // ============================================================
@@ -910,14 +1001,7 @@ function bindTabEvents(host, tab, settings) {
   // 4. الإشعارات: ليها ربط خاص في renderNotifTab
 
   // 5. المظهر
-  if (tab === 'appearance') {
-    save('save-appearance', 's-app-status', () => ({
-      theme: val('s-theme'),
-      primary_color: val('s-color'),
-      font_size: val('s-font'),
-      language: val('s-lang'),
-    }), 'تم حفظ إعدادات المظهر');
-  }
+  if (tab === 'appearance') bindAppearanceTab(host);
 
   // 6. متقدم
   if (tab === 'advanced') {
