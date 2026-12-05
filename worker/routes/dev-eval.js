@@ -6,7 +6,7 @@ import { json } from '../lib/response.js';
 import { findRelevantArticles, legalSearch, generateDocument } from '../services/legal-search.js';
 import { getSkill, formatSkill, GENERAL_METHOD } from '../services/legal-skills.js';
 import { buildLegalContext, STRICT_RULES, findOffTopic, offTopicFeedback, contextMeta } from '../services/legal-context.js';
-import { runJsonPrompt, SYSTEM_PROMPT, CASE_ANALYSIS_PROMPT, PROMPTS, analyzeText } from './analyze.js';
+import { runJsonPrompt, SYSTEM_PROMPT, CASE_ANALYSIS_PROMPT, PROMPTS, analyzeText, readUploadedFiles } from './analyze.js';
 import { verifyResult } from '../lib/citations.js';
 import { TOPICS } from '../services/legal-playbooks.js';
 import { normalizeAr } from '../lib/citations.js';
@@ -26,6 +26,12 @@ async function aiEval({ request, env }) {
   if (!key || request.headers.get('x-eval-key') !== key) return json({ error: 'Not found' }, 404);
   const b = await request.json();
   const caseType = String(b.caseType || '');
+  if (b.mode === 'extract') {
+    // ملفات base64: [{name, data}] → نفس قراءة /api/analyze/extract
+    const t0 = Date.now();
+    const files = (b.files || []).map(f => new File([Uint8Array.from(atob(f.data), c => c.charCodeAt(0))], f.name));
+    return json({ ...(await readUploadedFiles(env, files, { strict: !!b.strict })), ms: Date.now() - t0 });
+  }
   const facts = String(b.facts || '');
   const route = b.route || 'balanced';
   const mustNot = Array.isArray(b.mustNot) ? b.mustNot : [];

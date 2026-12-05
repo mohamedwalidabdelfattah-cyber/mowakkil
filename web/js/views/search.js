@@ -159,14 +159,14 @@ export async function render(host) {
           <textarea id="analyze-text-b" placeholder="الصق النسخة الجديدة هنا..." style="min-height:140px"></textarea>
           <label class="file-btn ghost" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:8px;margin-top:6px">
             📎 رفع النسخة الجديدة
-            <input type="file" id="analyze-file-b" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" style="display:none">
+            <input type="file" id="analyze-file-b" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp,.heic" multiple style="display:none">
           </label>
         </div>
 
         <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
           <label class="file-btn ghost" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:8px">
-            📎 رفع ملف
-            <input type="file" id="analyze-file" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" style="display:none">
+            📎 رفع ملف القضية (PDF / صور / Word — ممكن أكتر من ملف)
+            <input type="file" id="analyze-file" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp,.heic" multiple style="display:none">
           </label>
           <button class="primary" id="analyze-btn">🧠 حلل</button>
         </div>
@@ -529,33 +529,38 @@ export async function render(host) {
     const sel = host.querySelector('#analyze-case');
     if (sel) sel.innerHTML += (cs || []).map(c => `<option value="${c.id}">${esc([c.case_number, c.client_name, c.court].filter(Boolean).join(' — ') || 'قضية #' + c.id)}</option>`).join('');
   }).catch(() => {});
-  host.querySelector('#analyze-file-b').addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    toast('جاري استخراج النص...', 'ok');
+  // قراءة الملفات: Word/نص في المتصفح، وPDF والصور على السيرفر (بيقرا الممسوح ضوئياً وصور الموبايل وخط الإيد)
+  async function readFiles(files, target, status) {
+    const list = [...files];
+    if (!list.length) return;
+    status.textContent = `⏳ جاري قراءة ${list.length} ملف… (الملفات الممسوحة والصور ممكن تاخد دقيقة)`;
     try {
-      const text = await extractAnyFile(file, host);
-      host.querySelector('#analyze-text-b').value = text;
-      toast(`✅ تم استخراج ${text.length} حرف`, 'ok');
-    } catch (err) { toast('فشل: ' + err.message, 'bad'); }
+      const { text, files: info } = await extractFiles(list);
+      target.value = text;
+      const bad = info.filter(f => f.error);
+      status.innerHTML = `📎 ${esc(list.map(f => f.name).join('، '))} — اتقرا ${text.length.toLocaleString('ar-EG')} حرف` +
+        (bad.length ? `<div style="color:var(--bad,#b42318)">⚠️ ${bad.map(f => esc(f.name + ': ' + f.error)).join('<br>⚠️ ')}</div>` : '') +
+        `<div>راجع النص تحت قبل التحليل — تقدر تعدّل فيه.</div>`;
+      toast(text ? '✅ الملفات اتقرت' : 'مقدرناش نقرا الملفات', text ? 'ok' : 'bad');
+    } catch (err) {
+      status.textContent = '';
+      toast('فشل: ' + err.message, 'bad');
+    }
+  }
+
+  host.querySelector('#analyze-file-b').addEventListener('change', async (e) => {
+    await readFiles(e.target.files, host.querySelector('#analyze-text-b'), host.querySelector('#analyze-file-name'));
+    e.target.value = '';
   });
 
   let uploadedFileName = '';
   host.querySelector('#analyze-file').addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    uploadedFileName = file.name;
-    host.querySelector('#analyze-file-name').textContent = `📎 ${file.name}`;
+    const files = [...e.target.files];
+    if (!files.length) return;
+    uploadedFileName = files.map(f => f.name).join('، ').slice(0, 200);
     host.querySelector('#analyze-text').value = '';
-    toast('جاري استخراج النص...', 'ok');
-
-    try {
-      const text = await extractAnyFile(file, host);
-      host.querySelector('#analyze-text').value = text;
-      toast(`✅ تم استخراج ${text.length} حرف`, 'ok');
-    } catch (err) {
-      toast('فشل: ' + err.message, 'bad');
-    }
+    await readFiles(files, host.querySelector('#analyze-text'), host.querySelector('#analyze-file-name'));
+    e.target.value = '';
   });
 
   host.querySelector('#analyze-btn').addEventListener('click', async () => {
@@ -643,37 +648,34 @@ function formatAIResponse(text) {
 // ============================================================
 // Extract files
 // ============================================================
-async function extractAnyFile(file, host) {
-  const name = file.name.toLowerCase();
-  if (name.endsWith('.pdf')) return await extractPdfText(file);
-  if (name.endsWith('.docx')) return await extractWordText(file);
-  if (name.endsWith('.txt')) return await file.text();
-  if (/\.(jpg|jpeg|png|webp)$/.test(name)) return await extractImageText(file, host);
-  throw new Error('صيغة الملف مش مدعومة');
+// Word/نص بيتقروا في المتصفح (سريع ومجاني)؛ PDF والصور بتتبعت للسيرفر عشان يقراها بأقوى طريقة
+async function extractFiles(files) {
+  const local = [], remote = [];
+  for (const f of files) (/\.(docx|txt)$/i.test(f.name) ? local : remote).push(f);
+  const parts = [], info = [];
+  for (const f of local) {
+    try {
+      const text = f.name.toLowerCase().endsWith('.txt') ? await f.text() : await extractWordText(f);
+      parts.push({ name: f.name, text }); info.push({ name: f.name, chars: text.length });
+    } catch (e) { info.push({ name: f.name, error: e.message }); }
+  }
+  if (remote.length) {
+    const fd = new FormData();
+    remote.forEach(f => fd.append('files', f, f.name));
+    const r = await apiJson('/api/analyze/extract', { method: 'POST', body: fd });
+    if (r.text) parts.push({ name: remote.length > 1 ? '' : remote[0].name, text: r.text, already: remote.length > 1 });
+    info.push(...(r.files || []));
+  }
+  const multi = files.length > 1;
+  const text = parts.map(p => (multi && !p.already ? `===== ملف: ${p.name} =====\n` : '') + String(p.text || '').trim()).filter(Boolean).join('\n\n');
+  return { text, files: info };
 }
 
-async function extractPdfText(file) {
-  if (!window.pdfjsLib) {
-    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  }
-  const arrayBuffer = await file.arrayBuffer();
-  const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-  let text = '';
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    const items = content.items.filter(i => i.str.trim()).map(i => ({ str: i.str, x: i.transform[4], y: i.transform[5] }));
-    items.sort((a, b) => Math.abs(a.y - b.y) > 5 ? b.y - a.y : b.x - a.x);
-    let lastY = null, line = '';
-    for (const item of items) {
-      if (lastY !== null && Math.abs(item.y - lastY) > 5) { text += line.trim() + '\n'; line = ''; }
-      line += item.str + ' ';
-      lastY = item.y;
-    }
-    if (line.trim()) text += line.trim() + '\n';
-  }
-  return text.trim();
+// ملف واحد (مرفق المحادثة): نفس القراءة القوية
+async function extractAnyFile(file) {
+  const { text, files } = await extractFiles([file]);
+  if (!text && files[0]?.error) throw new Error(files[0].error);
+  return text;
 }
 
 async function extractWordText(file) {
@@ -681,17 +683,6 @@ async function extractWordText(file) {
   const arrayBuffer = await file.arrayBuffer();
   const result = await window.mammoth.extractRawText({ arrayBuffer });
   return result.value;
-}
-
-async function extractImageText(file, host) {
-  if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
-  const worker = await window.Tesseract.createWorker('ara+eng');
-  try {
-    const { data: { text } } = await worker.recognize(file);
-    return text;
-  } finally {
-    await worker.terminate();
-  }
 }
 
 function loadScript(src) {

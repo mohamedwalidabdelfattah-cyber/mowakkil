@@ -6,6 +6,7 @@ import { chatCompletion } from '../services/llm.js';
 import { getSkill, formatSkill, GENERAL_METHOD } from '../services/legal-skills.js';
 import { buildLegalContext, STRICT_RULES, findOffTopic, offTopicFeedback, contextMeta } from '../services/legal-context.js';
 import { getCaseDocumentsText } from '../services/doc-text.js';
+import { readFileText, geminiOcr, ocrAvailable, MAX_OCR_FILE_BYTES } from '../services/ocr.js';
 import { toInt } from '../lib/validation.js';
 import { canAccessCase } from '../lib/permissions.js';
 import { requireClientDataAi, routeFor } from '../lib/ai-privacy.js';
@@ -19,6 +20,8 @@ export const routes = [
   { method: 'POST', path: '/api/analyze/document', handler: analyzeDocument },
   { method: 'POST', path: '/api/analyze/judgment', handler: analyzeJudgment },
   { method: 'POST', path: '/api/analyze/compare', handler: analyzeCompare },
+  // قراءة ملفات (PDF ممسوح، صور موبايل، Word) على السيرفر بأقوى قراءة متاحة
+  { method: 'POST', path: '/api/analyze/extract', handler: extractFiles },
   { method: 'GET',  path: '/api/analyze/history', handler: getHistory },
   { method: 'GET',  path: /^\/api\/analyze\/history\/(\d+)$/, handler: getHistoryItem },
   // ✅ تحليل قضية محفوظة بالذكاء الاصطناعي (مع المهارات القانونية + المواد من الداتابيز)
@@ -289,6 +292,78 @@ export async function analyzeText(env, { type, text, caseType = '', country = 'E
   return { result, provider };
 }
 
+// ============================================================
+// قراءة ملفات التحليل على السيرفر: PDF كامل (حتى الممسوح ضوئياً)، صور موبايل لملف القضية، Word
+// الصور كلها بتتقري مع بعض في طلب واحد عشان ترتيب الصفحات يفضل صح.
+// ============================================================
+const MAX_EXTRACT_FILES = 20;
+const MAX_EXTRACT_TOTAL = 20 * 1024 * 1024;
+const IMAGE_BATCH = 10;
+const EXT_MIME = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', txt: 'text/plain' };
+
+async function extractFiles({ env, officeId, request }) {
+  const gate = await requireFeature(env, officeId, 'ai');
+  if (gate) return cors(gate, env, request);
+  const privacy = await requireClientDataAi(env, officeId);
+  if (privacy.block) return cors(privacy.block, env, request);
+  const strict = privacy.mode === 'strict';
+
+  let form;
+  try { form = await request.formData(); } catch { return cors(fail(env, 'ارفع الملفات كـ form-data', 400), env, request); }
+  const files = form.getAll('files').filter(f => f && typeof f.arrayBuffer === 'function');
+  if (!files.length) return cors(fail(env, 'مفيش ملفات', 400), env, request);
+  if (files.length > MAX_EXTRACT_FILES) return cors(fail(env, `الحد الأقصى ${MAX_EXTRACT_FILES} ملف في المرة`, 400), env, request);
+  const total = files.reduce((n, f) => n + (f.size || 0), 0);
+  if (total > MAX_EXTRACT_TOTAL) return cors(fail(env, 'حجم الملفات أكبر من 20 ميجا — قسّمهم على مرتين', 400), env, request);
+
+  const { text, files: info } = await readUploadedFiles(env, files, { strict });
+  return cors(ok(env, { text, files: info, privacy: privacy.mode }), env, request);
+}
+
+/** قلب القراءة (من غير صلاحيات) — بيستخدمه extractFiles ومسار الاختبار dev-eval */
+export async function readUploadedFiles(env, files, { strict = false } = {}) {
+  const items = [];
+  for (const f of files) {
+    const ext = String(f.name || '').split('.').pop().toLowerCase();
+    const mime = EXT_MIME[ext] || f.type || '';
+    if (!mime || mime === 'application/msword') { items.push({ name: f.name, error: ext === 'doc' ? 'صيغة .doc القديمة مش مدعومة — احفظه DOCX أو PDF' : 'صيغة مش مدعومة' }); continue; }
+    if ((f.size || 0) > MAX_OCR_FILE_BYTES) { items.push({ name: f.name, error: 'الملف أكبر من 15 ميجا' }); continue; }
+    items.push({ name: f.name, mime, bytes: new Uint8Array(await f.arrayBuffer()) });
+  }
+
+  // الصور مع بعض (بالترتيب) في دفعات، والباقي ملف ملف
+  const results = new Array(items.length);
+  const images = items.map((it, i) => ({ ...it, i })).filter(it => it.bytes && it.mime.startsWith('image/'));
+  const tasks = [];
+  if (images.length > 1 && !strict && ocrAvailable(env)) {
+    for (let k = 0; k < images.length; k += IMAGE_BATCH) {
+      const batch = images.slice(k, k + IMAGE_BATCH);
+      tasks.push(() => geminiOcr(env, batch).then(
+        ({ text, model }) => batch.forEach((it, j) => { results[it.i] = j === 0 ? { name: batch.map(b => b.name).join('، '), text, method: model } : { name: it.name, merged: true }; }),
+        () => Promise.all(batch.map(it => readOne(it).then(r => { results[it.i] = r; }))),
+      ));
+    }
+  }
+  const handled = new Set(tasks.length ? images.map(it => it.i) : []);
+  async function readOne(it) {
+    try {
+      if (it.mime === 'text/plain') return { name: it.name, text: new TextDecoder('utf-8').decode(it.bytes), method: 'text' };
+      const { text, method } = await readFileText(env, it, { strict });
+      return { name: it.name, text, method };
+    } catch (e) { return { name: it.name, error: e.message }; }
+  }
+  items.forEach((it, i) => {
+    if (!it.bytes) { results[i] = { name: it.name, error: it.error }; return; }
+    if (!handled.has(i)) tasks.push(() => readOne(it).then(r => { results[i] = r; }));
+  });
+  // 3 في نفس الوقت كفاية (حصة Gemini المجانية بالدقيقة)
+  for (let k = 0; k < tasks.length; k += 3) await Promise.all(tasks.slice(k, k + 3).map(t => t()));
+
+  const parts = results.filter(r => r && !r.merged);
+  const text = parts.filter(r => r.text).map(r => parts.length > 1 ? `===== ملف: ${r.name} =====\n${r.text.trim()}` : r.text.trim()).join('\n\n');
+  return { text, files: parts.map(r => ({ name: r.name, chars: (r.text || '').length, method: r.method || null, error: r.error || null })) };
+}
+
 async function runAnalysis({ env, officeId, userId, request, access, authUser }, type) {
   const gate = await requireFeature(env, officeId, 'ai');
   if (gate) return cors(gate, env, request);
@@ -307,7 +382,7 @@ async function runAnalysis({ env, officeId, userId, request, access, authUser },
     const c = typeof b?.text_b === 'string' ? b.text_b.trim() : '';
     if (a.length < 30 || c.length < 30) return cors(fail(env, 'حط النسختين (القديمة والجديدة) — كل واحدة 30 حرف على الأقل', 400), env, request);
     const party = String(b.our_party || '').trim().slice(0, 200);
-    source = `${party ? `الطرف اللي بنمثله: ${party}\n\n` : ''}===== النسخة القديمة =====\n${a.slice(0, 7500)}\n\n===== النسخة الجديدة =====\n${c.slice(0, 7500)}`;
+    source = `${party ? `الطرف اللي بنمثله: ${party}\n\n` : ''}===== النسخة القديمة =====\n${a.slice(0, 19000)}\n\n===== النسخة الجديدة =====\n${c.slice(0, 19000)}`;
   } else {
     if (!b || typeof b.text !== 'string') return cors(fail(env, 'حقل "text" مطلوب', 400), env, request);
     if (b.text.length < 30) return cors(fail(env, 'النص قصير جداً — اكتب 30 حرف على الأقل', 400), env, request);
@@ -325,9 +400,10 @@ async function runAnalysis({ env, officeId, userId, request, access, authUser },
   const privacy = await requireClientDataAi(env, officeId);
   if (privacy.block) return cors(privacy.block, env, request);
 
-  // النماذج المجانية بتدعم نصوص أطول بكتير من 4000 حرف
-  const text = source.slice(0, 15000);
-  const truncated = source.length > 15000;
+  // ملف القضية كامل (عشرات الصفحات) — Gemini بيستوعب أكتر من كده بكتير
+  const MAX_SOURCE = 40000;
+  const text = source.slice(0, MAX_SOURCE);
+  const truncated = source.length > MAX_SOURCE;
 
   let result, provider;
   try {
@@ -421,7 +497,7 @@ async function analyzeSavedCase({ request, env, officeId, userId, params }) {
   const docIds = Array.isArray(b.document_ids) ? b.document_ids : null;
   const attached = b.use_documents === false ? [] : await getCaseDocumentsText(env, { officeId, caseId, ids: docIds });
   const readable = attached.filter(d => d.text);
-  const DOCS_BUDGET = 24000;
+  const DOCS_BUDGET = 40000;
   const perDoc = readable.length ? Math.floor(DOCS_BUDGET / readable.length) : 0;
   const attachedText = readable
     .map(d => `===== مستند: ${d.file_name}${d.doc_type ? ' (' + d.doc_type + ')' : ''} =====\n${d.text.slice(0, perDoc)}`)

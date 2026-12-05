@@ -3,9 +3,11 @@
 // باستخدام Workers AI toMarkdown (مجاني لـ PDF/Word/Excel/HTML — الصور بتستهلك من الحصة المجانية).
 // النص بيتخزن في documents.extracted_text (migration 025) عشان منستخرجوش كل مرة.
 import { b2Get } from '../lib/b2.js';
+import { readFileText, MAX_OCR_FILE_BYTES } from './ocr.js';
+import { getAiPrivacy } from '../lib/ai-privacy.js';
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
-const MAX_TEXT_CHARS = 30000;
+const MAX_FILE_BYTES = MAX_OCR_FILE_BYTES;
+const MAX_TEXT_CHARS = 60000;
 
 function base64ToBytes(b64) {
   const bin = atob(String(b64).replace(/^data:[^,]+,/, ''));
@@ -22,7 +24,7 @@ function guessMime(doc) {
     docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     doc: 'application/msword',
     txt: 'text/plain',
-    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif',
   }[ext] || 'application/octet-stream';
 }
 
@@ -43,33 +45,31 @@ function cleanText(t) {
     .slice(0, MAX_TEXT_CHARS);
 }
 
-async function extractOne(env, doc) {
-  if ((doc.file_size || 0) > MAX_FILE_BYTES) return { text: '', error: 'الملف أكبر من 10 ميجا' };
+async function extractOne(env, doc, { strict = false } = {}) {
+  if ((doc.file_size || 0) > MAX_FILE_BYTES) return { text: '', error: 'الملف أكبر من 15 ميجا' };
   const mime = guessMime(doc);
   if (mime === 'application/msword') return { text: '', error: 'صيغة .doc القديمة غير مدعومة — احفظه PDF أو DOCX' };
 
   const bytes = await loadBytes(env, doc);
   if (mime.startsWith('text/')) return { text: cleanText(new TextDecoder('utf-8').decode(bytes)) };
 
-  if (!env.AI?.toMarkdown) return { text: '', error: 'خدمة استخراج النص مش متاحة' };
-  const [res] = await env.AI.toMarkdown([
-    { name: doc.file_name || 'file', blob: new Blob([bytes], { type: mime }) },
-  ]);
-  if (!res || res.format === 'error') {
-    return { text: '', error: res?.error || 'تعذر استخراج النص' };
+  // PDF ممسوح/صور (موبايل، خط إيد) → Gemini بيقراها كاملة؛ Word → toMarkdown
+  try {
+    const { text: raw, method } = await readFileText(env, { bytes, mime, name: doc.file_name }, { strict });
+    const text = cleanText(raw);
+    if (text.replace(/\s/g, '').length < 20) return { text: '', error: 'الملف مفيهوش نص مقروء' };
+    return { text, method };
+  } catch (e) {
+    return { text: '', error: e.message };
   }
-  const text = cleanText(res.data);
-  if (text.replace(/\s/g, '').length < 20) {
-    return { text: '', error: 'الملف مفيهوش نص مقروء (غالباً صورة ممسوحة ضوئياً)' };
-  }
-  return { text };
+
 }
 
 /**
  * بيرجع نص مستندات القضية المختارة.
  * @returns {Promise<Array<{id, file_name, doc_type, text, error?, cached?}>>}
  */
-export async function getCaseDocumentsText(env, { officeId, caseId, ids = null, max = 6 }) {
+export async function getCaseDocumentsText(env, { officeId, caseId, ids = null, max = 10 }) {
   let rows;
   try {
     rows = (await env.DB.prepare(
@@ -91,31 +91,30 @@ export async function getCaseDocumentsText(env, { officeId, caseId, ids = null, 
     rows = rows.filter(r => want.has(r.id));
   }
   rows = rows.slice(0, max);
+  // الوضع السري: الملفات ما تطلعش برا Cloudflare (من غير Gemini)
+  const strict = rows.some(r => !r.extracted_text) && (await getAiPrivacy(env, officeId)).mode === 'strict';
 
-  const out = [];
-  for (const doc of rows) {
+  async function one(doc) {
+    const base = { id: doc.id, file_name: doc.file_name, doc_type: doc.doc_type };
     // ملف متخزن على كمبيوتر المكتب — السيرفر مش شايفه
-    if (String(doc.r2_key || '').startsWith('device:')) {
-      out.push({ id: doc.id, file_name: doc.file_name, doc_type: doc.doc_type, text: '', error: 'متخزن على كمبيوتر المكتب — السيرفر مش بيقدر يقراه' });
-      continue;
-    }
-    if (doc.extracted_text) {
-      out.push({ id: doc.id, file_name: doc.file_name, doc_type: doc.doc_type, text: doc.extracted_text, cached: true });
-      continue;
-    }
+    if (String(doc.r2_key || '').startsWith('device:')) return { ...base, text: '', error: 'متخزن على كمبيوتر المكتب — السيرفر مش بيقدر يقراه' };
+    if (doc.extracted_text) return { ...base, text: doc.extracted_text, cached: true };
     try {
-      const { text, error } = await extractOne(env, doc);
-      out.push({ id: doc.id, file_name: doc.file_name, doc_type: doc.doc_type, text, error });
+      const { text, error, method } = await extractOne(env, doc, { strict });
       if (text) {
         try {
           await env.DB.prepare(`UPDATE documents SET extracted_text = ? WHERE id = ? AND office_id = ?`)
             .bind(text, doc.id, officeId).run();
         } catch { /* العمود مش موجود — عادي */ }
       }
+      return { ...base, text, error, method };
     } catch (e) {
       console.warn('doc extract failed:', doc.id, e.message);
-      out.push({ id: doc.id, file_name: doc.file_name, doc_type: doc.doc_type, text: '', error: e.message });
+      return { ...base, text: '', error: e.message };
     }
   }
+  // 3 ملفات في نفس الوقت (القراءة بالـ OCR بطيئة) مع الحفاظ على الترتيب
+  const out = [];
+  for (let i = 0; i < rows.length; i += 3) out.push(...await Promise.all(rows.slice(i, i + 3).map(one)));
   return out;
 }
