@@ -11,30 +11,33 @@ const ICONS = Object.fromEntries(
   ['home', 'briefcase', 'users', 'calendar', 'banknote', 'check', 'gavel', 'wallet', 'chart', 'calculator', 'scale', 'shield', 'settings', 'gem', 'user']
     .map(n => [n, icon(n)]));
 
+// نفس المجموعات والترتيب بتوع قائمة «المزيد» في الموبايل (web/js/main.js)
+const G_WORK = 'العمل اليومي', G_MONEY = 'المالية والتقارير', G_ACCOUNT = 'الحساب';
 const MENU = [
-  { id: 'dashboard', icon: ICONS.home, label: 'لوحة التحكم' },
+  { group: G_WORK, id: 'dashboard', icon: ICONS.home, label: 'لوحة التحكم' },
   {
-    id: 'cases', icon: ICONS.briefcase, label: 'القضايا',
+    group: G_WORK, id: 'cases', icon: ICONS.briefcase, label: 'القضايا',
     sub: [
       { id: 'cases',       label: 'كل القضايا' },
       { id: 'cases-open',  label: 'مفتوحة' },
       { id: 'cases-arch',  label: 'مؤرشفة' },
     ],
   },
-  { id: 'clients', icon: ICONS.users, label: 'الموكلون' },
-  { id: 'agenda',  icon: ICONS.calendar, label: 'الأجندة' },
+  { group: G_WORK, id: 'clients', icon: ICONS.users, label: 'الموكلون' },
+  { group: G_WORK, id: 'agenda',  icon: ICONS.calendar, label: 'الأجندة' },
+  { group: G_WORK, id: 'tasks',   icon: ICONS.check, label: 'المهام' },
+  { group: G_WORK, id: 'lawyers', icon: ICONS.gavel, label: 'المحامون' },
+  { group: G_WORK, id: 'search',  icon: ICONS.scale, label: 'البحث القانوني' },
   {
-    id: 'fees', icon: ICONS.banknote, label: 'التحصيل',
+    group: G_MONEY, id: 'fees', icon: ICONS.banknote, label: 'التحصيل',
     sub: [
       { id: 'fees',         label: 'كل الأتعاب' },
       { id: 'fees-pending', label: 'مستحق' },
       { id: 'fees-late',    label: 'متأخر' },
     ],
   },
-  { id: 'tasks',   icon: ICONS.check, label: 'المهام' },
-  { id: 'lawyers', icon: ICONS.gavel, label: 'المحامون' },
   {
-    id: 'money', icon: ICONS.wallet, label: 'الإدارة المالية',
+    group: G_MONEY, id: 'money', icon: ICONS.wallet, label: 'الإدارة المالية',
     sub: [
       { id: 'money',              label: 'اللوحة المالية' },
       { id: 'money-expenses',     label: 'المصاريف' },
@@ -48,13 +51,12 @@ const MENU = [
       { id: 'accounting-bs',      label: 'المركز المالي' },
     ],
   },
-  { id: 'reports', icon: ICONS.chart, label: 'تقارير القضايا' },
-  { id: 'calc',    icon: ICONS.calculator, label: 'حاسبة الرسوم' },
-  { id: 'search',  icon: ICONS.scale, label: 'البحث القانوني' },
-  { id: 'team', icon: ICONS.shield, label: 'الفريق والصلاحيات' },
-  { id: 'settings', icon: ICONS.settings, label: 'الإعدادات' },
-  { id: 'subscription', icon: ICONS.gem, label: 'اشتراكي' },
-  { id: 'account', icon: ICONS.user, label: 'حسابي' },
+  { group: G_MONEY, id: 'reports', icon: ICONS.chart, label: 'تقارير القضايا' },
+  { group: G_MONEY, id: 'calc',    icon: ICONS.calculator, label: 'حاسبة الرسوم' },
+  { group: G_ACCOUNT, id: 'team', icon: ICONS.shield, label: 'الفريق والصلاحيات' },
+  { group: G_ACCOUNT, id: 'settings', icon: ICONS.settings, label: 'الإعدادات' },
+  { group: G_ACCOUNT, id: 'subscription', icon: ICONS.gem, label: 'اشتراكي' },
+  { group: G_ACCOUNT, id: 'account', icon: ICONS.user, label: 'حسابي' },
 ];
 
 let currentActiveId = null;
@@ -141,9 +143,11 @@ function renderMenu() {
     .filter(item => (!item.adminOnly || isAdmin) && canView(item.id))
     .map(item => ({ ...item, sub: item.sub?.filter(s => canView(s.id) && (showAccounting || !s.id.startsWith('accounting-'))
       && (s.id !== 'money-profit' || hasFeature('accounting')) && (s.id !== 'money-invoices' || hasFeature('invoices'))) }))
-    .map(item => {
+    .map((item, i, arr) => {
       const hasSub = item.sub && item.sub.length > 0;
-      return `
+      // عنوان المجموعة قبل أول عنصر ظاهر منها (العناصر اللي مفيش صلاحية عليها مش بتظهر)
+      const head = item.group && item.group !== arr[i - 1]?.group ? `<div class="drawer-group">${item.group}</div>` : '';
+      return `${head}
         <div class="drawer-section">
           <button class="drawer-item" data-menu-id="${item.id}" ${hasSub ? 'data-has-sub="1"' : ''}>
             <span class="icon">${item.icon}</span>
