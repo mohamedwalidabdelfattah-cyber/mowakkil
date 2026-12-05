@@ -12,10 +12,33 @@ import { getCaseDocumentsText } from './doc-text.js';
 const caseTypeFromContext = ctx => ((String(ctx || '').match(/نوع القضية:\s*([^\n]+)/) || [])[1] || '').replace('—', '').trim();
 
 // مراجعة الأسانيد في أي نص طالع من الذكاء الاصطناعي
-async function withCitationCheck(env, text, country) {
+// المستند بيتعرض ويتطبع كنص عادي — النماذج بترجع Markdown (** و### وخطوط --- و* للنقط)
+// فبتظهر للمحامي رموز وشرط جنب بعض. بنحوّلها لنص رسمي نضيف.
+export function plainDoc(text) {
+  return String(text || '')
+    .replace(/^[ \t]*```[a-z]*[ \t]*$/gim, '')
+    .replace(/^[ \t]*-{2,}[ \t]*(تنبيه)[ \t]*-{2,}[ \t]*:?[ \t]*$/gm, '$1:')
+    .replace(/^[ \t]*([-_*=ـ—–][ \t]*){3,}$/gm, '')
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]*/gm, '')
+    .replace(/^[ \t]*>[ \t]?/gm, '')
+    .replace(/\*\*([^*\n]+?)\*\*/g, '$1')
+    .replace(/__([^_\n]+?)__/g, '$1')
+    .replace(/^([ \t]*)[*+-][ \t]+/gm, '$1• ')
+    .replace(/(\d)[ \t]*\*[ \t]*(\d)/g, '$1 × $2')
+    .replace(/\*/g, '')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+// plain: للمستندات (نص عادي)؛ إجابات البحث بتتعرض Markdown فبتفضل زي ما هي
+async function withCitationCheck(env, text, country, { plain = false } = {}) {
+  if (plain) text = plainDoc(text);
   try {
     const checks = await verifyText(env, text, { country });
-    return checks.length ? annotate(text, checks) + summaryText(summarize(checks)) : text;
+    if (!checks.length) return text;
+    const out = annotate(text, checks) + summaryText(summarize(checks));
+    return plain ? plainDoc(out) : out;
   } catch (e) {
     console.warn('citation check failed:', e.message);
     return text;
@@ -360,15 +383,16 @@ ${STRICT_RULES}
 6. صياغة قانونية مصرية رصينة ("وحيث إن…"، "ولما كان ذلك…") من غير حشو ولا تكرار.
 
 اكتب المستند كاملاً بالعربية الفصحى. ابدأ بالعنوان. لا تكتب أي تعليق أو شرح من عندك قبل المستند أو بعده.
+الشكل: نص عادي زي المستند المطبوع اللي بيتقدم للمحكمة — ممنوع Markdown (لا ** ولا # ولا خطوط --- ولا * للنقط). العناوين في سطر لوحدها (أولاً: الوقائع)، والدفوع مرقّمة (1- ، 2- ).
 في النهاية أضف:
----تنبيه---
+تنبيه:
 هذه المسودة أولية ومحتاجة مراجعة محامٍ متخصص.`;
 
   try {
     // المكتب السعودي: الصيغة والأنظمة السعودية
     // العقود والمذكرات بتطول — 7000 توكن عشان المستند ميتقطعش في النص
     const sys = localizeLegalPrompt(DEFAULT_SYSTEM, country);
-    let document = await callAI(env, localizeLegalPrompt(prompt, country), 7000, sys, { route, masker });
+    let document = await completeIfCut(env, await callAI(env, localizeLegalPrompt(prompt, country), 7000, sys, { route, masker }), sys, { route, masker, country });
     // مراجعة ذاتية: مستند خرج عن موضوع القضية → إعادة مرة واحدة بتنبيه محدد
     let offTopic = ctx && document ? findOffTopic(document, ctx) : [];
     if (offTopic.length) {
@@ -379,17 +403,19 @@ ${STRICT_RULES}
     let reviewed = false;
     if (document && country !== 'SA' && REVIEW_TYPES.test(doc_type)) {
       try {
-        const fixed = await callAI(env, localizeLegalPrompt(reviewPrompt(doc_type, document, { facts: safeFacts, caseDocs, skill: ctx?.skillText, articles: ctx?.articlesText }), country), 7000, sys, { route, masker });
-        // المراجعة لازم ترجع المستند كامل — لو رجعت حاجة أقصر بكتير (اتقطعت/لخصت) نحتفظ بالأصل
-        if (fixed && fixed.length >= document.length * 0.7 && !(ctx && findOffTopic(fixed, ctx).length > offTopic.length)) {
-          document = fixed.replace(/^<<<\s*|\s*>>>$/g, '').trim();
+        const raw = await callAI(env, localizeLegalPrompt(reviewPrompt(doc_type, document, { facts: safeFacts, caseDocs, skill: ctx?.skillText, articles: ctx?.articlesText }), country), 7000, sys, { route, masker });
+        const fixed = String(raw || '').replace(/^<<<\s*|\s*>>>$/g, '').trim();
+        // المراجعة لازم ترجع المستند كامل — لو رجعت حاجة أقصر بكتير أو اتقطعت قبل التنبيه نحتفظ بالأصل
+        const complete = ENDS_OK.test(fixed) || !ENDS_OK.test(document.trimEnd());
+        if (fixed && complete && fixed.length >= document.length * 0.7 && !(ctx && findOffTopic(fixed, ctx).length > offTopic.length)) {
+          document = fixed;
           reviewed = true;
         }
       } catch (e) { console.warn('doc review failed:', e.message); }
     }
     return {
       reviewed,
-      document: document ? await withCitationCheck(env, document, country) : buildTemplateDocument(doc_type, safeFacts, safeParties, safeExtra),
+      document: document ? await withCitationCheck(env, document, country, { plain: true }) : buildTemplateDocument(doc_type, safeFacts, safeParties, safeExtra),
       doc_type,
       generated_at: new Date().toISOString(),
       ...(ctx ? { legal: contextMeta(ctx) } : {}),
@@ -406,6 +432,31 @@ ${STRICT_RULES}
   }
 }
 
+// المستند بيخلص دايماً بسطر «تنبيه» — لو مش موجود يبقى النموذج وقف في النص (حد التوكنز/المزود)،
+// فبنطلب تكملة مرة واحدة من آخر كلمة ونلزقها
+const ENDS_OK = /تنبيه\s*:?[^]{0,300}$/;
+async function completeIfCut(env, doc, sys, { route, masker, country }) {
+  if (!doc || doc.length < 400 || ENDS_OK.test(doc.trimEnd())) return doc;
+  try {
+    const tail = doc.trimEnd();
+    const prompt = `المستند القانوني التالي اتقطع قبل ما يخلص. كمّله من آخر كلمة بالظبط لحد النهاية (باقي الدفاع، الطلبات الختامية، والتوقيع)، وبعدها سطر «تنبيه:» وتحته «هذه المسودة أولية ومحتاجة مراجعة محامٍ متخصص.».
+اكتب التكملة بس — متكررش أي جزء اتكتب قبل كده، ومتكتبش أي شرح. نص عادي من غير Markdown.
+لو المستند كامل فعلاً، اكتب سطر التنبيه بس.
+
+المستند لحد دلوقتي (آخره):
+<<<
+${tail.slice(-6000)}
+>>>`;
+    const more = String(await callAI(env, localizeLegalPrompt(prompt, country), 4000, sys, { route, masker }) || '')
+      .replace(/^<<<\s*|\s*>>>$/g, '').trim();
+    if (!more) return doc;
+    return `${tail}${/[.:؛!؟»)]$/.test(tail) ? '\n' : ' '}${more}`;
+  } catch (e) {
+    console.warn('doc continue failed:', e.message);
+    return doc;
+  }
+}
+
 // المراجعة الذاتية للمستندات اللي بتتقدم لمحكمة/نيابة/خصم
 const REVIEW_TYPES = /مذكر|صحيف|دعوى|استئناف|طعن|نقض|إنذار|انذار|بلاغ|شكوى|تظلم|معارض|لائح/;
 function reviewPrompt(docType, draft, { facts, caseDocs, skill, articles }) {
@@ -419,7 +470,7 @@ function reviewPrompt(docType, draft, { facts, caseDocs, skill, articles }) {
    - أعد حساب كل عملية حسابية بنفسك خطوة خطوة (مثلاً 3 × 8,000 = 24,000) وصحح الرقم والتفقيط بالحروف في كل مكان اتكرر فيه.
    - المدد والتواريخ (مدة الخدمة، آخر ميعاد) احسبها من التواريخ الفعلية.
 5. الطلبات الختامية محددة ومتسقة مع الدفوع.
-6. حافظ على الشكل الرسمي وعلى كل الأجزاء السليمة؛ متختصرش.
+6. حافظ على الشكل الرسمي وعلى كل الأجزاء السليمة؛ متختصرش. نص عادي من غير Markdown (لا ** ولا # ولا خطوط ---).
 
 الوقائع:
 ${String(facts).slice(0, 8000)}
@@ -464,7 +515,7 @@ ${doc}
   const masker = createMasker();
   const out = await callAI(env, localizeLegalPrompt(prompt, country), 8000, localizeLegalPrompt(DEFAULT_SYSTEM, country), { route, masker });
   if (!out) return { error: 'الذكاء الاصطناعي مش متاح دلوقتي — جرّب تاني بعد دقيقة' };
-  return { document: await withCitationCheck(env, out.replace(/^<<<\s*|\s*>>>$/g, '').trim(), country) };
+  return { document: await withCitationCheck(env, out.replace(/^<<<\s*|\s*>>>$/g, '').trim(), country, { plain: true }) };
 }
 
 function buildTemplateDocument(doc_type, facts, parties, extra) {
@@ -482,6 +533,6 @@ ${extra ? 'تفاصيل إضافية:\n' + extra + '\n' : ''}
 .......................
 .......................
 
----تنبيه---
+تنبيه:
 هذه المسودة أولية ومحتاجة مراجعة محامٍ متخصص.`;
 }

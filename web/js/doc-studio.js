@@ -46,7 +46,29 @@ export async function saveDocDialog({ title, body, source = 'ai', template_id = 
 }
 
 /** محرر مستند: نص قابل للتعديل + أدوات الذكاء الاصطناعي + نسخ/تصدير/حفظ */
+// مستندات اتولّدت قبل التصليح فيها Markdown (** و### و---) — بنعرضها نص رسمي نضيف (نفس plainDoc في السيرفر)
+const MD_RE = /\*\*|^[ \t]{0,3}#{1,6}[ \t]|^[ \t]*-{3,}[ \t]*$|^[ \t]*\*[ \t]/m;
+function plainDoc(text) {
+  const s = String(text || '');
+  if (!MD_RE.test(s)) return s;
+  return s
+    .replace(/^[ \t]*```[a-z]*[ \t]*$/gim, '')
+    .replace(/^[ \t]*-{2,}[ \t]*(تنبيه)[ \t]*-{2,}[ \t]*:?[ \t]*$/gm, '$1:')
+    .replace(/^[ \t]*([-_*=ـ—–][ \t]*){3,}$/gm, '')
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]*/gm, '')
+    .replace(/^[ \t]*>[ \t]?/gm, '')
+    .replace(/\*\*([^*\n]+?)\*\*/g, '$1')
+    .replace(/__([^_\n]+?)__/g, '$1')
+    .replace(/^([ \t]*)[*+-][ \t]+/gm, '$1• ')
+    .replace(/(\d)[ \t]*\*[ \t]*(\d)/g, '$1 × $2')
+    .replace(/\*/g, '')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function mountEditor(box, { title, body, source = 'ai', template_id = null, case_id = null, savedId = null, onChange } = {}) {
+  if (source === 'ai') body = plainDoc(body);
   box.innerHTML = `
     <div class="doc-tools" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
       <span style="font-size:12.5px;color:var(--ink-soft);align-self:center">✨ حسّن المسودة:</span>

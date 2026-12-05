@@ -50,36 +50,49 @@ const moreView = {
     const role = getRoleFromToken();
     const isAdmin = role === 'admin';
 
-    const items = [
-      { id: 'dashboard',    icon: '🏠', label: 'لوحة التحكم' },
-      { id: 'cases',        icon: '⚖️', label: 'القضايا' },
-      { id: 'clients',      icon: '👥', label: 'الموكلون' },
-      { id: 'agenda',       icon: '📅', label: 'الأجندة' },
-      { id: 'fees',         icon: '💰', label: 'التحصيل' },
-      { id: 'tasks',        icon: '✅', label: 'المهام' },
-      { id: 'lawyers',      icon: '👨‍⚖️', label: 'المحامون' },
-      { id: 'money',        icon: '💼', label: 'الإدارة المالية' },
-      { id: 'reports',      icon: '📊', label: 'التقارير' },
-      { id: 'team',         icon: '👥', label: 'الفريق والصلاحيات' },
-      { id: 'calc',         icon: '🧮', label: 'حاسبة الرسوم' },
-      { id: 'search',       icon: '🔍', label: 'البحث القانوني' },
-      { id: 'settings',     icon: '⚙️', label: 'الإعدادات' },
-      { id: 'subscription', icon: '💎', label: 'اشتراكي' },
-      { id: 'account',      icon: '👤', label: 'حسابي' },
-    ].filter(it => (!it.adminOnly || isAdmin) && canView(it.id));
+    // نفس أيقونات القائمة الجانبية (web/js/icons.js) — مقسّمة مجموعات
+    const groups = [
+      { title: 'العمل اليومي', items: [
+        { id: 'dashboard', icon: 'home',      label: 'الرئيسية' },
+        { id: 'cases',     icon: 'briefcase', label: 'القضايا' },
+        { id: 'clients',   icon: 'users',     label: 'الموكلون' },
+        { id: 'agenda',    icon: 'calendar',  label: 'الأجندة' },
+        { id: 'tasks',     icon: 'check',     label: 'المهام' },
+        { id: 'lawyers',   icon: 'gavel',     label: 'المحامون' },
+        { id: 'search',    icon: 'scale',     label: 'البحث القانوني' },
+      ] },
+      { title: 'المالية والتقارير', items: [
+        { id: 'fees',    icon: 'banknote',   label: 'التحصيل' },
+        { id: 'money',   icon: 'wallet',     label: 'الإدارة المالية' },
+        { id: 'reports', icon: 'chart',      label: 'التقارير' },
+        { id: 'calc',    icon: 'calculator', label: 'حاسبة الرسوم' },
+      ] },
+      { title: 'الحساب', items: [
+        { id: 'team',         icon: 'shield',   label: 'الفريق والصلاحيات' },
+        { id: 'settings',     icon: 'settings', label: 'الإعدادات' },
+        { id: 'subscription', icon: 'gem',      label: 'اشتراكي' },
+        { id: 'account',      icon: 'user',     label: 'حسابي' },
+      ] },
+    ].map(g => ({ ...g, items: g.items.filter(it => (!it.adminOnly || isAdmin) && canView(it.id)) }))
+     .filter(g => g.items.length);
 
     host.innerHTML = `
       <div class="app-top">
         <h2>المزيد</h2>
       </div>
-      <div class="more-grid">
-        ${items.map(it => `
-          <button class="more-item" data-more-view="${it.id}">
-            <span class="more-icon">${it.icon}</span>
-            <span class="more-label">${it.label}</span>
-          </button>
-        `).join('')}
-      </div>
+      ${groups.map(g => `
+        <section class="more-group">
+          <div class="more-group-title">${g.title}</div>
+          <div class="more-grid">
+            ${g.items.map(it => `
+              <button class="more-item" data-more-view="${it.id}">
+                <span class="more-icon">${icon(it.icon)}</span>
+                <span class="more-label">${it.label}</span>
+              </button>
+            `).join('')}
+          </div>
+        </section>
+      `).join('')}
     `;
 
     host.querySelectorAll('.more-item').forEach(btn => {
