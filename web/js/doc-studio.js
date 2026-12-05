@@ -47,14 +47,17 @@ export async function saveDocDialog({ title, body, source = 'ai', template_id = 
 
 /** محرر مستند: نص قابل للتعديل + أدوات الذكاء الاصطناعي + نسخ/تصدير/حفظ */
 // مستندات اتولّدت قبل التصليح فيها Markdown (** و### و---) — بنعرضها نص رسمي نضيف (نفس plainDoc في السيرفر)
-const MD_RE = /\*\*|^[ \t]{0,3}#{1,6}[ \t]|^[ \t]*-{3,}[ \t]*$|^[ \t]*\*[ \t]/m;
+const MD_RE = /[-_ـ]{4,}|^[ \t]*\|.*\|[ \t]*$|\*\*|^[ \t]{0,3}#{1,6}[ \t]|^[ \t]*-{3,}[ \t]*$|^[ \t]*\*[ \t]/m;
 function plainDoc(text) {
   const s = String(text || '');
   if (!MD_RE.test(s)) return s;
   return s
     .replace(/^[ \t]*```[a-z]*[ \t]*$/gim, '')
     .replace(/^[ \t]*-{2,}[ \t]*(تنبيه)[ \t]*-{2,}[ \t]*:?[ \t]*$/gm, '$1:')
+    .replace(/^[ \t]*\|?[ \t]*:?-{2,}:?[ \t]*(\|[ \t]*:?-{2,}:?[ \t]*)*\|?[ \t]*$/gm, '')
+    .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (m, row) => row.split('|').map(c => c.trim()).filter(Boolean).join(' — '))
     .replace(/^[ \t]*([-_*=ـ—–][ \t]*){3,}$/gm, '')
+    .replace(/[-_ـ]{4,}/g, '..........')
     .replace(/^[ \t]{0,3}#{1,6}[ \t]*/gm, '')
     .replace(/^[ \t]*>[ \t]?/gm, '')
     .replace(/\*\*([^*\n]+?)\*\*/g, '$1')

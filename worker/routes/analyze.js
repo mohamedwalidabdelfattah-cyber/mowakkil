@@ -384,21 +384,40 @@ async function runAnalysis({ env, officeId, userId, request, access, authUser },
     const party = String(b.our_party || '').trim().slice(0, 200);
     source = `${party ? `الطرف اللي بنمثله: ${party}\n\n` : ''}===== النسخة القديمة =====\n${a.slice(0, 19000)}\n\n===== النسخة الجديدة =====\n${c.slice(0, 19000)}`;
   } else {
-    if (!b || typeof b.text !== 'string') return cors(fail(env, 'حقل "text" مطلوب', 400), env, request);
-    if (b.text.length < 30) return cors(fail(env, 'النص قصير جداً — اكتب 30 حرف على الأقل', 400), env, request);
-    source = b.text;
+    if (!b) return cors(fail(env, 'حقل "text" مطلوب', 400), env, request);
+    source = typeof b.text === 'string' ? b.text.trim() : '';
+    // مربوط بقضية → ممكن من غير نص: بنحلل ملف القضية نفسه (بياناتها + الجلسات + مرفقاتها)
+    if (source.length < 30 && !toInt(b.case_id)) return cors(fail(env, 'النص قصير جداً — اكتب 30 حرف على الأقل، أو اربط التحليل بقضية عليها مستندات', 400), env, request);
   }
 
   // ربط بقضية (اختياري): لازم تكون تبع المكتب وفي حدود صلاحية المستخدم
   const caseId = toInt(b.case_id) || null;
+  let caseRow = null;
   if (caseId) {
-    const c = await env.DB.prepare('SELECT id FROM cases WHERE id = ? AND office_id = ? AND deleted_at IS NULL').bind(caseId, officeId).first();
-    if (!c || !(await canAccessCase(env, access, authUser, caseId))) return cors(fail(env, 'القضية مش موجودة', 404), env, request);
+    caseRow = await env.DB.prepare(
+      `SELECT c.id, c.case_number, c.court, c.degree, c.case_type, c.status, cl.name AS client_name
+       FROM cases c LEFT JOIN clients cl ON cl.id = c.client_id
+       WHERE c.id = ? AND c.office_id = ? AND c.deleted_at IS NULL`
+    ).bind(caseId, officeId).first();
+    if (!caseRow || !(await canAccessCase(env, access, authUser, caseId))) return cors(fail(env, 'القضية مش موجودة', 404), env, request);
   }
 
   // النص الملصوق ده مستند موكل → موافقة + خصوصية حسب إعداد المكتب
   const privacy = await requireClientDataAi(env, officeId);
   if (privacy.block) return cors(privacy.block, env, request);
+
+  // بيانات القضية المربوطة بتدخل التحليل: لو فيه نص ملصوق → بياناتها والجلسات كخلفية،
+  // ولو مفيش → مستنداتها المرفقة هي اللي بتتحلل
+  if (caseRow && type !== 'compare') {
+    const withDocs = source.length < 30;
+    const material = await caseMaterial(env, officeId, caseRow, { withDocs });
+    if (withDocs) {
+      if (!material.hasContent) return cors(fail(env, material.why, 400), env, request);
+      source = material.text;
+    } else {
+      source = `${material.text}\n\n===== النص المطلوب تحليله =====\n${source}`;
+    }
+  }
 
   // ملف القضية كامل (عشرات الصفحات) — Gemini بيستوعب أكتر من كده بكتير
   const MAX_SOURCE = 40000;
@@ -407,10 +426,10 @@ async function runAnalysis({ env, officeId, userId, request, access, authUser },
 
   let result, provider;
   try {
-    const masker = createMasker({ names: String(b.party_names || '').split(/[,،\n]/) });
+    const masker = createMasker({ names: [...String(b.party_names || '').split(/[,،\n]/), caseRow?.client_name] });
     const country = await officeCountry(env, officeId);
     const route = routeFor(privacy.mode);
-    ({ result, provider } = await analyzeText(env, { type, text, caseType: b.case_type, country, route, masker }));
+    ({ result, provider } = await analyzeText(env, { type, text, caseType: b.case_type || caseRow?.case_type, country, route, masker }));
     const checked = await verifyResult(env, result, { country });
     result = checked.result;
     result._citations = checked.summary;
@@ -435,6 +454,31 @@ async function runAnalysis({ env, officeId, userId, request, access, authUser },
     case_id: caseId,
     created_at: new Date().toISOString(),
   }), env, request);
+}
+
+// بيانات قضية مربوطة بالتحليل الذكي: البيانات الأساسية + الجلسات، ومع withDocs نص المرفقات كمان
+export async function caseMaterial(env, officeId, c, { withDocs }) {
+  const { results: sessions } = await env.DB.prepare(
+    `SELECT session_date, notes FROM sessions WHERE case_id = ? ORDER BY session_date ASC LIMIT 30`
+  ).bind(c.id).all();
+  const sessionsText = (sessions || []).map(s => `- ${s.session_date}${s.notes ? ': ' + s.notes : ''}`).join('\n');
+  const header = `===== بيانات القضية المربوطة =====
+- رقم القضية: ${c.case_number || '—'}
+- المحكمة: ${c.court || '—'} · الدرجة: ${c.degree || '—'}
+- نوع القضية: ${c.case_type || 'غير محدد'} · الحالة: ${c.status || '—'}
+- الموكل: ${c.client_name || '—'}${sessionsText ? `\nالجلسات وملاحظاتها:\n${sessionsText}` : ''}`;
+  if (!withDocs) return { text: header, hasContent: true };
+
+  const attached = await getCaseDocumentsText(env, { officeId, caseId: c.id });
+  const readable = attached.filter(d => d.text);
+  const per = readable.length ? Math.floor(38000 / readable.length) : 0;
+  const docsText = readable
+    .map(d => `===== مستند: ${d.file_name}${d.doc_type ? ' (' + d.doc_type + ')' : ''} =====\n${d.text.slice(0, per)}`)
+    .join('\n\n');
+  const why = attached.length
+    ? 'مقدرتش أقرا نص مرفقات القضية (' + attached.map(d => `${d.file_name}: ${d.error || 'فاضي'}`).join('، ') + '). ارفع الملف هنا أو الصق النص.'
+    : 'القضية دي مفيهاش مستندات مرفوعة — ارفع ملف القضية هنا (PDF/صور/Word) أو الصق النص، أو ارفع المستندات في صفحة القضية.';
+  return { text: docsText ? `${header}\n\n${docsText}` : header, hasContent: Boolean(docsText) || sessionsText.length > 60, why };
 }
 
 // ============================================================

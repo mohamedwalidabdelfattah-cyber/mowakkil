@@ -6,7 +6,7 @@ import { json } from '../lib/response.js';
 import { findRelevantArticles, legalSearch, generateDocument } from '../services/legal-search.js';
 import { getSkill, formatSkill, GENERAL_METHOD } from '../services/legal-skills.js';
 import { buildLegalContext, STRICT_RULES, findOffTopic, offTopicFeedback, contextMeta } from '../services/legal-context.js';
-import { runJsonPrompt, SYSTEM_PROMPT, CASE_ANALYSIS_PROMPT, PROMPTS, analyzeText, readUploadedFiles } from './analyze.js';
+import { runJsonPrompt, SYSTEM_PROMPT, CASE_ANALYSIS_PROMPT, PROMPTS, analyzeText, readUploadedFiles, caseMaterial } from './analyze.js';
 import { verifyResult } from '../lib/citations.js';
 import { chatWithAgent } from '../services/agent.js';
 import { TOPICS } from '../services/legal-playbooks.js';
@@ -57,7 +57,20 @@ async function aiEval({ request, env }) {
   // تحليل نص (عقد/حكم/قضية/مستند) بنفس مسار الإنتاج + مدقق الاستشهادات
   if (b.mode === 'analyze') {
     const t0 = Date.now();
-    const text = String(b.text || facts);
+    let text = String(b.text || facts);
+    // تحليل مربوط بقضية (نفس مسار /api/analyze/:type مع case_id)
+    if (b.case_id) {
+      const c = await env.DB.prepare(
+        `SELECT c.id, c.case_number, c.court, c.degree, c.case_type, c.status, cl.name AS client_name
+         FROM cases c LEFT JOIN clients cl ON cl.id = c.client_id WHERE c.id = ? AND c.office_id = ?`
+      ).bind(Number(b.case_id), Number(b.office_id)).first();
+      if (!c) return json({ error: 'case not found' }, 404);
+      const withDocs = text.trim().length < 30;
+      const m = await caseMaterial(env, Number(b.office_id), c, { withDocs });
+      if (withDocs && !m.hasContent) return json({ error: m.why });
+      text = withDocs ? m.text : `${m.text}\n\n===== النص المطلوب تحليله =====\n${text}`;
+      if (b.material_only) return json({ chars: text.length, head: text.slice(0, 1500), ms: Date.now() - t0 });
+    }
     const { result, provider } = b.no_context
       ? await runJsonPrompt(env, SYSTEM_PROMPT, `${PROMPTS[b.type]}\n\nالنص:\n${text}`, 3000, { route })
       : await analyzeText(env, { type: b.type || 'case', text, caseType, country: 'EG', route });

@@ -148,7 +148,8 @@ export async function render(host) {
           <button class="analyze-type-btn ghost" data-type="compare">🔀 مقارنة نسختين</button>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:6px">
-          <div><label>⚡ ربط بقضية (اختياري)</label><select id="analyze-case"><option value="">— من غير —</option></select></div>
+          <div><label>⚡ ربط بقضية (اختياري)</label><select id="analyze-case"><option value="">— من غير —</option></select>
+            <div style="font-size:11.5px;color:var(--text-3);margin-top:4px">لو سبت النص فاضي، هنحلل مستندات القضية المرفوعة وجلساتها.</div></div>
           <div id="analyze-party-wrap" hidden><label>الطرف اللي بنمثله</label><input id="analyze-party" placeholder="مثلاً: المستأجر / شركة النيل"></div>
         </div>
 
@@ -573,8 +574,9 @@ export async function render(host) {
       if (text.length < 30 || textB.length < 30) return toast('حط النسختين: القديمة والجديدة', 'bad');
       body = { text_a: text, text_b: textB, our_party: host.querySelector('#analyze-party').value.trim(), case_id };
     } else {
-      if (text.length < 30) return toast('اكتب نص أطول', 'bad');
-      body = { text, file_name: uploadedFileName || null, case_id };
+      // مربوط بقضية من غير نص → السيرفر بيحلل ملف القضية نفسه (بياناتها وجلساتها ومستنداتها)
+      if (text.length < 30 && !case_id) return toast('ارفع ملف أو الصق النص (30 حرف على الأقل) — أو اختار القضية من «ربط بقضية» وهنحلل مستنداتها', 'bad');
+      body = { text: text.length < 30 ? '' : text, file_name: uploadedFileName || null, case_id };
     }
 
     box.innerHTML = skeleton(6);
@@ -628,9 +630,32 @@ export async function render(host) {
 // ============================================================
 // Markdown formatting
 // ============================================================
+// جداول Markdown (| أ | ب |) → جدول حقيقي بدل صفوف شرط وخطوط
+function mdTables(src) {
+  const lines = src.split('\n'), out = [];
+  const isRow = l => /^\s*\|.*\|\s*$/.test(l);
+  const isSep = l => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
+  const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  for (let i = 0; i < lines.length; i++) {
+    if (isRow(lines[i]) && isSep(lines[i + 1] || '')) {
+      const head = cells(lines[i]); const body = [];
+      i += 2;
+      while (i < lines.length && isRow(lines[i])) body.push(cells(lines[i++]));
+      i--;
+      out.push(`<div style="overflow-x:auto"><table class="ai-table"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${
+        body.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+    } else out.push(lines[i]);
+  }
+  return out.join('\n');
+}
+
 function formatAIResponse(text) {
   if (!text) return '';
-  let html = esc(text);
+  let html = esc(text).replace(/\r/g, '');
+  html = mdTables(html);
+  html = html.replace(/^[ \t]*([-_*=ـ][ \t]*){3,}$/gm, '<hr>');
+  html = html.replace(/^[ \t]*(-{2,}|_{2,}|ـ{2,})[ \t]*(تنبيه)[ \t]*\1?[ \t]*$/gm, '<strong>$2:</strong>');
+  html = html.replace(/[-_ـ]{4,}/g, '..........'); // فراغات تتملي → نقط
   html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
   html = html.replace(/^### (.+)$/gm, '<h4>$1</h4>');
@@ -641,6 +666,7 @@ function formatAIResponse(text) {
   html = html.replace(/^\d+\. (.+)$/gm, '<li>$1</li>');
   html = html.replace(/\n\n/g, '</p><p>');
   html = html.replace(/\n/g, '<br>');
+  html = html.replace(/<br>(<hr>|<div style="overflow-x:auto">)|(<hr>|<\/div>)<br>/g, '$1$2');
   if (!html.startsWith('<')) html = '<p>' + html + '</p>';
   return html;
 }
