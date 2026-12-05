@@ -128,21 +128,27 @@ export function closeDrawer() {
   document.body.classList.remove('drawer-open');
 }
 
-function renderMenu() {
-  const nav = document.getElementById('drawer-nav');
-  if (!nav) return;
-  const role = getRoleFromToken();
-  const isAdmin = role === 'admin';
-
+/**
+ * أقسام القائمة اللي المستخدم يقدر يشوفها، وجوه كل قسم التابات بتاعته (sub).
+ * القائمة الجانبية وقائمة «المزيد» في الموبايل الاتنين بيستخدموها — نفس الصلاحيات ونفس التابات.
+ */
+export function menuItems() {
+  const isAdmin = getRoleFromToken() === 'admin';
   // كل قسم بيظهر حسب صلاحيات المستخدم (web/js/access.js)
   // دفتر اليومية ودليل الحسابات والقوائم المالية: للمحاسب أو لما "وضع المحاسب" يتفعّل من صفحة الإدارة المالية
   let accMode = false;
   try { accMode = localStorage.getItem('mowakkil_acc_mode') === '1'; } catch {}
   const showAccounting = hasFeature('accounting') && (accMode || getAccessState()?.role === 'accountant');
-  nav.innerHTML = MENU
+  return MENU
     .filter(item => (!item.adminOnly || isAdmin) && canView(item.id))
     .map(item => ({ ...item, sub: item.sub?.filter(s => canView(s.id) && (showAccounting || !s.id.startsWith('accounting-'))
-      && (s.id !== 'money-profit' || hasFeature('accounting')) && (s.id !== 'money-invoices' || hasFeature('invoices'))) }))
+      && (s.id !== 'money-profit' || hasFeature('accounting')) && (s.id !== 'money-invoices' || hasFeature('invoices'))) }));
+}
+
+function renderMenu() {
+  const nav = document.getElementById('drawer-nav');
+  if (!nav) return;
+  nav.innerHTML = menuItems()
     .map((item, i, arr) => {
       const hasSub = item.sub && item.sub.length > 0;
       // عنوان المجموعة قبل أول عنصر ظاهر منها (العناصر اللي مفيش صلاحية عليها مش بتظهر)

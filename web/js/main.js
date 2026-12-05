@@ -2,7 +2,7 @@
 import { getToken, getRoleFromToken, clearSession, fetchSubscription } from './api.js';
 import { registerView, showView, prefetchViews } from './router.js';
 import { toast, showTrialBanner, setOfficeMoneyPrefs } from './ui.js';
-import { initDrawer } from './drawer.js';
+import { initDrawer, menuItems } from './drawer.js';
 import { startNotifications, openNotifications } from './notifications.js';
 import { openSearch, initSearch } from './search.js';
 import { startIconify, icon } from './icons.js';
@@ -76,6 +76,9 @@ const moreView = {
     ].map(g => ({ ...g, items: g.items.filter(it => (!it.adminOnly || isAdmin) && canView(it.id)) }))
      .filter(g => g.items.length);
 
+    // تابات كل قسم (القضايا: مفتوحة/مؤرشفة، الإدارة المالية: المصاريف/الإيرادات…) — نفس القائمة الجانبية بنفس الصلاحيات
+    const subs = Object.fromEntries(menuItems().filter(m => m.sub?.length > 1).map(m => [m.id, m.sub]));
+
     host.innerHTML = `
       <div class="app-top">
         <h2>المزيد</h2>
@@ -85,19 +88,42 @@ const moreView = {
           <div class="more-group-title">${g.title}</div>
           <div class="more-grid">
             ${g.items.map(it => `
-              <button class="more-item" data-more-view="${it.id}">
-                <span class="more-icon">${icon(it.icon)}</span>
+              <button class="more-item${subs[it.id] ? ' has-sub' : ''}" data-more-view="${it.id}" ${subs[it.id] ? 'aria-expanded="false"' : ''}>
+                <span class="more-icon">${icon(it.icon)}${subs[it.id] ? `<span class="more-badge">${icon('chevronLeft')}</span>` : ''}</span>
                 <span class="more-label">${it.label}</span>
               </button>
             `).join('')}
           </div>
+          ${g.items.filter(it => subs[it.id]).map(it => `
+            <div class="more-sub" data-sub-for="${it.id}" hidden>
+              <div class="more-sub-head">${icon(it.icon)}<span>${it.label}</span></div>
+              <div class="more-sub-list">
+                ${subs[it.id].map(s => `<button class="more-sub-item" data-more-view="${s.id}">${s.label}${icon('chevronLeft')}</button>`).join('')}
+              </div>
+            </div>
+          `).join('')}
         </section>
       `).join('')}
     `;
 
-    host.querySelectorAll('.more-item').forEach(btn => {
+    host.querySelectorAll('[data-more-view]').forEach(btn => {
       btn.addEventListener('click', () => {
-        showView(btn.dataset.moreView);
+        const id = btn.dataset.moreView;
+        // قسم ليه تابات → يفتح تاباته تحت المجموعة (وضغطة تانية تقفلها)
+        if (btn.classList.contains('has-sub')) {
+          const panel = host.querySelector(`.more-sub[data-sub-for="${id}"]`);
+          const open = panel.hidden;
+          host.querySelectorAll('.more-sub').forEach(p => { p.hidden = true; });
+          host.querySelectorAll('.more-item.has-sub').forEach(b => { b.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); });
+          if (open) {
+            panel.hidden = false;
+            btn.classList.add('open');
+            btn.setAttribute('aria-expanded', 'true');
+            panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+          return;
+        }
+        showView(id);
       });
     });
   }

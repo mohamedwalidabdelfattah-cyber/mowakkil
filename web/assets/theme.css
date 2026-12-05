@@ -643,6 +643,39 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--navy-900); wid
 .more-icon .mi { width: 24px; height: 24px; stroke: currentColor; stroke-width: 1.85; margin: 0 !important; }
 .more-label { color: var(--text-2) !important; font-weight: 600; font-size: 12px; line-height: 1.35; text-align: center; }
 
+/* أقسام ليها تابات: سهم صغير على الأيقونة، وضغطة بتفتح التابات تحت المجموعة */
+.more-icon { position: relative; }
+.more-badge {
+  position: absolute; bottom: -4px; inset-inline-start: -4px; width: 18px; height: 18px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--surface); box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(16, 24, 40, .08); color: var(--text-3);
+  transition: transform .2s var(--ease);
+}
+.more-badge .mi { width: 12px !important; height: 12px !important; stroke-width: 2.4 !important; }
+.more-item.open .more-icon { background: #F5E7BC !important; }
+.more-item.open .more-badge { transform: rotate(-90deg); color: var(--gold-600); }
+.more-item.open .more-label { color: var(--text) !important; }
+.more-sub {
+  margin: 6px 6px 8px; padding: 10px 12px 6px; border-radius: 14px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  animation: more-sub-in .18s var(--ease);
+}
+.more-sub[hidden] { display: none !important; }
+@keyframes more-sub-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.more-sub-head { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--text); padding: 0 2px 8px; }
+.more-sub-head .mi { width: 18px; height: 18px; color: #8A6A12; margin: 0 !important; }
+.more-sub-list { display: flex; flex-direction: column; }
+.more-sub-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: start;
+  padding: 11px 4px; border: none; background: transparent; cursor: pointer;
+  font-family: inherit; font-size: 14px; font-weight: 500; color: var(--text-2);
+  border-top: 1px solid var(--border);
+  -webkit-tap-highlight-color: transparent;
+}
+.more-sub-item:first-child { border-top: none; }
+.more-sub-item:active { color: var(--gold-600); }
+.more-sub-item .mi { width: 16px; height: 16px; color: var(--text-4); margin: 0 !important; }
+
 /* سهم القوائم الفرعية في القائمة الجانبية */
 .drawer-item .arrow { display: inline-flex; margin-inline-start: auto; opacity: .55; }
 .drawer-item .arrow svg { width: 16px !important; height: 16px !important; }
