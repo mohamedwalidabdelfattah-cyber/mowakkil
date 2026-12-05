@@ -3,7 +3,7 @@
 // باستخدام Workers AI toMarkdown (مجاني لـ PDF/Word/Excel/HTML — الصور بتستهلك من الحصة المجانية).
 // النص بيتخزن في documents.extracted_text (migration 025) عشان منستخرجوش كل مرة.
 import { b2Get } from '../lib/b2.js';
-import { readFileText, MAX_OCR_FILE_BYTES } from './ocr.js';
+import { readFileText, MAX_OCR_FILE_BYTES, looksLikeDescription, isLiteReading } from './ocr.js';
 import { getAiPrivacy } from '../lib/ai-privacy.js';
 
 const MAX_FILE_BYTES = MAX_OCR_FILE_BYTES;
@@ -45,7 +45,7 @@ function cleanText(t) {
     .slice(0, MAX_TEXT_CHARS);
 }
 
-async function extractOne(env, doc, { strict = false } = {}) {
+async function extractOne(env, doc, { strict = false, noLite = false } = {}) {
   if ((doc.file_size || 0) > MAX_FILE_BYTES) return { text: '', error: 'الملف أكبر من 15 ميجا' };
   const mime = guessMime(doc);
   if (mime === 'application/msword') return { text: '', error: 'صيغة .doc القديمة غير مدعومة — احفظه PDF أو DOCX' };
@@ -55,7 +55,7 @@ async function extractOne(env, doc, { strict = false } = {}) {
 
   // PDF ممسوح/صور (موبايل، خط إيد) → Gemini بيقراها كاملة؛ Word → toMarkdown
   try {
-    const { text: raw, method } = await readFileText(env, { bytes, mime, name: doc.file_name }, { strict });
+    const { text: raw, method } = await readFileText(env, { bytes, mime, name: doc.file_name }, { strict, noLite });
     const text = cleanText(raw);
     if (text.replace(/\s/g, '').length < 20) return { text: '', error: 'الملف مفيهوش نص مقروء' };
     return { text, method };
@@ -92,15 +92,29 @@ export async function getCaseDocumentsText(env, { officeId, caseId, ids = null, 
   }
   rows = rows.slice(0, max);
   // الوضع السري: الملفات ما تطلعش برا Cloudflare (من غير Gemini)
-  const strict = rows.some(r => !r.extracted_text) && (await getAiPrivacy(env, officeId)).mode === 'strict';
+  const strict = rows.some(r => !r.extracted_text || looksLikeDescription(r.extracted_text) || isLiteReading(r.extracted_text)) && (await getAiPrivacy(env, officeId)).mode === 'strict';
 
   async function one(doc) {
     const base = { id: doc.id, file_name: doc.file_name, doc_type: doc.doc_type };
     // ملف متخزن على كمبيوتر المكتب — السيرفر مش شايفه
     if (String(doc.r2_key || '').startsWith('device:')) return { ...base, text: '', error: 'متخزن على كمبيوتر المكتب — السيرفر مش بيقدر يقراه' };
-    if (doc.extracted_text) return { ...base, text: doc.extracted_text, cached: true };
+    // نص متخزن قديم كان «وصف للصورة» مش نص المحضر → بنعيد القراية، ولو فشلت بنمسحه
+    const badCache = doc.extracted_text && looksLikeDescription(doc.extracted_text);
+    // قراءة قديمة بالنموذج الخفيف → نجرب Flash (الأدق)؛ لو حصته لسه خلصانة نستخدم القديمة من غير ما نستهلك Lite تاني
+    if (doc.extracted_text && !badCache && isLiteReading(doc.extracted_text) && !strict) {
+      const better = await extractOne(env, doc, { strict, noLite: true }).catch(() => ({}));
+      if (better.text) {
+        await env.DB.prepare(`UPDATE documents SET extracted_text = ? WHERE id = ? AND office_id = ?`).bind(better.text, doc.id, officeId).run().catch(() => {});
+        return { ...base, text: better.text, method: better.method };
+      }
+      return { ...base, text: doc.extracted_text, cached: true };
+    }
+    if (doc.extracted_text && !badCache) return { ...base, text: doc.extracted_text, cached: true };
     try {
       const { text, error, method } = await extractOne(env, doc, { strict });
+      if (!text && badCache) {
+        await env.DB.prepare(`UPDATE documents SET extracted_text = NULL WHERE id = ? AND office_id = ?`).bind(doc.id, officeId).run().catch(() => {});
+      }
       if (text) {
         try {
           await env.DB.prepare(`UPDATE documents SET extracted_text = ? WHERE id = ? AND office_id = ?`)

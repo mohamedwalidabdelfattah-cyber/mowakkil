@@ -34,11 +34,13 @@ export const ocrAvailable = env => secret(env, 'GEMINI_API_KEY').length >= 20;
  * @param {Array<{bytes: Uint8Array, mime: string, name?: string}>} parts
  * @returns {Promise<{text: string, model: string}>}
  */
-export async function geminiOcr(env, parts) {
+export async function geminiOcr(env, parts, { noLite = false } = {}) {
   if (!ocrAvailable(env)) throw new Error('مفتاح Gemini مش متحط');
   const models = await getModels(env).catch(() => null);
   // Flash الأول (الأقوى في القراءة)، وبعده Lite لو الحصة خلصت
-  const list = [...new Set([...(models?.gemini || []), ...DEFAULT_MODELS.gemini])].slice(0, 3);
+  // كل نموذج Gemini ليه حصة مجانية لوحده: لو حصة Flash خلصت (الشات والتحليل بيستهلكوها) نقرا بـ Lite
+  const all = [...new Set([...(models?.gemini || []), ...DEFAULT_MODELS.gemini])];
+  const list = [...all.filter(m => !/lite/i.test(m)).slice(0, 2), ...(noLite ? [] : all.filter(m => /lite/i.test(m)).slice(0, 2))];
   const contents = [{
     role: 'user',
     parts: [{ text: OCR_PROMPT }, ...parts.map(p => ({ inline_data: { mime_type: p.mime, data: toBase64(p.bytes) } }))],
@@ -69,11 +71,15 @@ export async function geminiOcr(env, parts) {
       const data = await res.json();
       const text = (data.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('').trim();
       if (text.replace(/\s/g, '').length < 10) { lastErr = new Error(`gemini/${model}: رد فاضي (${data.candidates?.[0]?.finishReason || data.promptFeedback?.blockReason || '؟'})`); continue; }
-      return { text, model };
+      // Lite أضعف في خط الإيد والأرقام الباهتة (قرا 2026 كـ 2016) → تنبيه في أول النص، وبيتعاد بـ Flash بعدين
+      return { text: /lite/i.test(model) ? `${LITE_NOTE}\n${text}` : text, model };
     } catch (e) { lastErr = e; }
   }
   throw lastErr || new Error('تعذر القراءة');
 }
+
+export const LITE_NOTE = '[قراءة بالنموذج الخفيف — الأسماء والأرقام والتواريخ محتاجة مراجعة على الأصل]';
+export const isLiteReading = t => String(t || '').startsWith(LITE_NOTE);
 
 /** Workers AI toMarkdown (احتياطي، وفي الوضع السري) */
 export async function cfToMarkdown(env, { bytes, mime, name }) {
@@ -90,27 +96,50 @@ export async function cfToMarkdown(env, { bytes, mime, name }) {
 
 const meaningful = t => String(t || '').replace(/[\s\-—|#*_>`]/g, '').length;
 
+// toMarkdown مع الصور بيرجع «وصف للصورة» بالإنجليزي (ورقة على سجادة حمرا فيها ختم…) مش نص المحضر —
+// والتحليل بيبني عليه وقائع وتواريخ من الخيال. أي نص من ده مرفوض كقراءة لمستند.
+export function looksLikeDescription(t) {
+  const s = String(t || '');
+  const ar = (s.match(/[؀-ۿ]/g) || []).length;
+  const lat = (s.match(/[A-Za-z]/g) || []).length;
+  if (lat > ar && /\b(image|photo(graph)?|document|picture|description|overview|appears|resting|background|stamp)\b/i.test(s)) return true;
+  return /^#*\s*(image description|document overview|overview)\b/im.test(s) && lat > ar * 0.5;
+}
+
+
 /**
  * أقوى قراءة متاحة لملف واحد (PDF/صورة/Word).
  * @param {{ strict?: boolean }} opts strict = الوضع السري (من غير Gemini)
  * @returns {Promise<{text: string, method: string}>}
  */
-export async function readFileText(env, { bytes, mime, name }, { strict = false } = {}) {
+export async function readFileText(env, { bytes, mime, name }, { strict = false, noLite = false } = {}) {
   const isImage = mime.startsWith('image/');
   const isPdf = mime === 'application/pdf';
   // Word/Excel/HTML: النص موجود في الملف نفسه → toMarkdown كفاية ومجاني
   if (!isImage && !isPdf) {
     return { text: await cfToMarkdown(env, { bytes, mime, name }), method: 'markdown' };
   }
+  let geminiErr = null;
   if (!strict && ocrAvailable(env)) {
     try {
-      const { text, model } = await geminiOcr(env, [{ bytes, mime, name }]);
-      return { text, method: model };
+      const { text, model } = await geminiOcr(env, [{ bytes, mime, name }], { noLite });
+      if (!looksLikeDescription(text)) return { text, method: model };
+      geminiErr = new Error('Gemini رجّع وصف مش نص');
     } catch (e) {
+      geminiErr = e;
       console.warn('gemini ocr failed, falling back:', e.message);
     }
   }
+  // الصور: ممنوع toMarkdown (بيوصف الصورة بدل ما يقراها) ونماذج الرؤية التانية بتألّف نص مش موجود —
+  // Gemini بس، ولو مقدرش نقول كده بوضوح بدل ما نبني تحليل على كلام غلط
+  if (isImage) {
+    if (strict) throw new Error('الوضع السري مبيقراش الصور (القراءة الدقيقة محتاجة Gemini) — الصق النص أو غيّر الخصوصية للوضع المتوازن');
+    const busy = /429|quota|RESOURCE_EXHAUSTED/i.test(String(geminiErr?.message));
+    throw new Error(busy
+      ? 'حصة قراءة الصور خلصت دلوقتي — جرّب تاني بعد شوية (أو بكره)، أو الصق نص المحضر'
+      : 'مقدرناش نقرا الصورة — صوّرها تاني بإضاءة أوضح ومن غير ميل، أو الصق النص');
+  }
   const text = await cfToMarkdown(env, { bytes, mime, name });
-  if (meaningful(text) < 20) throw new Error(isPdf ? 'الملف ممسوح ضوئياً ومقدرناش نقراه — جرّب تاني بعد شوية أو ارفعه صور' : 'مقدرناش نقرا الصورة');
+  if (meaningful(text) < 20 || looksLikeDescription(text)) throw new Error('الملف ممسوح ضوئياً ومقدرناش نقراه — جرّب تاني بعد شوية أو ارفعه صور');
   return { text, method: 'markdown' };
 }

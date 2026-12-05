@@ -3,6 +3,7 @@
 // شغال بس لو AI_EVAL_KEY متحط كـ var وقت التشغيل المحلي (wrangler dev --var AI_EVAL_KEY:...)،
 // وفي الإنتاج المتغير مش موجود فالمسار بيرجع 404 كأنه مش موجود. مفيش أي حفظ في قاعدة البيانات.
 import { json } from '../lib/response.js';
+import { b2Get } from '../lib/b2.js';
 import { findRelevantArticles, legalSearch, generateDocument } from '../services/legal-search.js';
 import { getSkill, formatSkill, GENERAL_METHOD } from '../services/legal-skills.js';
 import { buildLegalContext, STRICT_RULES, findOffTopic, offTopicFeedback, contextMeta } from '../services/legal-context.js';
@@ -27,6 +28,13 @@ async function aiEval({ request, env }) {
   if (!key || request.headers.get('x-eval-key') !== key) return json({ error: 'Not found' }, 404);
   const b = await request.json();
   const caseType = String(b.caseType || '');
+  // ملف مرفوع (للمقارنة بين القراءة والأصل وقت الاختبار)
+  if (b.mode === 'doc-file') {
+    const d = await env.DB.prepare('SELECT r2_key, mime_type FROM documents WHERE id = ? AND office_id = ?').bind(Number(b.doc_id), Number(b.office_id)).first();
+    if (!d) return json({ error: 'not found' }, 404);
+    const res = await b2Get(env, d.r2_key);
+    return new Response(res.body, { headers: { 'content-type': d.mime_type || 'application/octet-stream' } });
+  }
   if (b.mode === 'extract') {
     // ملفات base64: [{name, data}] → نفس قراءة /api/analyze/extract
     const t0 = Date.now();

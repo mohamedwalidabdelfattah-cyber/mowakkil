@@ -475,10 +475,26 @@ export async function caseMaterial(env, officeId, c, { withDocs }) {
   const docsText = readable
     .map(d => `===== مستند: ${d.file_name}${d.doc_type ? ' (' + d.doc_type + ')' : ''} =====\n${d.text.slice(0, per)}`)
     .join('\n\n');
+  // فحص آلي (من غير ما نعتمد على النموذج): سنين مختلفة بين المستندات = غالباً رقم اتقرا غلط
+  // (صورة باهتة: 2026 اتقرت 2016) — النموذج كان بيبني عليها دفع تقادم
+  const conflict = yearConflict(readable);
   const why = attached.length
     ? 'مقدرتش أقرا نص مرفقات القضية (' + attached.map(d => `${d.file_name}: ${d.error || 'فاضي'}`).join('، ') + '). ارفع الملف هنا أو الصق النص.'
     : 'القضية دي مفيهاش مستندات مرفوعة — ارفع ملف القضية هنا (PDF/صور/Word) أو الصق النص، أو ارفع المستندات في صفحة القضية.';
-  return { text: docsText ? `${header}\n\n${docsText}` : header, hasContent: Boolean(docsText) || sessionsText.length > 60, why };
+  return { text: docsText ? `${header}${conflict ? `\n\n${conflict}` : ''}\n\n${docsText}` : header, hasContent: Boolean(docsText) || sessionsText.length > 60, why };
+}
+
+export function yearConflict(docs) {
+  const now = new Date().getUTCFullYear();
+  const per = docs.map(d => {
+    const ys = [...String(d.text).replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).matchAll(/(?<!\d)(19[89]\d|20\d\d)(?!\d)/g)]
+      .map(m => Number(m[1])).filter(y => y <= now + 1);
+    return { name: d.file_name, years: [...new Set(ys)] };
+  }).filter(d => d.years.length);
+  const all = [...new Set(per.flatMap(d => d.years))].sort();
+  if (per.length < 2 || all.length < 2 || all[all.length - 1] - all[0] < 1) return '';
+  return `⚠️ تنبيه آلي — تعارض في السنين بين المستندات: ${per.map(d => `${d.name}: ${d.years.join('، ')}`).join(' | ')}.
+غالباً رقم اتقرا غلط من الصورة. ممنوع تبني أي دفع أو ميعاد (تقادم، مواعيد طعن، سن) على تاريخ متعارض؛ اذكر التعارض في المعلومات الناقصة واطلب مراجعة التاريخ على أصل المحضر.`;
 }
 
 // ============================================================
