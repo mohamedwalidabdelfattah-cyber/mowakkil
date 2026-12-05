@@ -6,7 +6,8 @@ import { json } from '../lib/response.js';
 import { findRelevantArticles, legalSearch, generateDocument } from '../services/legal-search.js';
 import { getSkill, formatSkill, GENERAL_METHOD } from '../services/legal-skills.js';
 import { buildLegalContext, STRICT_RULES, findOffTopic, offTopicFeedback, contextMeta } from '../services/legal-context.js';
-import { runJsonPrompt, SYSTEM_PROMPT, CASE_ANALYSIS_PROMPT } from './analyze.js';
+import { runJsonPrompt, SYSTEM_PROMPT, CASE_ANALYSIS_PROMPT, PROMPTS, analyzeText } from './analyze.js';
+import { verifyResult } from '../lib/citations.js';
 import { TOPICS } from '../services/legal-playbooks.js';
 import { normalizeAr } from '../lib/citations.js';
 
@@ -45,6 +46,16 @@ async function aiEval({ request, env }) {
       metadata: { law_name: String(a.law_name || '').slice(0, 200), article_number: String(a.article_number || '').slice(0, 100), country: a.country || 'EG' },
     })));
     return json({ indexed: results.length, last_id: results[results.length - 1].id });
+  }
+  // تحليل نص (عقد/حكم/قضية/مستند) بنفس مسار الإنتاج + مدقق الاستشهادات
+  if (b.mode === 'analyze') {
+    const t0 = Date.now();
+    const text = String(b.text || facts);
+    const { result, provider } = b.no_context
+      ? await runJsonPrompt(env, SYSTEM_PROMPT, `${PROMPTS[b.type]}\n\nالنص:\n${text}`, 3000, { route })
+      : await analyzeText(env, { type: b.type || 'case', text, caseType, country: 'EG', route });
+    const checked = await verifyResult(env, result, { country: 'EG' });
+    return json({ provider, ms: Date.now() - t0, citations: checked.summary, result: checked.result });
   }
   if (b.mode === 'doc') return json(await generateDocument(env, { doc_type: b.doc_type || 'مذكرة دفاع', facts, parties: b.parties || '', route, country: 'EG' }));
 

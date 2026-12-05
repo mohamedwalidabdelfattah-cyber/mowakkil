@@ -869,7 +869,7 @@ export function renderAnalysisResult(data) {
       if (typeof risk === 'string') return `<div class="risk-item">${esc(risk)}</div>`;
       const sev = risk.severity || 'medium';
       const sevLabel = sev === 'high' ? '🔴 عالي' : sev === 'low' ? '🟢 منخفض' : '🟡 متوسط';
-      return `<div class="risk-item risk-${sev}"><div class="risk-header"><span class="risk-title">${esc(risk.risk || '')}</span><span class="risk-severity">${sevLabel}</span></div>${risk.explanation ? `<div class="risk-explanation">${esc(risk.explanation)}</div>` : ''}</div>`;
+      return `<div class="risk-item risk-${sev}"><div class="risk-header"><span class="risk-title">${esc(risk.risk || '')}</span><span class="risk-severity">${sevLabel}</span></div>${risk.clause ? `<div class="risk-explanation">📌 ${esc(risk.clause)}</div>` : ''}${risk.explanation ? `<div class="risk-explanation">${esc(risk.explanation)}</div>` : ''}</div>`;
     }).join('')}</div></div>`;
   }
   if (Array.isArray(r.unfair_terms) && r.unfair_terms.length) {
@@ -890,6 +890,7 @@ export function renderAnalysisResult(data) {
     { key: 'key_facts', icon: '📌', title: 'الوقائع' },
     { key: 'legal_issues', icon: '⚖️', title: 'المسائل القانونية' },
     { key: 'missing_info', icon: '❓', title: 'معلومات ناقصة' },
+    { key: 'missing_clauses', icon: '➕', title: 'بنود ناقصة في العقد' },
   ];
   otherSections.forEach(s => {
     if (Array.isArray(r[s.key]) && r[s.key].length) html += renderListSection(s.icon, s.title, r[s.key], 'neutral');

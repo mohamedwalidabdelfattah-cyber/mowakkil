@@ -91,7 +91,7 @@ export const SYSTEM_PROMPT = `أنت مستشار قانوني مصري خبير
 
 **قاعدة أساسية:** استخرج **كل التفاصيل المحددة** من النص (أسماء، تواريخ، مبالغ، شروط، بنود). متكتبش كلام عام زي "تواريخ مهمة" أو "مبالغ مالية" — اكتب التفاصيل الفعلية.`;
 
-const PROMPTS = {
+export const PROMPTS = {
   contract: `حلل العقد التالي تحليلاً قانونياً عميقاً.
 
 **اقرأ النص بعناية واستخرج:**
@@ -104,12 +104,16 @@ const PROMPTS = {
 **قواعد:**
 - اذكر أسماء الأطراف الحقيقية من النص.
 - اذكر التواريخ والمبالغ الفعلية.
+- كل خطر أو بند مجحف: اقتبس رقم البند أو جملته من العقد، واذكر القاعدة القانونية اللي بتحكمه (من المواد المرفقة أو المبدأ لو مش متأكد من الرقم).
+- نبّه على البنود الباطلة بقوة القانون (زي الإعفاء من المسئولية عن الغش، أو شرط جزائي مبالغ فيه قابل للتخفيض، أو مخالفة قانون العمل/الإيجار الآمر).
+- نبّه على اللي **ناقص** من العقد مش بس اللي مكتوب: (ميعاد التسليم، طريقة السداد، الإخطار، فض النزاع والمحكمة المختصة، الضمانات).
 - لو النص مش مقروء، قول "النص غير مقروء" في summary.
 
 أرجع JSON فقط:
 {
   "summary": "نص - يشمل نوع العقد والأطراف",
-  "risks": [{"risk": "نص", "explanation": "نص", "severity": "high|medium|low"}],
+  "risks": [{"risk": "نص", "clause": "رقم البند أو اقتباس منه", "explanation": "نص مع السند القانوني", "severity": "high|medium|low"}],
+  "missing_clauses": ["بند ناقص ومحتاج يتضاف + ليه"],
   "unfair_terms": [{"clause": "نص", "issue": "نص", "suggestion": "نص"}],
   "recommendations": ["نص"],
   "overall_assessment": "نص",
@@ -182,6 +186,9 @@ const PROMPTS = {
 2. المنطوق بدقة كما ورد.
 3. الحكم لصالح مين.
 4. طريق الطعن المناسب (استئناف / نقض / معارضة / اعتراض / التماس…) وميعاده بالأيام وبداية حسابه (من تاريخ صدور الحكم أو من تاريخ الإعلان) مع السند القانوني — وفقاً لقانون الدولة ونوع الدعوى.
+   - خد نوع الطعن وميعاده من «المهارة القانونية» و«الوضع التشريعي الحالي» المرفقين أولاً (مثلاً: أحكام الجنايات أول درجة بقت بتتستأنف أمام محكمة الجنايات المستأنفة). لو الميعاد مش فيهم ومش متأكد منه اكتب "(يُراجع النص)" بدل ما تخمّن.
+   - حدد هل الحكم حضوري أو غيابي أو حضوري اعتباري من واقع النص، لأن ده بيغيّر طريق الطعن وبداية الميعاد.
+   - لو تاريخ الحكم موجود احسب آخر يوم للطعن وحطه في key_dates.
 5. أسباب الطعن المحتملة (الخطأ في تطبيق القانون، القصور في التسبيب، الفساد في الاستدلال، الإخلال بحق الدفاع، مخالفة الثابت بالأوراق…) مع شرح كل سبب من واقع الحكم.
 6. ملاحظات التنفيذ (هل الحكم نهائي/مشمول بالنفاذ المعجل، إيه المطلوب لتنفيذه أو وقفه).
 7. الخطوات المقترحة.
@@ -231,7 +238,56 @@ function analyzeDocument(ctx) { return runAnalysis(ctx, 'document'); }
 function analyzeJudgment(ctx) { return runAnalysis(ctx, 'judgment'); }
 function analyzeCompare(ctx) { return runAnalysis(ctx, 'compare'); }
 
+// العقد: نوعه من عنوانه/أوله (عقد عمل ما يتحللش بمهارة التعويض لمجرد إن فيه كلمة «تعويض»)
+const CONTRACT_KINDS = [
+  [/عقد\s+(?:ال)?عمل|علاق[ةه] عمل|صاحب العمل|العامل/, 'labor'],
+  [/عقد\s+(?:ال)?[إا]يجار|المؤجر|المستأجر|القيم[ةه] الإيجاري[ةه]/, 'rent'],
+  [/عقد\s+(?:ال)?بيع|البائع|المشتري/, 'sale_validity'],
+  [/عقد\s+(?:ال)?(?:شرك[ةه]|توريد|توزيع|وكال[ةه] تجاري[ةه]|امتياز)|الشركاء/, 'commercial'],
+];
+function contractContext(text) {
+  const head = String(text).slice(0, 600);
+  const kind = CONTRACT_KINDS.find(([re]) => re.test(head));
+  return kind ? { docType: 'عقد', onlyIds: [kind[1]] } : { docType: 'عقد', extraIds: ['contract_rescission'] };
+}
+
+// الحكم: مهارة الطعن المناسبة (جنائي/مدني) دايماً معاه عشان نوع الطعن وميعاده ييجوا من المهارة مش من التخمين
+const CRIMINAL_JUDGMENT = /المتهم|متهم|النياب[ةه]|جنح|جناي|الحبس|بحبس|السجن|بالسجن|كفال[ةه]|الدعوى الجنائي[ةه]/;
+const LEGAL_CONTEXT_TYPES = {
+  case: () => ({}),
+  judgment: text => ({ docType: 'حكم قضائي', extraIds: [CRIMINAL_JUDGMENT.test(text) ? 'criminal_procedure' : 'appeal_civil'] }),
+  contract: text => contractContext(text),
+  compare: text => contractContext(text),
+};
+
 const TYPE_TITLES = { contract: 'تحليل عقد', case: 'تحليل قضية', document: 'تحليل مستند', judgment: 'تحليل حكم', compare: 'مقارنة نسختين' };
+
+/**
+ * قلب التحليل (من غير حفظ ولا صلاحيات) — بيستخدمه runAnalysis ومسار الاختبار dev-eval.
+ * القضية والحكم والعقد والمقارنة: مهارة + وضع تشريعي حالي + مواد مركّزة (بدل ما النموذج يخمّن أرقام المواد والمواعيد)
+ */
+export async function analyzeText(env, { type, text, caseType = '', country = 'EG', route = 'any', masker = null }) {
+  let system = localizeLegalPrompt(SYSTEM_PROMPT, country);
+  let prompt = `${PROMPTS[type]}\n\nالنص:\n${text}`;
+  let ctx = null;
+  if (LEGAL_CONTEXT_TYPES[type]) {
+    const opts = LEGAL_CONTEXT_TYPES[type](text);
+    ctx = await buildLegalContext(env, { caseType: String(caseType || ''), text: text.slice(0, 4000), country, route, masker, ...opts });
+    system = localizeLegalPrompt(`${SYSTEM_PROMPT}\n\n${GENERAL_METHOD}${ctx.skillText ? '\n\n' + ctx.skillText : ''}\n\n${STRICT_RULES}`, country);
+    prompt = localizeLegalPrompt(`${prompt}\n\nالمواد القانونية من قاعدة البيانات:\n${ctx.articlesText}`, country);
+  }
+  let { result, provider } = await runJsonPrompt(env, system, prompt, 3000, { route, masker });
+  if (ctx) {
+    const issues = findOffTopic(result, ctx);
+    if (issues.length) {
+      ({ result, provider } = await runJsonPrompt(env, system, `${prompt}\n\n${offTopicFeedback(issues)}`, 3000, { route, masker }));
+      const left = findOffTopic(result, ctx);
+      if (left.length) result._off_topic = left.map(i => i.label);
+    }
+    result._legal = contextMeta(ctx);
+  }
+  return { result, provider };
+}
 
 async function runAnalysis({ env, officeId, userId, request, access, authUser }, type) {
   const gate = await requireFeature(env, officeId, 'ai');
@@ -278,25 +334,7 @@ async function runAnalysis({ env, officeId, userId, request, access, authUser },
     const masker = createMasker({ names: String(b.party_names || '').split(/[,،\n]/) });
     const country = await officeCountry(env, officeId);
     const route = routeFor(privacy.mode);
-    // تحليل قضية من نص ملصوق: نفس منظومة «افهم القضية الأول» (مهارة + مواد مركّزة + حدود الموضوع)
-    let system = localizeLegalPrompt(SYSTEM_PROMPT, country);
-    let prompt = `${PROMPTS[type]}\n\nالنص:\n${text}`;
-    let ctx = null;
-    if (type === 'case') {
-      ctx = await buildLegalContext(env, { caseType: String(b.case_type || ''), text: text.slice(0, 4000), country, route, masker });
-      system = localizeLegalPrompt(`${SYSTEM_PROMPT}\n\n${GENERAL_METHOD}${ctx.skillText ? '\n\n' + ctx.skillText : ''}\n\n${STRICT_RULES}`, country);
-      prompt = localizeLegalPrompt(`${prompt}\n\nالمواد القانونية من قاعدة البيانات:\n${ctx.articlesText}`, country);
-    }
-    ({ result, provider } = await runJsonPrompt(env, system, prompt, 3000, { route, masker }));
-    if (ctx) {
-      const issues = findOffTopic(result, ctx);
-      if (issues.length) {
-        ({ result, provider } = await runJsonPrompt(env, system, `${prompt}\n\n${offTopicFeedback(issues)}`, 3000, { route, masker }));
-        const left = findOffTopic(result, ctx);
-        if (left.length) result._off_topic = left.map(i => i.label);
-      }
-      result._legal = contextMeta(ctx);
-    }
+    ({ result, provider } = await analyzeText(env, { type, text, caseType: b.case_type, country, route, masker }));
     const checked = await verifyResult(env, result, { country });
     result = checked.result;
     result._citations = checked.summary;

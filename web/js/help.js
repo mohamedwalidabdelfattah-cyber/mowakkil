@@ -35,8 +35,11 @@ function youtubeId(v) {
   return m ? m[1] : (/^[\w-]{11}$/.test(s) ? s : null);
 }
 
+// فيديو الصفحة، ولو الصفحة الفرعية مالهاش فيديو (cases-open، fees-late…) ناخد فيديو الصفحة الأم
+const videoFor = v => youtubeId(VIDEOS[v]) || youtubeId(VIDEOS[String(v || '').replace(/-.*$/, '')]);
+
 function openVideo(view) {
-  const id = youtubeId(VIDEOS[view]);
+  const id = videoFor(view);
   if (!id) return;
   closeMenu();
   const bd = document.createElement('div');
@@ -66,7 +69,7 @@ function openMenu(btn) {
   if (document.querySelector('.help-menu')) return closeMenu();
   closeHint();
   const tour = tourFor(current);
-  const hasVideo = !!youtubeId(VIDEOS[current]);
+  const hasVideo = !!videoFor(current);
   const r = btn.getBoundingClientRect();
   const m = document.createElement('div');
   m.className = 'help-menu';

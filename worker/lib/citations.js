@@ -180,7 +180,13 @@ export async function verifyText(env, text, { country } = {}) {
     // لو فيه نسخة سارية من القانون نتحقق عليها؛ لو كل اللي لاقيناه ملغى ننبّه
     const live = all.filter(l => l.status !== 'repealed');
     if (!live.length) return { ...c, law: all[0].name, status: 'repealed', note: all[0].note };
-    const missing = c.articles.filter(a => !live.some(l => l.articles.has(a)));
+    // "594/2" في الصياغة المصرية = المادة 594 فقرة 2 (وفي السعودية = البند 2/المادة) → لو "أ/ب" مش موجودة كمفتاح نجرب رقم المادة
+    const has = a => live.some(l => l.articles.has(a));
+    const missing = c.articles.filter(a => {
+      if (has(a)) return false;
+      const sub = a.match(/^(\d+)\/(\d+)$/);
+      return !(sub && (has(sub[1]) || has(sub[2])));
+    });
     if (missing.length) return { ...c, law: live[0].name, status: 'not_found', missing };
     const rev = live.find(l => l.status === 'review');
     return rev ? { ...c, law: rev.name, status: 'review', note: rev.note } : { ...c, law: live[0].name, status: 'verified', missing };

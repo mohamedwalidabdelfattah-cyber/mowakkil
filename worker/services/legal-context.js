@@ -230,7 +230,7 @@ function topicLabels(ids) { return ids.map(t => TOPICS[t]?.label).filter(Boolean
  */
 export async function buildLegalContext(env, {
   caseType = '', text = '', docType = '', country = 'EG', route = 'balanced', masker = null,
-  useAI = true, extraQueries = [],
+  useAI = true, extraQueries = [], extraIds = [], onlyIds = null,
 } = {}) {
   const c = country === 'SA' ? 'SA' : 'EG';
   const inputNorm = norm(`${caseType} ${text}`);
@@ -245,14 +245,19 @@ export async function buildLegalContext(env, {
     };
   }
 
-  let { ids } = detectPlaybooks({ caseType, text, docType });
-  let method = ids.length ? 'rules' : 'none';
+  // onlyIds: نوع الطلب بيحدد المهارة بوضوح (عقد عمل/إيجار…) → من غير تخمين
+  const fixed = (onlyIds || []).filter(id => getPlaybook(id));
+  let { ids } = fixed.length ? { ids: fixed } : detectPlaybooks({ caseType, text, docType });
+  let method = fixed.length ? 'fixed' : ids.length ? 'rules' : 'none';
   let aiQueries = [];
   if (!ids.length && useAI && String(text).trim().length >= 20) {
     const r = await classifyWithAI(env, { caseType, text, docType, route, masker });
     ids = r.ids; aiQueries = r.queries;
     if (ids.length) method = 'ai';
   }
+  // مهارة إضافية مفروضة من نوع الطلب (تحليل حكم → مهارة الطعن المدني/الجنائي)
+  const forced = extraIds.filter(id => getPlaybook(id) && !ids.includes(id));
+  if (forced.length) { ids = [...ids.slice(0, 2), ...forced]; if (method === 'none') method = 'forced'; }
   const playbooks = ids.map(getPlaybook).filter(Boolean);
 
   // القضايا الجنائية: الإجراءات الجنائية دايماً معاها (المواعيد، الصلح، البطلان، الحبس الاحتياطي)
@@ -282,6 +287,7 @@ export async function buildLegalContext(env, {
   const branches = [...new Set(playbooks.map(p => p.branch))];
   const updates = branches.flatMap(b => LEGAL_UPDATES[b === 'commercial' ? 'civil' : b] || []);
   if (branches.includes('rent') || branches.includes('labor')) updates.push(...LEGAL_UPDATES.civil);
+  updates.push(...(LEGAL_UPDATES.general || []));
 
   // مواضيع ممنوعة: اللي المهارات بتمنعها وماتذكرتش في الوقائع نفسها
   const forbidden = [...new Set(playbooks.flatMap(p => p.forbidTopics || []))]
