@@ -42,6 +42,7 @@ registerView('tasks',        () => import('./views/tasks.js'));
 registerView('reports',      () => import('./views/reports.js'));
 registerView('calc',         () => import('./views/calc.js'));
 registerView('search',       () => import('./views/search.js'));
+registerView('library',      () => import('./views/library.js'));
 registerView('money',        () => import('./views/money.js'));
 registerView('accounting',   () => import('./views/accounting.js'));
 registerView('subscription', () => import('./views/subscription.js'));
@@ -64,6 +65,7 @@ const moreView = {
         { id: 'tasks',     icon: 'check',     label: 'المهام' },
         { id: 'lawyers',   icon: 'gavel',     label: 'المحامون' },
         { id: 'search',    icon: 'scale',     label: 'البحث القانوني' },
+        { id: 'library',   icon: 'book',      label: 'المكتبة القانونية' },
       ] },
       { title: 'المالية والتقارير', items: [
         { id: 'fees',    icon: 'banknote',   label: 'التحصيل' },

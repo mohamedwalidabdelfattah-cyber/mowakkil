@@ -28,6 +28,7 @@ const MENU = [
   { group: G_WORK, id: 'tasks',   icon: ICONS.check, label: 'المهام' },
   { group: G_WORK, id: 'lawyers', icon: ICONS.gavel, label: 'المحامون' },
   { group: G_WORK, id: 'search',  icon: ICONS.scale, label: 'البحث القانوني' },
+  { group: G_WORK, id: 'library', icon: ICONS.book, label: 'المكتبة القانونية' },
   {
     group: G_MONEY, id: 'fees', icon: ICONS.banknote, label: 'التحصيل',
     sub: [
