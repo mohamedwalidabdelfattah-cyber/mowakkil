@@ -1,5 +1,8 @@
 // web/js/pricing.js
 import { detectVisitorCountry } from './region.js';
+
+// سنة الفوتر
+document.querySelectorAll('.sf-year').forEach(el => { el.textContent = String(new Date().getFullYear()); });
 const API_BASE = 'https://mowakkil-api.mohamed-walid-abdelfattah.workers.dev';
 const TOKEN_KEY = 'mowakkil_token';
 
@@ -30,8 +33,15 @@ const I18N = {
     ctaTitle: 'جاهز تبدأ؟',
     ctaSub: 'جرّب مُوكِّل مجانًا لمدة 15 يوم — بدون بطاقة بنكية.',
     ctaBtn: '🚀 ابدأ مجانًا 15 يوم',
-    footerText: '© 2026 مُوكِّل · كل الحقوق محفوظة',
-    footerHome: 'الرئيسية', footerWa: 'تواصل', login: 'دخول',
+    footer: {
+      brand: 'مُوكِّل', about: 'منصة متكاملة لإدارة مكاتب المحاماة: القضايا والجلسات، الموكلين والمستندات، الأتعاب والحسابات — في مكان واحد ومن أي جهاز.',
+      chipSecure: 'بيانات مشفّرة', chipCloud: 'على Cloudflare', chipApp: 'ويب وأندرويد',
+      product: 'المنتج', features: 'المميزات', pricing: 'الباقات والأسعار', faq: 'الأسئلة الشائعة', signup: 'ابدأ تجربة 15 يوم',
+      support: 'الدعم', wa: 'واتساب الدعم', login: 'دخول المكتب',
+      makerLabel: 'أحد منتجات', makerAbout: 'بيت خبرة في البرمجة وأنظمة إدارة الأعمال والتسويق الرقمي منذ 2009.', makerCta: 'زور موقع Power Media',
+      rights: 'مُوكِّل. كل الحقوق محفوظة.', made: 'تطوير', country: '· صُنع في مصر',
+    },
+    login: 'دخول',
     popular: 'الأكثر شعبية', subscribe: '🚀 اشترك الآن', subscribeFree: '🎁 ابدأ مجانًا',
     perMonth: '/ شهر', forever: 'للأبد', once: 'مرة واحدة',
     featureLabels: { cases: 'إدارة القضايا', clients: 'إدارة الموكلين', agenda: 'الأجندة والجلسات', portal: 'بوابة الموكل', finance: 'الأتعاب والتحصيل والمصروفات وكشف الحساب', invoices: 'الفواتير والضرائب', accounting: 'المحاسبة الكاملة (قيود وقوائم مالية)', finance_advanced: 'أدوات المكاتب الكبيرة (فروع، موافقات، مرتبات، قفل الفترات)', ai: 'الذكاء الاصطناعي', advanced_reports: 'التقارير المتقدمة', whatsapp: 'تكامل واتساب', multi_office: 'مكاتب متعددة', api: 'API Access' },
@@ -55,8 +65,15 @@ const I18N = {
     ctaTitle: 'Ready to start?',
     ctaSub: 'Try Mowakkil free for 15 days — no credit card required.',
     ctaBtn: '🚀 Start Free 15 Days',
-    footerText: '© 2026 Mowakkil · All rights reserved',
-    footerHome: 'Home', footerWa: 'Contact', login: 'Login',
+    footer: {
+      brand: 'Mowakkil', about: 'An all-in-one platform for law firms: cases and hearings, clients and documents, fees and accounting — in one place, on any device.',
+      chipSecure: 'Encrypted data', chipCloud: 'On Cloudflare', chipApp: 'Web & Android',
+      product: 'Product', features: 'Features', pricing: 'Plans & pricing', faq: 'FAQ', signup: 'Start a 15-day trial',
+      support: 'Support', wa: 'WhatsApp support', login: 'Firm login',
+      makerLabel: 'A product of', makerAbout: 'A software, business-systems and digital-marketing house since 2009.', makerCta: 'Visit Power Media',
+      rights: 'Mowakkil. All rights reserved.', made: 'Built by', country: '· Made in Egypt',
+    },
+    login: 'Login',
     popular: 'Most Popular', subscribe: '🚀 Subscribe', subscribeFree: '🎁 Start Free',
     perMonth: '/ month', forever: 'forever', once: 'once',
     featureLabels: { cases: 'Case Management', clients: 'Client Management', agenda: 'Agenda & Sessions', portal: 'Client Portal', finance: 'Fees, collections & expenses', invoices: 'Invoices & Tax', accounting: 'Full accounting (journal & statements)', finance_advanced: 'Large-firm tools (branches, approvals, payroll, period lock)', ai: 'AI', advanced_reports: 'Advanced Reports', whatsapp: 'WhatsApp', multi_office: 'Multi Offices', api: 'API Access' },
@@ -95,9 +112,10 @@ function applyLang(lang) {
   document.getElementById('cta-title').textContent = t.ctaTitle;
   document.getElementById('cta-sub').textContent = t.ctaSub;
   document.getElementById('cta-btn').textContent = t.ctaBtn;
-  document.getElementById('footer-text').textContent = t.footerText;
-  document.getElementById('footer-home').textContent = t.footerHome;
-  document.getElementById('footer-wa').textContent = t.footerWa;
+  document.querySelectorAll('[data-f]').forEach(el => {
+    const v = t.footer[el.dataset.f];
+    if (v != null) el.textContent = v;
+  });
   document.getElementById('login-link').textContent = t.login;
 }
 

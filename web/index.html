@@ -59,6 +59,7 @@
   
   <!-- تنسيقات الصفحة الرئيسية -->
   <link rel="stylesheet" href="/assets/landing.css">
+  <link rel="stylesheet" href="/assets/site-footer.css">
 
   <style>
     @media (max-width: 768px) {
@@ -224,13 +225,55 @@
     <div class="landing-cta-note">مش محتاج بطاقة بنكية</div>
   </section>
 
-  <footer class="landing-footer">
-    <div>© 2026 مُوكِّل · كل الحقوق محفوظة</div>
-    <div class="landing-footer-links">
-      <a href="/pricing">الباقات</a>
-      <a href="/signup">إنشاء حساب</a>
-      <a href="#login" data-action="show-login">دخول</a>
-      <a href="https://wa.me/201013917789" target="_blank">تواصل</a>
+  <footer class="site-footer" role="contentinfo">
+    <div class="sf-rule"></div>
+    <div class="sf-glow"></div>
+    <div class="sf-inner">
+      <div class="sf-col sf-col-brand">
+        <a href="/" class="sf-brand-link" aria-label="مُوكِّل — الرئيسية">
+          <img src="/assets/logos/logo-md.png" alt="" width="40" height="40">
+          <span class="sf-brand-name">مُوكِّل</span>
+        </a>
+        <p class="sf-about">منصة متكاملة لإدارة مكاتب المحاماة: القضايا والجلسات، الموكلين والمستندات، الأتعاب والحسابات — في مكان واحد ومن أي جهاز.</p>
+        <div class="sf-trust">
+          <span class="sf-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>بيانات مشفّرة</span></span>
+          <span class="sf-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg><span>على Cloudflare</span></span>
+          <span class="sf-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg><span>ويب وأندرويد</span></span>
+        </div>
+      </div>
+
+      <nav class="sf-col" aria-label="المنتج">
+        <h4>المنتج</h4>
+        <ul>
+          <li><a href="#features">المميزات</a></li>
+          <li><a href="/pricing">الباقات والأسعار</a></li>
+          <li><a href="#faq">الأسئلة الشائعة</a></li>
+          <li><a href="/signup">ابدأ تجربة 15 يوم</a></li>
+        </ul>
+      </nav>
+
+      <nav class="sf-col" aria-label="الدعم">
+        <h4>الدعم</h4>
+        <ul>
+          <li><a href="https://wa.me/201013917789" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 15l-1.4 5 5.1-1.3A9.9 9.9 0 1 0 12.04 2zm0 18.1a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3a8.2 8.2 0 1 1 6.9 3.8zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.2z"/></svg><span>واتساب الدعم</span></a></li>
+          <li><a href="tel:+201013917789"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg><span class="sf-ltr">0101 391 7789</span></a></li>
+          <li><a href="#login" data-action="show-login"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg><span>دخول المكتب</span></a></li>
+        </ul>
+      </nav>
+
+      <div class="sf-col sf-col-maker">
+        <a class="sf-maker" href="https://small-sky-0961.mohamed-walid-abdelfattah.workers.dev/?utm_source=mowakkil&utm_medium=footer" target="_blank" rel="noopener" aria-label="Power Media — الموقع الرسمي">
+          <span class="sf-maker-label">أحد منتجات</span>
+          <img src="/assets/logos/power-media.png" alt="Power Media" width="126" height="42" loading="lazy">
+          <p>بيت خبرة في البرمجة وأنظمة إدارة الأعمال والتسويق الرقمي منذ 2009.</p>
+          <span class="sf-maker-cta"><span>زور موقع Power Media</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg></span>
+        </a>
+      </div>
+    </div>
+
+    <div class="sf-bottom">
+      <div>© <span class="sf-year">2026</span> <span>مُوكِّل. كل الحقوق محفوظة.</span></div>
+      <div class="sf-made"><span>تطوير</span> <a href="https://small-sky-0961.mohamed-walid-abdelfattah.workers.dev/?utm_source=mowakkil&utm_medium=footer" target="_blank" rel="noopener">Power Media</a> <span>· صُنع في مصر</span></div>
     </div>
   </footer>
 </div>
@@ -353,12 +396,12 @@
     <div id="view-host"></div>
   </main>
 
-  <footer>
-    <div>مُوكِّل · نسخة تجريبية · 15 يوم مجاناً</div>
-    <div style="margin-top:12px;display:flex;justify-content:center;gap:20px;font-size:13px">
-      <a href="/pricing" style="color:var(--text-soft);text-decoration:none;font-weight:600">💎 الباقات</a>
-      <a href="https://wa.me/201013917789" target="_blank" style="color:var(--text-soft);text-decoration:none;font-weight:600">💬 تواصل</a>
-    </div>
+  <footer class="app-footer">
+    <span>© <span class="sf-year">2026</span> مُوكِّل</span>
+    <span class="af-sep">·</span>
+    <a href="https://wa.me/201013917789" target="_blank" rel="noopener">الدعم الفني</a>
+    <span class="af-sep">·</span>
+    <span>أحد منتجات <a href="https://small-sky-0961.mohamed-walid-abdelfattah.workers.dev/?utm_source=mowakkil&amp;utm_medium=app" target="_blank" rel="noopener">Power Media</a></span>
   </footer>
 </div>
 

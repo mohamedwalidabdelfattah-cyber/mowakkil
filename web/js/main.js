@@ -25,6 +25,9 @@ import * as loginView        from './views/login.js';
 import * as accountView      from './views/account.js';
 import * as superadminView   from './views/superadmin.js';
 
+// سنة الفوتر
+document.querySelectorAll('.sf-year').forEach(el => { el.textContent = String(new Date().getFullYear()); });
+
 registerView('account',    accountView);
 registerView('superadmin', superadminView);
 

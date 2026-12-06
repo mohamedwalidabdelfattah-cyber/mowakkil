@@ -1,0 +1,116 @@
+/* ==========================================================
+   فوتر الموقع (الصفحة الرئيسية + الباقات)
+   أعمدة: الهوية · المنتج · الدعم · بطاقة Power Media — وشريط سفلي
+   ========================================================== */
+.site-footer {
+  position: relative;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #070C18;
+  color: rgba(255, 255, 255, .62);
+  font-size: 14.5px;
+  text-align: start;
+  border-top: 0 !important;
+  overflow: hidden;
+}
+.site-footer::before, .site-footer::after { content: none !important; display: none !important; }
+
+/* خط ذهبي رفيع أعلى الفوتر */
+.site-footer .sf-rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(212, 175, 55, .55) 30%, rgba(212, 175, 55, .55) 70%, transparent);
+}
+/* توهج خفيف */
+.site-footer .sf-glow {
+  position: absolute; inset: auto 0 0 auto; width: 520px; height: 320px; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(212, 175, 55, .07), transparent);
+  transform: translate(-30%, 40%);
+}
+
+.site-footer .sf-inner {
+  position: relative;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 56px 24px 0;
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr 1.35fr;
+  gap: 40px;
+}
+
+/* العمود 1: الهوية */
+.sf-brand-link { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
+.sf-brand-link img { height: 40px; width: auto; border-radius: 8px; }
+.sf-brand-name { font-size: 22px; font-weight: 800; color: #fff; letter-spacing: -.01em; }
+.sf-about { margin: 16px 0 18px; line-height: 1.85; color: rgba(255, 255, 255, .6); max-width: 34ch; }
+.sf-trust { display: flex; flex-wrap: wrap; gap: 8px; }
+.sf-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .03);
+  color: rgba(255, 255, 255, .7); font-size: 12.5px; font-weight: 500;
+}
+.sf-chip svg { width: 13px; height: 13px; color: #D4AF37; flex: none; }
+
+/* عناوين وروابط الأعمدة */
+.site-footer .sf-col h4 {
+  margin: 6px 0 16px; color: #fff !important; font-size: 14px; font-weight: 700; letter-spacing: .01em !important;
+}
+.sf-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 11px; }
+.sf-col a {
+  color: rgba(255, 255, 255, .62); text-decoration: none; font-weight: 500;
+  transition: color .15s ease;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.sf-col a:hover { color: #E7C86B; }
+.sf-col a svg { width: 15px; height: 15px; opacity: .75; flex: none; }
+.sf-col .sf-ltr { direction: ltr; unicode-bidi: isolate; }
+
+/* العمود 4: بطاقة Power Media */
+.site-footer .sf-col .sf-maker {
+  display: block; text-decoration: none;
+  padding: 20px; border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, .09);
+  background: linear-gradient(160deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .015));
+  transition: border-color .2s ease, transform .2s ease, background .2s ease;
+}
+.site-footer .sf-col .sf-maker:hover { border-color: rgba(0, 229, 255, .35); transform: translateY(-2px); }
+.sf-maker-label { font-size: 11.5px; font-weight: 600; letter-spacing: .08em; color: rgba(255, 255, 255, .45); }
+.sf-maker img { display: block; height: 42px; width: auto; margin: 12px 0 12px; }
+.sf-maker p { margin: 0 0 14px; color: rgba(255, 255, 255, .6); line-height: 1.75; font-size: 13.5px; }
+.sf-maker-cta {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: #5CD6F0; font-weight: 600; font-size: 13.5px;
+}
+.sf-maker-cta svg { width: 14px; height: 14px; }
+[dir="rtl"] .sf-maker-cta svg { transform: scaleX(-1); }
+
+/* الشريط السفلي */
+.sf-bottom {
+  position: relative;
+  max-width: 1200px; margin: 44px auto 0; padding: 20px 24px 26px;
+  border-top: 1px solid rgba(255, 255, 255, .07);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap;
+  font-size: 13px; color: rgba(255, 255, 255, .45);
+  padding-inline-end: 96px; /* مساحة لزرار واتساب العائم */
+}
+.sf-bottom a { color: rgba(255, 255, 255, .7); text-decoration: none; font-weight: 600; }
+.sf-bottom a:hover { color: #E7C86B; }
+.sf-made { display: inline-flex; align-items: center; gap: 6px; }
+
+@media (max-width: 960px) {
+  .site-footer .sf-inner { grid-template-columns: 1fr 1fr; gap: 36px 28px; }
+  .sf-col-brand, .sf-col-maker { grid-column: 1 / -1; }
+  .sf-maker { max-width: 460px; }
+}
+@media (max-width: 560px) {
+  .site-footer .sf-inner { padding-top: 44px; gap: 30px 20px; }
+  .sf-bottom { flex-direction: column; text-align: center; padding: 20px 24px 92px; }
+}
+
+/* فوتر جوه النظام: سطر واحد هادي */
+.app-footer {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 10px;
+}
+.app-footer a { color: var(--text-3, #64748B); text-decoration: none; font-weight: 600; }
+.app-footer a:hover { color: var(--gold-600, #B8941F); }
+.app-footer .af-sep { opacity: .5; }
