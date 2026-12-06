@@ -9,6 +9,7 @@ import { ok, fail } from '../lib/response.js';
 import { audit } from '../lib/audit.js';
 import { safeJson } from '../lib/validation.js';
 import { resetCitationIndex } from '../lib/citations.js';
+import { syncLawCatalog } from '../lib/law-catalog.js';
 
 export const routes = [
   { method: 'GET',   path: '/api/superadmin/laws',        handler: listLaws },
@@ -181,6 +182,7 @@ async function importLaw({ request, env, superAdmin }) {
         `UPDATE law_articles SET status = 'repealed', status_note = ? WHERE country = ? AND law_name = ? AND COALESCE(status, 'active') != 'repealed'`
       ).bind(`ملغى — حل محله ${lawName}${lawNumber ? ' رقم ' + lawNumber : ''}`, country, old).run();
       repealed += r.meta?.changes || 0;
+      if (r.meta?.changes) await syncLawCatalog(env, country, old);
     }
   }
 
@@ -190,6 +192,8 @@ async function importLaw({ request, env, superAdmin }) {
   );
   const res = await env.DB.batch(rows.map(a => stmt.bind(lawName, lawNumber, a.n, a.t, sourceUrl, country, note, official)));
   const ids = res.map(r => r.meta?.last_row_id).filter(Boolean);
+  // فهرس المكتبة القانونية: القانون يظهر/عدد مواده يتحدّث بعد كل دفعة (بيقرا مواد القانون ده بس)
+  await syncLawCatalog(env, country, lawName);
 
   if (b.last || repealed) await resetCitationIndex(env);
   if (b.first) {
@@ -210,6 +214,7 @@ async function setLawStatus({ request, env, superAdmin }) {
     `UPDATE law_articles SET status = ?, status_note = ?, verified_at = CASE WHEN ? = 'active' THEN datetime('now') ELSE verified_at END
      WHERE country = ? AND law_name = ?`
   ).bind(status, note, status, country, lawName).run();
+  await syncLawCatalog(env, country, lawName);
   await resetCitationIndex(env);
   await audit(env, { action: 'law_status', entity: 'law', request, metadata: { by: superAdmin?.admin_id, law: lawName, country, status } });
   return ok(env, { updated: r.meta?.changes || 0 });

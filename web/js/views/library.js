@@ -207,9 +207,11 @@ function artCard(a, showLaw = false) {
       <div class="txt">${esc(a.article_text)}</div>
       ${a.status_note ? `<div class="note">⚠️ ${esc(a.status_note)}</div>` : ''}
       <div class="acts">
-        <button class="ghost fav ${on ? 'on' : ''}" data-fav="${a.id}">${on ? '★ في المفضلة' : '☆ للمفضلة'}</button>
+        <button class="ghost fav ${on ? 'on' : ''}" data-fav="${a.id}" data-ft="article">${on ? '★ في المفضلة' : '☆ للمفضلة'}</button>
         <button class="ghost" data-cite="${a.id}">📋 انسخ الاستشهاد</button>
+        ${a.principles ? `<button class="ghost" data-prs="${a.id}">⚖️ مبادئ النقض (${a.principles})</button>` : ''}
       </div>
+      <div class="lib-prs" data-prs-box="${a.id}" hidden></div>
     </div>`;
 }
 
@@ -232,14 +234,43 @@ function bindArts(box, body) {
       navigator.clipboard.writeText(citation(a)).then(() => toast('اتنسخ الاستشهاد ✓', 'ok'), () => toast('مقدرتش أنسخ — حدد النص يدوي', 'bad'));
     });
   });
+  box.querySelectorAll('[data-pcite]:not([data-b])').forEach(b => {
+    b.dataset.b = 1;
+    b.addEventListener('click', () => {
+      const el = box.querySelector(`[data-pr="${b.dataset.pcite}"]`);
+      const text = `قضت محكمة النقض بأن: «${el.querySelector('.txt').textContent.trim()}» (${el.dataset.ref})`;
+      navigator.clipboard.writeText(text).then(() => toast('اتنسخ المبدأ ✓ — راجعه على المجموعة الرسمية قبل الاستخدام', 'ok'), () => toast('مقدرتش أنسخ — حدد النص يدوي', 'bad'));
+    });
+  });
+  box.querySelectorAll('[data-ruling]:not([data-b])').forEach(b => {
+    b.dataset.b = 1;
+    b.addEventListener('click', () => openRuling(body, Number(b.dataset.ruling)));
+  });
+  box.querySelectorAll('[data-prs]:not([data-b])').forEach(b => {
+    b.dataset.b = 1;
+    b.addEventListener('click', async () => {
+      const pbox = box.querySelector(`[data-prs-box="${b.dataset.prs}"]`);
+      if (!pbox.hidden) { pbox.hidden = true; return; }
+      pbox.hidden = false;
+      if (pbox.dataset.loaded) return;
+      pbox.innerHTML = skeleton(2);
+      try {
+        const d = await apiJson(`/api/library/articles/${b.dataset.prs}/principles`);
+        pbox.innerHTML = REVIEW_NOTE + d.principles.map(prCard).join('');
+        pbox.dataset.loaded = 1;
+        bindArts(pbox, body);
+      } catch (e) { pbox.innerHTML = empty(e.message, '⚠️'); }
+    });
+  });
   box.querySelectorAll('[data-fav]:not([data-b])').forEach(b => {
     b.dataset.b = 1;
     b.addEventListener('click', async () => {
-      const id = Number(b.dataset.fav), key = `article:${id}`, on = favs.has(key);
+      const type = b.dataset.ft || 'article';
+      const id = Number(b.dataset.fav), key = `${type}:${id}`, on = favs.has(key);
       b.disabled = true;
       try {
-        if (on) await apiJson(`/api/library/favorites/article/${id}`, { method: 'DELETE' });
-        else await apiJson('/api/library/favorites', { method: 'POST', body: JSON.stringify({ item_type: 'article', item_id: id }) });
+        if (on) await apiJson(`/api/library/favorites/${type}/${id}`, { method: 'DELETE' });
+        else await apiJson('/api/library/favorites', { method: 'POST', body: JSON.stringify({ item_type: type, item_id: id }) });
         on ? favs.delete(key) : favs.add(key);
         b.classList.toggle('on', !on);
         b.textContent = !on ? '★ في المفضلة' : '☆ للمفضلة';
@@ -252,28 +283,128 @@ function bindArts(box, body) {
 
 // ---------------- المفضلة ----------------
 async function showFavs(body) {
-  body.innerHTML = `<div class="card"><h3 style="margin-top:0">⭐ موادك المفضلة</h3><div id="lib-favs">${skeleton(3)}</div></div>`;
+  body.innerHTML = `<div class="card"><h3 style="margin-top:0">⭐ المفضلة</h3><div id="lib-favs">${skeleton(3)}</div></div>`;
   const box = body.querySelector('#lib-favs');
   try {
     const d = await apiJson('/api/library/favorites', { skipCache: true });
     favs = new Set((d.favorites || []).map(f => `${f.item_type}:${f.item_id}`));
-    const arts = (d.favorites || []).filter(f => f.article).map(f => f.article);
-    box.innerHTML = arts.length ? arts.map(a => artCard(a, true)).join('')
-      : empty('لسه مفيش مواد في المفضلة — اضغط «☆ للمفضلة» على أي مادة بتستخدمها كتير', '⭐');
+    const items = (d.favorites || []).filter(f => f.article || f.principle);
+    box.innerHTML = items.length ? items.map(f => f.article ? artCard(f.article, true) : prCard(f.principle)).join('')
+      : empty('لسه مفيش حاجة في المفضلة — اضغط «☆ للمفضلة» على أي مادة أو مبدأ بتستخدمه كتير', '⭐');
     bindArts(box, body);
   } catch (e) { box.innerHTML = empty(e.message, '⚠️'); }
 }
 
-// ---------------- مبادئ النقض (قريباً) ----------------
-function showNaqd(body) {
-  body.innerHTML = `
-    <div class="card" style="text-align:center;padding:32px 20px">
-      <div style="font-size:42px">⚖️</div>
-      <h3>مبادئ محكمة النقض — قريباً</h3>
-      <p style="color:var(--ink-soft);max-width:560px;margin:8px auto;line-height:1.9">
-        مبادئ النقض من مجموعات المكتب الفني الرسمية، كل مبدأ مربوط بالمادة اللي بيفسرها —
-        تفتح المادة تلاقي المبادئ اللي اتقالت عنها، وتفتح المبدأ تلاقي المادة.
-        والمبدأ المبني على قانون اتلغى هيظهر بعلامة تحذير.
-      </p>
+// ---------------- مبادئ محكمة النقض ----------------
+const CHAMBERS = { civil: 'نقض مدني', judges: 'طلبات رجال القضاء', criminal: 'نقض جنائي', family: 'أحوال شخصية' };
+const REVIEW_NOTE = `<div class="lib-hint">ℹ️ المبادئ منقولة آلياً من مجموعات أحكام النقض الرسمية (المكتب الفني) — راجع النص على المجموعة قبل ما تستشهد بيه في مذكرة.</div>`;
+const fmtDate = d => d ? d.split('-').reverse().map(x => String(Number(x))).join('/') : '';
+function rulingRef(r) {
+  const many = String(r.appeal_numbers || '').includes('،');
+  return `${many ? 'الطعون أرقام' : 'الطعن رقم'} ${r.appeal_numbers} لسنة ${r.judicial_year} ق${r.session_date ? ' — جلسة ' + fmtDate(r.session_date) : ''}`;
+}
+// «عمل " إنهاء الخدمة : … " . مؤدى …» → التصنيف + الموجز
+function splitTopic(t) {
+  if (!t) return ['', ''];
+  const m = t.match(/^(.+?"[^"]*"(?:\s*"[^"]*")*)\s*\.?\s*(.*)$/);
+  return m ? [m[1].trim(), m[2].trim()] : ['', t];
+}
+
+function prCard(p) {
+  const on = favs.has(`principle:${p.id}`);
+  const [cls, abs] = splitTopic(p.topic);
+  const ref = rulingRef(p);
+  return `
+    <div class="lib-art lib-pr" data-pr="${p.id}" data-ref="${esc(ref)}">
+      <h4>⚖️ ${esc(cls || 'مبدأ')} ${p.link === 'explicit' ? '<span class="badge badge-success">بيفسر المادة صراحة</span>' : ''}</h4>
+      ${abs ? `<div style="font-weight:600;margin-bottom:6px;line-height:1.8">${esc(abs)}</div>` : ''}
+      <div class="txt">${esc(p.text)}</div>
+      <div class="note" style="color:var(--ink-soft)">${esc(CHAMBERS[p.chamber] || '')} — ${esc(ref)}</div>
+      ${p.status_note ? `<div class="note">⚠️ ${esc(p.status_note)}</div>` : ''}
+      <div class="acts">
+        <button class="ghost fav ${on ? 'on' : ''}" data-fav="${p.id}" data-ft="principle">${on ? '★ في المفضلة' : '☆ للمفضلة'}</button>
+        <button class="ghost" data-pcite="${p.id}">📋 انسخ المبدأ</button>
+        <button class="ghost" data-ruling="${p.ruling_id}">📄 الحكم كامل</button>
+      </div>
     </div>`;
+}
+
+function rulingRow(r) {
+  let first = '';
+  try { const s = JSON.parse(r.summary); first = Array.isArray(s) ? (s[0]?.text || '') : ''; } catch { first = r.summary || ''; }
+  const [cls] = splitTopic(first);
+  return `
+    <button class="lib-law" data-ruling="${r.id}">
+      <span class="nm">${esc(rulingRef(r))}</span>
+      <span style="font-size:13px;line-height:1.7">${esc((cls || first).slice(0, 160))}</span>
+      <span class="meta"><span>${esc(CHAMBERS[r.chamber] || '')}</span>${r.principles ? `<span>${r.principles} مبدأ</span>` : ''}</span>
+    </button>`;
+}
+
+async function showNaqd(body) {
+  body.innerHTML = `
+    <div class="card">
+      <div class="lib-search">
+        <input id="nq" placeholder="ابحث بالمعنى في مبادئ النقض… أو برقم الطعن: 1635 لسنة 89" maxlength="500">
+        <button class="primary" id="nq-go">بحث</button>
+      </div>
+      ${REVIEW_NOTE}
+      <div id="nq-res">${skeleton(4, 'card')}</div>
+    </div>`;
+  const res = body.querySelector('#nq-res');
+  const q = body.querySelector('#nq');
+  const listRulings = rs => `<div class="lib-cat">أحدث الأحكام</div><div class="lib-laws">${rs.map(rulingRow).join('')}</div>`;
+  const run = async () => {
+    const v = q.value.trim();
+    res.innerHTML = skeleton(4);
+    try {
+      const d = await apiJson('/api/library/naqd' + (v ? '?q=' + encodeURIComponent(v) : ''));
+      if (d.unavailable) { res.innerHTML = empty('مبادئ النقض متاحة للقانون المصري بس حالياً', '⚖️'); return; }
+      if (d.principles) {
+        res.innerHTML = d.principles.length ? `<div class="lib-hint">أقرب ${d.principles.length} مبدأ لـ «${esc(v)}»</div>` + d.principles.map(prCard).join('')
+          : empty('مالقيتش مبادئ قريبة — جرّب صياغة تانية', '🔍');
+      } else {
+        res.innerHTML = d.rulings.length ? (v ? `<div class="lib-laws">${d.rulings.map(rulingRow).join('')}</div>` : listRulings(d.rulings))
+          : empty(v ? 'مفيش طعن بالرقم ده في المجموعات اللي عندنا' : 'لسه مفيش أحكام', '🔍');
+      }
+      bindArts(res, body);
+    } catch (e) { res.innerHTML = empty(e.message, '⚠️'); }
+  };
+  body.querySelector('#nq-go').addEventListener('click', run);
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+  run();
+}
+
+async function openRuling(body, id) {
+  const prev = [...body.childNodes];
+  const view = document.createElement('div');
+  view.className = 'card';
+  view.innerHTML = `<div class="lib-head"><button class="ghost" id="r-back">→ رجوع</button><h3 id="r-title">…</h3></div><div id="r-body">${skeleton(5)}</div>`;
+  prev.forEach(n => n.style && (n.style.display = 'none'));
+  body.appendChild(view);
+  window.scrollTo({ top: 0 });
+  view.querySelector('#r-back').addEventListener('click', () => { view.remove(); prev.forEach(n => n.style && (n.style.display = '')); });
+  const rb = view.querySelector('#r-body');
+  try {
+    const { ruling: r, principles } = await apiJson(`/api/library/naqd/rulings/${id}`);
+    view.querySelector('#r-title').textContent = rulingRef(r);
+    rb.innerHTML = `
+      <div class="lib-hint">${esc(CHAMBERS[r.chamber] || '')} — ${esc(r.source || '')}</div>
+      ${REVIEW_NOTE}
+      ${principles.map(p => prCard({ ...p, ...r, id: p.id, ruling_id: r.id, status: p.status, status_note: p.status_note }).replace('<div class="acts">',
+        (p.articles.length ? `<div class="acts">${p.articles.map(a => `<button class="ghost" data-open-art="${a.id}">📖 ${esc(a.article_number)} — ${esc(a.law_name)}</button>`).join('')}</div><div data-art-box></div>` : '') + '<div class="acts">')
+        .replace(/<button class="ghost" data-ruling="\d+">📄 الحكم كامل<\/button>/, '')).join('')}
+      <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">📄 نص الحكم كامل</summary>
+        <div class="txt" style="white-space:pre-wrap;line-height:1.9;margin-top:10px">${esc(r.full_text || '')}</div></details>`;
+    bindArts(rb, body);
+    rb.querySelectorAll('[data-open-art]').forEach(b => b.addEventListener('click', async () => {
+      const boxEl = b.closest('.lib-pr').querySelector('[data-art-box]');
+      boxEl.innerHTML = skeleton(2);
+      try {
+        const { article } = await apiJson(`/api/library/articles/${b.dataset.openArt}`);
+        boxEl.innerHTML = artCard(article, true);
+        bindArts(boxEl, body);
+      } catch (e) { boxEl.innerHTML = empty(e.message, '⚠️'); }
+    }));
+  } catch (e) { rb.innerHTML = empty(e.message, '⚠️'); }
 }

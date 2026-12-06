@@ -19,6 +19,11 @@ binding = "AI"
 binding = "VECTORIZE"
 index_name = "law-articles-m3"
 
+# مبادئ محكمة النقض (المكتبة القانونية) — bge-m3، 1024 بُعد
+[[vectorize]]
+binding = "NAQD"
+index_name = "naqd-principles-m3"
+
 [triggers]
 crons = ["0 3 * * *", "*/30 * * * *"]
 
