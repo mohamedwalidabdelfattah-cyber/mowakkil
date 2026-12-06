@@ -26,7 +26,7 @@ export const routes = [
   { method: 'GET',    path: /^\/api\/library\/articles\/(\d+)\/principles$/,    handler: articlePrinciples },
   { method: 'GET',    path: '/api/library/favorites',                         handler: listFavorites },
   { method: 'POST',   path: '/api/library/favorites',                         handler: addFavorite },
-  { method: 'DELETE', path: /^\/api\/library\/favorites\/(article|principle)\/(\d+)$/, handler: removeFavorite },
+  { method: 'DELETE', path: /^\/api\/library\/favorites\/(article|principle|archive)\/(\d+)$/, handler: removeFavorite },
 ];
 
 // القوانين بتتغير نادراً → المتصفح يحتفظ بالرد ساعة (المسار نفسه عليه كاش في الواجهة كمان)
@@ -155,17 +155,26 @@ async function listFavorites({ env, userId, officeId, request }) {
   }
   const prIds = favs.filter(f => f.item_type === 'principle').map(f => f.item_id);
   const prs = new Map((await principlesByIds(env, prIds)).map(p => [p.id, p]));
+  const arcIds = favs.filter(f => f.item_type === 'archive').map(f => f.item_id);
+  let arcs = new Map();
+  if (arcIds.length && env.ARC) {
+    try {
+      const r = await env.ARC.prepare(`SELECT ${ARC_COLS} FROM arc_principles WHERE id IN (${arcIds.map(() => '?').join(',')})`).bind(...arcIds).all();
+      arcs = new Map((r.results || []).map(a => [a.id, a]));
+    } catch (e) { console.warn('arc favs', e.message); }
+  }
   return ok(env, { favorites: favs.map(f => ({
     ...f,
     article: f.item_type === 'article' ? arts.get(f.item_id) || null : null,
     principle: f.item_type === 'principle' ? prs.get(f.item_id) || null : null,
+    archive: f.item_type === 'archive' ? arcs.get(f.item_id) || null : null,
   })) }, 200, request);
 }
 
 async function addFavorite({ request, env, userId, officeId }) {
   const b = await safeJson(request);
   const type = b?.item_type, id = Number(b?.item_id);
-  if (!['article', 'principle'].includes(type) || !id) return fail(env, 'بيانات ناقصة', 400, {}, request);
+  if (!['article', 'principle', 'archive'].includes(type) || !id) return fail(env, 'بيانات ناقصة', 400, {}, request);
   const note = b.note ? String(b.note).slice(0, 500) : null;
   await env.DB.prepare(
     `INSERT INTO library_favorites (user_id, office_id, item_type, item_id, note) VALUES (?, ?, ?, ?, ?)
@@ -256,7 +265,7 @@ async function naqdSearch({ env, url, officeId, request }) {
   return cached(env, { q, principles, archive, semanticDown }, request, semanticDown ? 60 : 600);
 }
 
-// ---------------- أرشيف النقض (1940–1999) ----------------
+// ---------------- أرشيف النقض (الفلاشة القانونية) ----------------
 // قاعدة منفصلة (binding ARC = mowakkil-archive) عشان:
 //   • جدول FTS5 بيمنع `wrangler d1 export` — والنسخ الاحتياطية بتاعة قاعدة العملاء لازم تفضل شغالة
 //   • البحث فيه بالكلمات (FTS5) مش Vectorize — الفهرس الذكي واصل لحده في الخطة المجانية

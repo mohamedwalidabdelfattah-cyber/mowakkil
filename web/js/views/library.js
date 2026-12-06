@@ -288,8 +288,8 @@ async function showFavs(body) {
   try {
     const d = await apiJson('/api/library/favorites', { skipCache: true });
     favs = new Set((d.favorites || []).map(f => `${f.item_type}:${f.item_id}`));
-    const items = (d.favorites || []).filter(f => f.article || f.principle);
-    box.innerHTML = items.length ? items.map(f => f.article ? artCard(f.article, true) : prCard(f.principle)).join('')
+    const items = (d.favorites || []).filter(f => f.article || f.principle || f.archive);
+    box.innerHTML = items.length ? items.map(f => f.article ? artCard(f.article, true) : f.archive ? arcCard(f.archive) : prCard(f.principle)).join('')
       : empty('لسه مفيش حاجة في المفضلة — اضغط «☆ للمفضلة» على أي مادة أو مبدأ بتستخدمه كتير', '⭐');
     bindArts(box, body);
   } catch (e) { box.innerHTML = empty(e.message, '⚠️'); }
@@ -329,7 +329,7 @@ function prCard(p) {
     </div>`;
 }
 
-// أرشيف النقض (1940–1999) — مبدأ مستقل بمرجعه، من غير نص الحكم كامل
+// أرشيف النقض (الفلاشة: 1930–2010) — مبدأ مستقل بمرجعه، من غير نص الحكم كامل
 function arcRef(p) {
   return `الطعن رقم ${p.appeal}${p.jyear ? ' لسنة ' + p.jyear + ' ق' : ''}${p.session_date ? ' — جلسة ' + fmtDate(p.session_date) : ''}`
     + (p.office_vol ? ` — مكتب فني ${p.office_vol}${p.page ? ' ص ' + p.page : ''}` : '');
@@ -337,16 +337,20 @@ function arcRef(p) {
 function arcCard(p) {
   const ref = arcRef(p);
   const old = p.status === 'outdated';
+  const on = favs.has(`archive:${p.id}`);
   return `
     <div class="lib-art lib-pr" data-pr="a${p.id}" data-ref="${esc(ref)}">
       <h4>📜 ${esc(p.topic || 'مبدأ')}${p.subtopic ? ' — ' + esc(p.subtopic) : ''} ${old ? '<span class="badge badge-warning">قانون ملغي</span>' : ''}</h4>
       <div class="txt">${esc(p.text)}</div>
       <div class="note" style="color:var(--ink-soft)">${esc(CHAMBERS[p.chamber] || '')} — ${esc(ref)}</div>
       ${p.status_note ? `<div class="note">⚠️ ${esc(p.status_note)}</div>` : ''}
-      <div class="acts"><button class="ghost" data-pcite="a${p.id}">📋 انسخ المبدأ</button></div>
+      <div class="acts">
+        <button class="ghost fav ${on ? 'on' : ''}" data-fav="${p.id}" data-ft="archive">${on ? '★ في المفضلة' : '☆ للمفضلة'}</button>
+        <button class="ghost" data-pcite="a${p.id}">📋 انسخ المبدأ</button>
+      </div>
     </div>`;
 }
-const ARC_NOTE = `<div class="lib-cat">📜 من أرشيف النقض (1940–1999)</div><div class="lib-hint">مبادئ قديمة: اتأكد إن النص اللي اتبنى عليه المبدأ لسه سارٍ، ولو المبدأ عليه علامة «قانون ملغي» ارجع للقانون الجديد.</div>`;
+const ARC_NOTE = `<div class="lib-cat">📜 من أرشيف النقض (أحكام قديمة)</div><div class="lib-hint">مبادئ قديمة: اتأكد إن النص اللي اتبنى عليه المبدأ لسه سارٍ، ولو المبدأ عليه علامة «قانون ملغي» ارجع للقانون الجديد.</div>`;
 const arcBlock = list => list?.length ? ARC_NOTE + list.map(arcCard).join('') : '';
 
 function rulingRow(r) {
