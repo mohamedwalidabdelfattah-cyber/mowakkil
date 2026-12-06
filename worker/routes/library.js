@@ -10,6 +10,7 @@
 import { ok, fail } from '../lib/response.js';
 import { officeCountry } from '../lib/country.js';
 import { safeJson } from '../lib/validation.js';
+import { ftsQuery } from '../lib/arabic-norm.js';
 
 const PAGE = 50;
 const OLD_COPY = '(نسخة قديمة)';
@@ -102,7 +103,7 @@ async function searchAll({ env, url, officeId, request }) {
   const country = await officeCountry(env, officeId);
   const q = String(url.searchParams.get('q') || '').trim().slice(0, 500);
   if (q.length < 3) return fail(env, 'اكتب سؤالك أو الموضوع بكلمتين على الأقل', 400, {}, request);
-  let ids = [], scores = new Map();
+  let ids = [], scores = new Map(), semanticDown = false;
   try {
     const emb = await env.AI.run('@cf/baai/bge-m3', { text: [q] });
     const vr = await env.VECTORIZE.query(emb.data[0], { topK: 40, returnMetadata: 'none' });
@@ -229,9 +230,11 @@ async function naqdSearch({ env, url, officeId, request }) {
       `SELECT id, chamber, volume, session_date, appeal_numbers, judicial_year, summary, status
        FROM naqd_rulings WHERE judicial_year = ? AND (appeal_numbers = ? OR appeal_numbers LIKE ? OR appeal_numbers LIKE ?)`
     ).bind(Number(appeal[2]), appeal[1], `${appeal[1]}،%`, `%، ${appeal[1]}%`).all();
-    return cached(env, { q, rulings: results || [] }, request);
+    // الأرشيف: رقم الطعن والسنة متفهرسين كعبارة «طعن N سنه Y»
+    const archive = await archiveSearch(env, `"طعن ${appeal[1]} سنه ${appeal[2]}"`, 30);
+    return cached(env, { q, rulings: results || [], archive }, request);
   }
-  let ids = [], scores = new Map();
+  let ids = [], scores = new Map(), semanticDown = false;
   try {
     const emb = await env.AI.run('@cf/baai/bge-m3', { text: [q] });
     const vr = await env.NAQD.query(emb.data[0], { topK: 20, returnMetadata: 'none' });
@@ -240,13 +243,43 @@ async function naqdSearch({ env, url, officeId, request }) {
       ids.push(Number(m.id)); scores.set(Number(m.id), m.score);
     }
   } catch (e) {
+    // لو البحث الذكي وقع (مثلاً حصة Vectorize خلصت) → نكمل بالأرشيف بالكلمات بدل ما التاب كله يقع
     console.warn('naqd search failed:', e.message);
-    return fail(env, 'البحث في المبادئ مش متاح دلوقتي', 503, {}, request);
+    semanticDown = true;
   }
-  const principles = (await principlesByIds(env, ids))
-    .map(p => ({ ...p, score: +(scores.get(p.id) || 0).toFixed(3) }))
-    .sort((a, b) => b.score - a.score).slice(0, 12);
-  return cached(env, { q, principles }, request, 600);
+  const [principles, archive] = await Promise.all([
+    principlesByIds(env, ids).then(list => list
+      .map(p => ({ ...p, score: +(scores.get(p.id) || 0).toFixed(3) }))
+      .sort((a, b) => b.score - a.score).slice(0, 12)),
+    archiveSearch(env, ftsQuery(q)).then(a => a.length ? a : archiveSearch(env, ftsQuery(q, { any: true }))),
+  ]);
+  return cached(env, { q, principles, archive, semanticDown }, request, semanticDown ? 60 : 600);
+}
+
+// ---------------- أرشيف النقض (1940–1999) ----------------
+// قاعدة منفصلة (binding ARC = mowakkil-archive) عشان:
+//   • جدول FTS5 بيمنع `wrangler d1 export` — والنسخ الاحتياطية بتاعة قاعدة العملاء لازم تفضل شغالة
+//   • البحث فيه بالكلمات (FTS5) مش Vectorize — الفهرس الذكي واصل لحده في الخطة المجانية
+// القراءة: الـ MATCH بيقرا صفحات الفهرس + سطر طول لكل نتيجة (للترتيب)، وبعدين 15 مبدأ بالـ id بس
+const ARC_COLS = 'id, chamber, appeal, jyear, office_vol, page, session_date, topic, subtopic, text, status, status_note';
+
+async function archiveSearch(env, match, limit = 15) {
+  if (!env.ARC || !match) return [];
+  try {
+    const { results: hits } = await env.ARC.prepare(
+      'SELECT rowid id FROM arc_fts WHERE arc_fts MATCH ? ORDER BY rank LIMIT ?'
+    ).bind(match, limit).all();
+    const ids = (hits || []).map(h => h.id);
+    if (!ids.length) return [];
+    const { results } = await env.ARC.prepare(
+      `SELECT ${ARC_COLS} FROM arc_principles WHERE id IN (${ids.map(() => '?').join(',')}) AND COALESCE(status,'review') != 'hidden'`
+    ).bind(...ids).all();
+    const order = new Map(ids.map((id, i) => [id, i]));
+    return (results || []).sort((a, b) => order.get(a.id) - order.get(b.id));
+  } catch (e) {
+    console.warn('archive search failed:', e.message);
+    return [];
+  }
 }
 
 // GET /api/library/naqd/rulings/:id — الحكم كامل: المبادئ + النص + المواد المربوطة

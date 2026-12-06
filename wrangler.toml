@@ -8,6 +8,12 @@ binding = "DB"
 database_name = "mowakkil-db-v2"
 database_id = "22344b60-cf0c-40b1-9783-13ea9db6916a"
 
+# أرشيف النقض 1940–1999 (FTS5) — قاعدة منفصلة عشان export قاعدة العملاء يفضل شغال
+[[d1_databases]]
+binding = "ARC"
+database_name = "mowakkil-archive"
+database_id = "6287ec6f-6063-400e-99a2-53a494a5520a"
+
 [[kv_namespaces]]
 binding = "RATE_LIMIT_KV"
 id = "79adf975838542bcafe32e45e8a241b6"
