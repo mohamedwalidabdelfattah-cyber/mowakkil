@@ -295,7 +295,12 @@ async function adminSearch({ env, url, officeId, request }) {
   const archive = num
     ? await archiveSearch(env, `"طعن ${num[1]} سنه ${num[2]}" AND ${tag}`, 30)
     : await archiveKeyword(env, q, m => `(${m}) AND ${tag}`, 20);
-  return cached(env, { q, archive }, request, 600);
+  // مفيش نتايج: الأحكام دي لسه بتتستورد؟ (سطر واحد من الفهرس)
+  let importing = false;
+  if (!archive.length && env.ARC) {
+    try { importing = !(await env.ARC.prepare('SELECT rowid FROM arc_fts WHERE arc_fts MATCH ? LIMIT 1').bind(tag).first()); } catch {}
+  }
+  return cached(env, { q, archive, importing }, request, importing ? 60 : 600);
 }
 
 async function archiveSearch(env, match, limit = 15) {

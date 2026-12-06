@@ -28,8 +28,9 @@ const CSS = `
 .lib-top{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .lib-top .seg{padding:8px 14px;border-radius:var(--radius-full);border:1px solid var(--border);background:var(--surface);cursor:pointer;font:inherit;color:var(--ink)}
 .lib-top .seg.on{background:var(--primary);color:#fff;border-color:var(--primary)}
-.lib-search{display:flex;gap:8px;margin-bottom:14px}
-.lib-search input{flex:1}
+.lib-search{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.lib-search input{flex:1 1 220px;min-width:0}
+.lib-search select{flex:1 1 100%;order:3}
 .lib-cat{margin:18px 0 8px;font-weight:700;color:var(--ink-soft);font-size:14px}
 .lib-laws{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
 .lib-law{text-align:start;padding:12px 14px;border:1px solid var(--border-soft);border-radius:var(--radius-md);background:var(--surface);cursor:pointer;font:inherit;color:var(--ink);display:flex;flex-direction:column;gap:6px}
@@ -416,8 +417,8 @@ async function showAdmin(body) {
   body.innerHTML = `
     <div class="card">
       <div class="lib-search">
-        <input id="aq" placeholder="ابحث بالكلمات: ترقية، جزاء تأديبي، إلغاء قرار… أو برقم الطعن: 1234 لسنة 45" maxlength="500">
-        <select id="ac" style="max-width:190px"><option value="all">الأحكام والفتاوى</option><option value="adm">الإدارية العليا بس</option><option value="fatwa">الفتاوى بس</option></select>
+        <input id="aq" placeholder="ابحث: ترقية، بدل تفرغ… أو 1234 لسنة 45" maxlength="500">
+        <select id="ac"><option value="all">الأحكام والفتاوى</option><option value="adm">الإدارية العليا بس</option><option value="fatwa">الفتاوى بس</option></select>
         <button class="primary" id="aq-go">بحث</button>
       </div>
       ${ADM_NOTE}
@@ -432,6 +433,7 @@ async function showAdmin(body) {
       const d = await apiJson(`/api/library/admin?q=${encodeURIComponent(v)}&court=${c.value}`);
       if (d.unavailable) { res.innerHTML = empty('متاحة للقانون المصري بس حالياً', '🏛️'); return; }
       res.innerHTML = d.archive?.length ? `<div class="lib-hint">${d.archive.length} مبدأ لـ «${esc(v)}»</div>` + d.archive.map(arcCard).join('')
+        : d.importing ? empty('مبادئ الإدارية العليا والفتاوى بتتضاف على دفعات خلال الأيام الجاية — جرّب تاني بعد كده', '⏳')
         : empty('مالقيتش نتايج — جرّب كلمات تانية', '🔍');
       bindArts(res, body);
     } catch (e) { res.innerHTML = empty(e.message, '⚠️'); }
