@@ -7,6 +7,7 @@ import { saApiJson } from '../api.js';
 import { esc, toast } from '../ui.js';
 import { splitArticles } from '../law-splitter.js';
 import { extractLawText, aiReadPdf, clearAiCache } from '../law-extract.js';
+import { mountRadar } from './sa-radar.js';
 
 const STATUS = {
   active: ['✅', 'ساري'], review: ['🔄', 'يُراجع'], repealed: ['⛔', 'ملغى'], unofficial: ['🚫', 'غير رسمي'], mixed: ['➖', 'مختلط'],
@@ -30,6 +31,7 @@ export function mountLaws(host) {
       النسخ الملخصة على النت (فيها «…» أو مواد ناقصة) بتتكشف وبتتمنع إلا لو أكدت بنفسك.
     </p>
     <div id="laws-resume"></div>
+    <div id="laws-radar"></div>
 
     <div class="card" style="background:var(--gray-50);margin-bottom:12px">
       <h4 style="margin:0 0 10px">➕ إضافة قانون</h4>
@@ -71,6 +73,7 @@ export function mountLaws(host) {
     </div>`;
 
   const $ = s => host.querySelector(s);
+  mountRadar($('#laws-radar'));
   const status = msg => { $('#law-extract-status').textContent = msg || ''; };
   let rawText = '';
 

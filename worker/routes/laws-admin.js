@@ -10,13 +10,34 @@ import { audit } from '../lib/audit.js';
 import { safeJson } from '../lib/validation.js';
 import { resetCitationIndex } from '../lib/citations.js';
 import { syncLawCatalog } from '../lib/law-catalog.js';
+import { listRadar, setRadarStatus, runLegalRadar, SOURCES } from '../services/legal-radar.js';
 
 export const routes = [
   { method: 'GET',   path: '/api/superadmin/laws',        handler: listLaws },
   { method: 'POST',  path: '/api/superadmin/laws/import', handler: importLaw },
   { method: 'PATCH', path: '/api/superadmin/laws/status', handler: setLawStatus },
   { method: 'POST',  path: '/api/superadmin/laws/ocr',    handler: ocrPage },
+  // رادار التشريعات (KV بس — مفيش D1)
+  { method: 'GET',   path: '/api/superadmin/radar',       handler: radarList },
+  { method: 'POST',  path: '/api/superadmin/radar/run',   handler: radarRun },
+  { method: 'PATCH', path: '/api/superadmin/radar',       handler: radarSet },
 ];
+
+async function radarList({ env }) {
+  return ok(env, { items: await listRadar(env), sources: SOURCES.map(s => s.name) });
+}
+async function radarRun({ env }) {
+  const r = await runLegalRadar(env, { notify: true });
+  return ok(env, { ...r, items: await listRadar(env) });
+}
+async function radarSet({ request, env, superAdmin }) {
+  const b = await safeJson(request);
+  const status = String(b?.status || '');
+  if (!b?.id || !['new', 'done', 'ignored'].includes(status)) return fail(env, 'بيانات غلط', 400);
+  const it = await setRadarStatus(env, String(b.id), status);
+  if (!it) return fail(env, 'الخبر مش موجود', 404);
+  return ok(env, { item: it });
+}
 
 // ============================================================
 // قراءة صفحة قانون متصوّرة بـ Gemini (أدق بكتير من Tesseract في العربي)
