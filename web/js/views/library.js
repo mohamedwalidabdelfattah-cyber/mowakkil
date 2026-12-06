@@ -343,9 +343,12 @@ function arcCard(p) {
   const ref = arcRef(p);
   const old = p.status === 'outdated';
   const on = favs.has(`archive:${p.id}`);
+  // كتب المكتب الفني: subtopic = «الموجز» (طويل) → سطر عريض تحت العنوان بدل ما يتحط جوه العنوان
+  const longSub = (p.subtopic || '').length > 90;
   return `
     <div class="lib-art lib-pr" data-pr="a${p.id}" data-ref="${esc(ref)}">
-      <h4>${p.chamber === 'adm' || p.chamber === 'fatwa' ? '🏛️' : '📜'} ${esc(p.topic || 'مبدأ')}${p.subtopic ? ' — ' + esc(p.subtopic) : ''} ${old ? '<span class="badge badge-warning">قانون ملغي</span>' : ''}</h4>
+      <h4>${p.chamber === 'adm' || p.chamber === 'fatwa' ? '🏛️' : '📜'} ${esc(p.topic || 'مبدأ')}${p.subtopic && !longSub ? ' — ' + esc(p.subtopic) : ''} ${old ? '<span class="badge badge-warning">قانون ملغي</span>' : ''}</h4>
+      ${longSub ? `<div style="font-weight:600;margin-bottom:6px;line-height:1.8">${esc(p.subtopic)}</div>` : ''}
       <div class="txt">${esc(p.text)}</div>
       <div class="note" style="color:var(--ink-soft)">${esc(CHAMBERS[p.chamber] || '')} — ${esc(ref)}</div>
       ${p.status_note ? `<div class="note">⚠️ ${esc(p.status_note)}</div>` : ''}
@@ -355,7 +358,7 @@ function arcCard(p) {
       </div>
     </div>`;
 }
-const ARC_NOTE = `<div class="lib-cat">📜 من أرشيف النقض (أحكام قديمة)</div><div class="lib-hint">مبادئ قديمة: اتأكد إن النص اللي اتبنى عليه المبدأ لسه سارٍ، ولو المبدأ عليه علامة «قانون ملغي» ارجع للقانون الجديد.</div>`;
+const ARC_NOTE = `<div class="lib-cat">📜 من أرشيف النقض وكتب المكتب الفني</div><div class="lib-hint">مبادئ منقولة آلياً (منها قديم): اتأكد إن النص اللي اتبنى عليه المبدأ لسه سارٍ، ولو المبدأ عليه علامة «قانون ملغي» ارجع للقانون الجديد.</div>`;
 const arcBlock = list => list?.length ? ARC_NOTE + list.map(arcCard).join('') : '';
 
 function rulingRow(r) {
