@@ -251,6 +251,7 @@ document.addEventListener('click', e => {
     },
     'show-login':       () => showLoginGate(),
     'show-landing':     () => showLanding(),
+    'goto-view':        () => { if (el.dataset.view) showView(el.dataset.view); },
   };
   actions[action]?.();
 });
