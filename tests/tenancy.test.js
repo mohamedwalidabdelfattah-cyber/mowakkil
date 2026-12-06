@@ -5,13 +5,17 @@ import { env, SELF } from './setup.js';
 const SETUP_KEY = 'test-setup-key';
 
 async function makeOffice(name, email) {
-  await env.DB.exec('DELETE FROM users; DELETE FROM offices;');
+  // كل اختبار بيبدأ بقاعدة بيانات نضيفة (isolatedStorage) فمش محتاجين نمسح حاجة
   const r = await SELF.fetch('https://x/api/auth/setup', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-setup-key': SETUP_KEY },
     body: JSON.stringify({ office_name: name, email, password: 'password123' }),
   });
   const d = await r.json();
+  // المكتب لازم يكون عنده باقة شغالة عشان يقدر يضيف موكلين
+  await env.DB.prepare(
+    `INSERT OR REPLACE INTO subscriptions (office_id, plan, status) VALUES (?, 'pro', 'active')`
+  ).bind(d.office_id).run();
   const login = await SELF.fetch('https://x/api/auth/login', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
