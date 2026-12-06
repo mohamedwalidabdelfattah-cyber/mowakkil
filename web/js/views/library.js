@@ -60,6 +60,7 @@ export async function render(host) {
       <button class="seg on" data-sec="laws">📚 القوانين</button>
       <button class="seg" data-sec="favs">⭐ المفضلة</button>
       <button class="seg" data-sec="naqd">⚖️ مبادئ النقض</button>
+      <button class="seg" data-sec="adm">🏛️ الإدارية العليا والفتاوى</button>
     </div>
     <div id="lib-body"></div>`;
   const body = host.querySelector('#lib-body');
@@ -68,6 +69,7 @@ export async function render(host) {
     segs.forEach(b => b.classList.toggle('on', b.dataset.sec === sec));
     if (sec === 'laws') showLaws(body);
     else if (sec === 'favs') showFavs(body);
+    else if (sec === 'adm') showAdmin(body);
     else showNaqd(body);
   };
   segs.forEach(b => b.addEventListener('click', () => go(b.dataset.sec)));
@@ -296,7 +298,8 @@ async function showFavs(body) {
 }
 
 // ---------------- مبادئ محكمة النقض ----------------
-const CHAMBERS = { civil: 'نقض مدني', judges: 'طلبات رجال القضاء', criminal: 'نقض جنائي', family: 'أحوال شخصية' };
+const CHAMBERS = { civil: 'نقض مدني', judges: 'طلبات رجال القضاء', criminal: 'نقض جنائي', family: 'أحوال شخصية',
+  adm: 'المحكمة الإدارية العليا', fatwa: 'الجمعية العمومية لقسمي الفتوى والتشريع' };
 const REVIEW_NOTE = `<div class="lib-hint">ℹ️ المبادئ منقولة آلياً من مجموعات أحكام النقض الرسمية (المكتب الفني) — راجع النص على المجموعة قبل ما تستشهد بيه في مذكرة.</div>`;
 const fmtDate = d => d ? d.split('-').reverse().map(x => String(Number(x))).join('/') : '';
 function rulingRef(r) {
@@ -331,7 +334,9 @@ function prCard(p) {
 
 // أرشيف النقض (الفلاشة: 1930–2010) — مبدأ مستقل بمرجعه، من غير نص الحكم كامل
 function arcRef(p) {
-  return `الطعن رقم ${p.appeal}${p.jyear ? ' لسنة ' + p.jyear + ' ق' : ''}${p.session_date ? ' — جلسة ' + fmtDate(p.session_date) : ''}`
+  // الفتوى: رقم ملفها متخزّن في office_vol (نص زي 86/3/1026)
+  if (p.chamber === 'fatwa') return `فتوى رقم ${p.appeal}${p.session_date ? ' بتاريخ ' + fmtDate(p.session_date) : ''}${p.office_vol ? ' — ملف رقم ' + p.office_vol : ''}`;
+  return `الطعن رقم ${p.appeal}${p.jyear ? ' لسنة ' + p.jyear + (p.chamber === 'adm' ? ' ق. عليا' : ' ق') : ''}${p.session_date ? ' — جلسة ' + fmtDate(p.session_date) : ''}`
     + (p.office_vol ? ` — مكتب فني ${p.office_vol}${p.page ? ' ص ' + p.page : ''}` : '');
 }
 function arcCard(p) {
@@ -340,7 +345,7 @@ function arcCard(p) {
   const on = favs.has(`archive:${p.id}`);
   return `
     <div class="lib-art lib-pr" data-pr="a${p.id}" data-ref="${esc(ref)}">
-      <h4>📜 ${esc(p.topic || 'مبدأ')}${p.subtopic ? ' — ' + esc(p.subtopic) : ''} ${old ? '<span class="badge badge-warning">قانون ملغي</span>' : ''}</h4>
+      <h4>${p.chamber === 'adm' || p.chamber === 'fatwa' ? '🏛️' : '📜'} ${esc(p.topic || 'مبدأ')}${p.subtopic ? ' — ' + esc(p.subtopic) : ''} ${old ? '<span class="badge badge-warning">قانون ملغي</span>' : ''}</h4>
       <div class="txt">${esc(p.text)}</div>
       <div class="note" style="color:var(--ink-soft)">${esc(CHAMBERS[p.chamber] || '')} — ${esc(ref)}</div>
       ${p.status_note ? `<div class="note">⚠️ ${esc(p.status_note)}</div>` : ''}
@@ -400,6 +405,36 @@ async function showNaqd(body) {
   body.querySelector('#nq-go').addEventListener('click', run);
   q.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
   run();
+}
+
+// ---------------- الإدارية العليا وفتاوى مجلس الدولة (من أرشيف الفلاشة، بحث بالكلمات) ----------------
+const ADM_NOTE = `<div class="lib-hint">ℹ️ مبادئ وفتاوى منقولة آلياً من مجموعات قديمة — راجع النص الأصلي، واتأكد إن القانون اللي اتبنى عليه المبدأ لسه سارٍ.</div>`;
+async function showAdmin(body) {
+  body.innerHTML = `
+    <div class="card">
+      <div class="lib-search">
+        <input id="aq" placeholder="ابحث بالكلمات: ترقية، جزاء تأديبي، إلغاء قرار… أو برقم الطعن: 1234 لسنة 45" maxlength="500">
+        <select id="ac" style="max-width:190px"><option value="all">الأحكام والفتاوى</option><option value="adm">الإدارية العليا بس</option><option value="fatwa">الفتاوى بس</option></select>
+        <button class="primary" id="aq-go">بحث</button>
+      </div>
+      ${ADM_NOTE}
+      <div id="aq-res">${empty('اكتب موضوع البحث — مثلاً «إنهاء خدمة للانقطاع» أو «بدل تفرغ»', '🏛️')}</div>
+    </div>`;
+  const res = body.querySelector('#aq-res'), q = body.querySelector('#aq'), c = body.querySelector('#ac');
+  const run = async () => {
+    const v = q.value.trim();
+    if (v.length < 3) { q.focus(); return; }
+    res.innerHTML = skeleton(4);
+    try {
+      const d = await apiJson(`/api/library/admin?q=${encodeURIComponent(v)}&court=${c.value}`);
+      if (d.unavailable) { res.innerHTML = empty('متاحة للقانون المصري بس حالياً', '🏛️'); return; }
+      res.innerHTML = d.archive?.length ? `<div class="lib-hint">${d.archive.length} مبدأ لـ «${esc(v)}»</div>` + d.archive.map(arcCard).join('')
+        : empty('مالقيتش نتايج — جرّب كلمات تانية', '🔍');
+      bindArts(res, body);
+    } catch (e) { res.innerHTML = empty(e.message, '⚠️'); }
+  };
+  body.querySelector('#aq-go').addEventListener('click', run);
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
 }
 
 async function openRuling(body, id) {

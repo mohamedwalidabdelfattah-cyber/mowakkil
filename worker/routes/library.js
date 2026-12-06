@@ -22,6 +22,7 @@ export const routes = [
   { method: 'GET',    path: '/api/library/search',                            handler: searchAll },
   { method: 'GET',    path: /^\/api\/library\/articles\/(\d+)$/,               handler: oneArticle },
   { method: 'GET',    path: '/api/library/naqd',                              handler: naqdSearch },
+  { method: 'GET',    path: '/api/library/admin',                             handler: adminSearch },
   { method: 'GET',    path: /^\/api\/library\/naqd\/rulings\/(\d+)$/,          handler: naqdRuling },
   { method: 'GET',    path: /^\/api\/library\/articles\/(\d+)\/principles$/,    handler: articlePrinciples },
   { method: 'GET',    path: '/api/library/favorites',                         handler: listFavorites },
@@ -240,7 +241,7 @@ async function naqdSearch({ env, url, officeId, request }) {
        FROM naqd_rulings WHERE judicial_year = ? AND (appeal_numbers = ? OR appeal_numbers LIKE ? OR appeal_numbers LIKE ?)`
     ).bind(Number(appeal[2]), appeal[1], `${appeal[1]}،%`, `%، ${appeal[1]}%`).all();
     // الأرشيف: رقم الطعن والسنة متفهرسين كعبارة «طعن N سنه Y»
-    const archive = await archiveSearch(env, `"طعن ${appeal[1]} سنه ${appeal[2]}"`, 30);
+    const archive = await archiveSearch(env, `"طعن ${appeal[1]} سنه ${appeal[2]}"${NOT_NAQD}`, 30);
     return cached(env, { q, rulings: results || [], archive }, request);
   }
   let ids = [], scores = new Map(), semanticDown = false;
@@ -260,7 +261,7 @@ async function naqdSearch({ env, url, officeId, request }) {
     principlesByIds(env, ids).then(list => list
       .map(p => ({ ...p, score: +(scores.get(p.id) || 0).toFixed(3) }))
       .sort((a, b) => b.score - a.score).slice(0, 12)),
-    archiveSearch(env, ftsQuery(q)).then(a => a.length ? a : archiveSearch(env, ftsQuery(q, { any: true }))),
+    archiveKeyword(env, q, m => `(${m})${NOT_NAQD}`),
   ]);
   return cached(env, { q, principles, archive, semanticDown }, request, semanticDown ? 60 : 600);
 }
@@ -271,6 +272,31 @@ async function naqdSearch({ env, url, officeId, request }) {
 //   • البحث فيه بالكلمات (FTS5) مش Vectorize — الفهرس الذكي واصل لحده في الخطة المجانية
 // القراءة: الـ MATCH بيقرا صفحات الفهرس + سطر طول لكل نتيجة (للترتيب)، وبعدين 15 مبدأ بالـ id بس
 const ARC_COLS = 'id, chamber, appeal, jyear, office_vol, page, session_date, topic, subtopic, text, status, status_note';
+
+// أحكام الإدارية العليا وفتاوى الجمعية العمومية في نفس الأرشيف، ومعلّمة في الفهرس بكلمة لاتيني (zadm / zftw)
+// — كلام المستخدم بيتوحّد لحروف عربي وأرقام بس، فمحدش يقدر يكتب الكلمة دي في البحث
+const NOT_NAQD = ' NOT zadm NOT zftw';
+const COURT_TAG = { adm: 'zadm', fatwa: 'zftw' };
+const archiveKeyword = (env, q, wrap, limit = 15) => {
+  const and = ftsQuery(q), any = ftsQuery(q, { any: true });
+  if (!and) return Promise.resolve([]);
+  return archiveSearch(env, wrap(and), limit).then(a => a.length ? a : archiveSearch(env, wrap(any), limit));
+};
+
+// GET /api/library/admin?q=&court=adm|fatwa|all — بحث بالكلمات في مبادئ الإدارية العليا وفتاوى مجلس الدولة
+async function adminSearch({ env, url, officeId, request }) {
+  const country = await officeCountry(env, officeId);
+  if (country !== 'EG') return cached(env, { q: '', archive: [], unavailable: true }, request);
+  const q = String(url.searchParams.get('q') || '').trim().slice(0, 500);
+  const court = url.searchParams.get('court');
+  const tag = COURT_TAG[court] || '(zadm OR zftw)';
+  if (q.length < 3) return fail(env, 'اكتب الموضوع بكلمتين على الأقل', 400, {}, request);
+  const num = q.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/(\d+)\s*(?:لسنة|ل\s*س|س)\s*(\d+)/);
+  const archive = num
+    ? await archiveSearch(env, `"طعن ${num[1]} سنه ${num[2]}" AND ${tag}`, 30)
+    : await archiveKeyword(env, q, m => `(${m}) AND ${tag}`, 20);
+  return cached(env, { q, archive }, request, 600);
+}
 
 async function archiveSearch(env, match, limit = 15) {
   if (!env.ARC || !match) return [];
