@@ -1002,6 +1002,9 @@ function renderCaseAnalysis(r = {}, provider = '') {
       ${section('📚', 'القوانين والمواد المنطبقة', list(r.applicable_laws, x => typeof x === 'string' ? esc(x)
         : `<strong>${esc(x.law || '')}</strong>${x.articles ? ` — ${esc(x.articles)}` : ''}${citeBadge(x.verification)}<div class="meta">${esc(x.relevance || '')}</div>`))}
       ${citationsSection(meta.citations)}
+      ${Array.isArray(r._naqd) && r._naqd.length ? section('🏛️', 'أحكام نقض مرتبطة بالقضية', `
+        ${r._naqd.map(p => `<div style="margin-bottom:10px"><strong>${esc(p.cite)}</strong>${p.article ? `<div class="meta">مرتبط بـ: ${esc(p.article)}</div>` : ''}<div style="line-height:1.8;margin-top:2px">${esc(p.text)}</div></div>`).join('')}
+        <div class="meta" style="font-size:12px">⚠️ مبادئ من مجموعات المكتب الفني منقولة آلياً — راجعها على الأصل قبل ما تستشهد بيها. تلاقيها كاملة في «المكتبة القانونية».</div>`) : ''}
       ${section('💪', 'نقاط القوة', list(r.strengths))}
       ${section('⚠️', 'نقاط الضعف', list(r.weaknesses))}
       ${section('📋', 'الدفوع الشكلية', list(r.formal_defenses, x => typeof x === 'string' ? esc(x)

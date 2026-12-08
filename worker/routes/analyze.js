@@ -4,7 +4,7 @@ import { requireFeature } from '../middleware/feature-gate.js';
 import { extractJson } from '../lib/json-extract.js';
 import { chatCompletion } from '../services/llm.js';
 import { getSkill, formatSkill, GENERAL_METHOD } from '../services/legal-skills.js';
-import { buildLegalContext, STRICT_RULES, findOffTopic, offTopicFeedback, contextMeta } from '../services/legal-context.js';
+import { buildLegalContext, STRICT_RULES, findOffTopic, offTopicFeedback, contextMeta, naqdBrief } from '../services/legal-context.js';
 import { getCaseDocumentsText } from '../services/doc-text.js';
 import { readFileText, geminiOcr, ocrAvailable, MAX_OCR_FILE_BYTES } from '../services/ocr.js';
 import { toInt } from '../lib/validation.js';
@@ -288,6 +288,7 @@ export async function analyzeText(env, { type, text, caseType = '', country = 'E
       if (left.length) result._off_topic = left.map(i => i.label);
     }
     result._legal = contextMeta(ctx);
+    if (ctx.principles?.length) result._naqd = naqdBrief(ctx.principles);
   }
   return { result, provider };
 }
@@ -620,6 +621,7 @@ ${docText ? `نص مستند لصقه المحامي:\n${docText}\n` : ''}`;
 
   const checked = await verifyResult(env, result, { country });
   result = checked.result;
+  if (ctx.principles?.length) result._naqd = naqdBrief(ctx.principles);
 
   result._meta = {
     citations: checked.summary,

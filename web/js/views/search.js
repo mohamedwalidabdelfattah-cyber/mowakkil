@@ -892,6 +892,9 @@ export function renderAnalysisResult(data) {
   if (Array.isArray(r.unfair_terms) && r.unfair_terms.length) {
     html += `<div class="ai-result-card"><div class="ai-result-header"><span class="ai-result-icon">📝</span><span class="ai-result-title">بنود محتاجة تعديل</span></div><div class="ai-result-body">${r.unfair_terms.map(t => `<div class="term-item"><div class="term-clause">📌 ${esc(t.clause || '')}</div>${t.issue ? `<div class="term-issue">⚠️ ${esc(t.issue)}</div>` : ''}${t.suggestion ? `<div class="term-suggestion">✅ ${esc(t.suggestion)}</div>` : ''}</div>`).join('')}</div></div>`;
   }
+  if (Array.isArray(r._naqd) && r._naqd.length) {
+    html += `<div class="ai-result-card"><div class="ai-result-header"><span class="ai-result-icon">🏛️</span><span class="ai-result-title">أحكام نقض مرتبطة</span></div><div class="ai-result-body">${r._naqd.map(p => `<div class="defense-item"><div class="defense-text"><strong>${esc(p.cite)}</strong></div>${p.article ? `<div class="defense-basis">📚 ${esc(p.article)}</div>` : ''}<div style="font-size:13px;line-height:1.8;margin-top:4px">${esc(p.text)}</div></div>`).join('')}<div style="font-size:12px;color:var(--ink-soft);margin-top:6px">⚠️ مبادئ منقولة آلياً من مجموعات المكتب الفني — راجعها على الأصل قبل الاستشهاد.</div></div></div>`;
+  }
   if (Array.isArray(r.recommendations) && r.recommendations.length) html += renderListSection('💡', 'التوصيات', r.recommendations, 'info');
   if (r.success_probability) {
     const p = r.success_probability;

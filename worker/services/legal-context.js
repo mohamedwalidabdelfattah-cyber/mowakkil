@@ -219,7 +219,7 @@ export const STRICT_RULES = `قواعد الدقة (إلزامية):
 1. التزم بموضوع القضية وفرعها كما تحدده الوقائع والمهارة. أي مادة مرفقة لا تتعلق بوقائع هذه القضية تجاهلها تماماً ولا تذكرها.
 2. «الوضع التشريعي الحالي» يتقدم على صياغة المواد المرفقة لو كانت قديمة (مثل الأشغال الشاقة، أو نصاب قديم، أو قانون ملغى).
 3. لا تذكر رقم مادة إلا لو كان في المهارة أو المواد المرفقة أو كنت متأكداً منه تماماً؛ وإلا اذكر المبدأ بدون رقم أو اكتب "(يُراجع النص)".
-4. لا تخترع أرقام أحكام نقض أو تواريخها؛ اكتب المبدأ بصيغة "من المقرر في قضاء محكمة النقض أن..." بدون أرقام.
+4. أحكام النقض: لو فيه «مبادئ محكمة النقض المرتبطة» في المواد المرفقة ومنها مبدأ متعلق فعلاً بالوقائع، استشهد بيه بمعناه وبرقم الطعن وسنته وتاريخ الجلسة زي ما هم مكتوبين بالظبط (مثلاً: «الطعن رقم 1234 لسنة 85 ق — جلسة 2021-03-10»). ممنوع تخترع أي رقم طعن أو تاريخ مش في القائمة؛ وأي مبدأ من ذاكرتك اكتبه بصيغة "من المقرر في قضاء محكمة النقض أن..." بدون أرقام.
 5. لا تُدخل جرائم أو موضوعات غير موجودة في الوقائع (مثلاً لا تتكلم عن مخدرات أو سرقة في قضية ضرب إلا لو مذكورة فعلاً).
 6. لو الوقائع ناقصة لتحديد التكييف (مثل مدة العلاج في التقرير الطبي)، اعرض الاحتمالات بشروطها وحدد المعلومة المطلوبة.
 7. لا تناقض نفسك: نفس الواقعة لها تكييف واحد في كل أجزاء الرد.
@@ -242,7 +242,7 @@ function topicLabels(ids) { return ids.map(t => TOPICS[t]?.label).filter(Boolean
  */
 export async function buildLegalContext(env, {
   caseType = '', text = '', docType = '', country = 'EG', route = 'balanced', masker = null,
-  useAI = true, extraQueries = [], extraIds = [], onlyIds = null,
+  useAI = true, extraQueries = [], extraIds = [], onlyIds = null, naqd = true,
 } = {}) {
   const c = country === 'SA' ? 'SA' : 'EG';
   const inputNorm = norm(`${caseType} ${text}`);
@@ -315,13 +315,72 @@ export async function buildLegalContext(env, {
   if (updates.length) parts.push(`=== الوضع التشريعي الحالي (يتقدم على أي نص قديم في المواد المرفقة) ===\n${[...new Set(updates)].map(u => '- ' + u).join('\n')}`);
   if (forbidden.length) parts.push(`=== حدود الموضوع ===\nالوقائع لا تتضمن: ${topicLabels(forbidden).join('، ')} — ممنوع الاستشهاد بها أو بقوانينها في هذه القضية.`);
 
+  // مبادئ النقض المرتبطة بنفس المواد — بتتضاف تحت المواد في كل الطلبات (المحادثة والتحليل والمستندات)
+  const principles = naqd ? await naqdForArticles(env, articles) : [];
+  const naqdText = formatPrinciples(principles);
+
   return {
     country: c, playbooks, ids, method, articles, coreCount: core.length,
     skillText: parts.join('\n\n'),
-    articlesText: formatArticles(articles),
+    articlesText: formatArticles(articles) + (naqdText ? '\n\n' + naqdText : ''),
+    principles,
     forbidden, inputNorm,
   };
 }
+
+// ============================================================
+// مبادئ النقض المرتبطة بالمواد اللي اتجابت (من جدول الربط naqd_links — من غير Vectorize خالص)
+// القراءة محدودة: لكل مادة (أول 5 بس) لحد 4 صفوف ربط بالفهرس idx_naqd_links_article،
+// وبعدين المبادئ بالـ id → أقل من 100 صف للطلب كله.
+// ============================================================
+const NAQD_ARTICLES = 5, NAQD_PER_ARTICLE = 4, NAQD_MAX = 5, NAQD_CHARS = 600;
+
+export async function naqdForArticles(env, articles) {
+  const ids = (articles || []).map(a => Number(a.id)).filter(Boolean).slice(0, NAQD_ARTICLES);
+  if (!ids.length || !env.DB) return [];
+  try {
+    const stmt = env.DB.prepare('SELECT principle_id, article_id, kind FROM naqd_links WHERE article_id = ? LIMIT ?');
+    const res = await env.DB.batch(ids.map(id => stmt.bind(id, NAQD_PER_ARTICLE)));
+    // بترتيب المواد (أهم مادة الأول)، والمذكورة صراحة في المبدأ قبل اللي مربوطة بالمعنى
+    const links = res.flatMap(r => r.results || [])
+      .sort((a, b) => ids.indexOf(a.article_id) - ids.indexOf(b.article_id) || (a.kind === 'explicit' ? 0 : 1) - (b.kind === 'explicit' ? 0 : 1));
+    const seen = new Set();
+    const pick = links.filter(l => !seen.has(l.principle_id) && seen.add(l.principle_id)).slice(0, NAQD_MAX * 2);
+    if (!pick.length) return [];
+    const { results } = await env.DB.prepare(
+      `SELECT p.id, p.ruling_id, p.topic, p.text, r.chamber, r.session_date, r.appeal_numbers, r.judicial_year, r.volume
+       FROM naqd_principles p JOIN naqd_rulings r ON r.id = p.ruling_id
+       WHERE p.id IN (${pick.map(() => '?').join(',')})
+         AND COALESCE(p.status,'review') != 'hidden' AND COALESCE(r.status,'review') != 'hidden'`
+    ).bind(...pick.map(l => l.principle_id)).all();
+    const byId = new Map((results || []).map(p => [p.id, p]));
+    const art = new Map((articles || []).map(a => [Number(a.id), a]));
+    return pick.map(l => {
+      const p = byId.get(l.principle_id);
+      if (!p) return null;
+      const a = art.get(l.article_id);
+      return { ...p, article: a ? `${a.article_number} — ${a.law_name}` : '' };
+    }).filter(Boolean).slice(0, NAQD_MAX);
+  } catch (e) {
+    console.warn('naqd for articles failed:', e.message);
+    return [];
+  }
+}
+
+export const naqdCite = p => `الطعن رقم ${p.appeal_numbers || '—'} لسنة ${p.judicial_year || '—'} ق${p.session_date ? ' — جلسة ' + p.session_date : ''}`;
+
+export function formatPrinciples(list) {
+  if (!list?.length) return '';
+  const cut = t => { const s = String(t || '').trim(); return s.length > NAQD_CHARS ? s.slice(0, NAQD_CHARS) + '…' : s; };
+  return '=== مبادئ محكمة النقض المرتبطة بالمواد دي (من مجموعات المكتب الفني — مستخرجة آلياً، استشهد بالمتعلق بالوقائع بس) ===\n'
+    + list.map((p, i) => `(ن${i + 1}) ${naqdCite(p)}${p.article ? ' · مرتبط بـ: ' + p.article : ''}\n${cut(p.text)}`).join('\n\n');
+}
+
+// مختصر يتحفظ مع نتيجة التحليل ويتعرض للمحامي تحت «أحكام نقض مرتبطة»
+export const naqdBrief = list => (list || []).map(p => ({
+  id: p.id, ruling_id: p.ruling_id, cite: naqdCite(p), topic: p.topic || '', article: p.article || '',
+  text: String(p.text || '').trim().slice(0, 450),
+}));
 
 export function formatArticles(articles) {
   if (!articles?.length) return '(لم يتم العثور على مواد مطابقة في قاعدة البيانات — اعتمد على المهارة والوضع التشريعي الحالي، واكتب "(يُراجع النص)" بجانب أي رقم مادة لست متأكداً منه)';

@@ -5,16 +5,17 @@
 import { startTour, tourFor, isTourRunning } from './tour.js';
 import { VIDEOS, CHANNEL } from './tour-videos.js';
 import { isSaudi } from './country.js';
+import { hasTips, showTipsNow } from './feature-tips.js';
 
 // نصوص القايمة والتلميح (مصري / فصحى للسعودية)
 const T = () => isSaudi() ? {
   need: 'تحتاج مساعدة؟', tour: 'جولة سريعة في الصفحة', tourSub: 'أسهم تشير إلى كل زر وتشرحه',
   video: 'فيديو الشرح', videoSub: 'دقيقة أو دقيقتان على يوتيوب', channel: 'قناة الشرح على يوتيوب', channelSub: 'جميع فيديوهات شرح النظام', wa: 'تواصل معنا عبر واتساب', waSub: 'سيرد عليك فريق الدعم',
-  waMsg: 'أحتاج مساعدة في نظام مُوكِّل', hiTitle: 'أول مرة هنا؟ 👋', hiBody: 'شاهد شرح الصفحة في أقل من دقيقة.', go: 'ابدأ الشرح', later: 'لاحقًا',
+  waMsg: 'أحتاج مساعدة في نظام مُوكِّل', hiTitle: 'أول مرة هنا؟ 👋', hiBody: 'شاهد شرح الصفحة في أقل من دقيقة.', go: 'ابدأ الشرح', later: 'لاحقًا', tips: 'مزايا هذه الصفحة', tipsSub: 'ما قد لا تعرفه عن هذه الصفحة',
 } : {
   need: 'محتاج مساعدة؟', tour: 'جولة سريعة في الصفحة', tourSub: 'أسهم بتشاور على كل زرار وتشرحه',
   video: 'فيديو الشرح', videoSub: 'دقيقة أو اتنين على يوتيوب', channel: 'قناة الشرح على يوتيوب', channelSub: 'كل فيديوهات شرح النظام', wa: 'كلّمنا على واتساب', waSub: 'فريق الدعم هيرد عليك',
-  waMsg: 'محتاج مساعدة في نظام مُوكِّل', hiTitle: 'أول مرة هنا؟ 👋', hiBody: 'اتفرّج على شرح الصفحة في أقل من دقيقة.', go: 'ابدأ الشرح', later: 'بعدين',
+  waMsg: 'محتاج مساعدة في نظام مُوكِّل', hiTitle: 'أول مرة هنا؟ 👋', hiBody: 'اتفرّج على شرح الصفحة في أقل من دقيقة.', go: 'ابدأ الشرح', later: 'بعدين', tips: 'مميزات الصفحة دي', tipsSub: 'حاجات يمكن متعرفهاش عن الصفحة',
 };
 
 const SUPPORT_PHONE = '201013917789';
@@ -80,6 +81,7 @@ function openMenu(btn) {
     ${tour ? `<button data-h="tour"><span>▶️</span><div><b>${t.tour}</b><small>${t.tourSub}</small></div></button>` : ''}
     ${hasVideo ? `<button data-h="video"><span>🎬</span><div><b>${t.video}</b><small>${t.videoSub}</small></div></button>`
       : CHANNEL ? `<a data-h="channel" target="_blank" rel="noopener" href="${CHANNEL}"><span>🎬</span><div><b>${t.channel}</b><small>${t.channelSub}</small></div></a>` : ''}
+    ${hasTips(current) ? `<button data-h="tips"><span>💡</span><div><b>${t.tips}</b><small>${t.tipsSub}</small></div></button>` : ''}
     `;
   // القايمة بتفتح فوق الزرار
   m.style.bottom = (window.innerHeight - r.top + 10) + 'px';
@@ -89,6 +91,7 @@ function openMenu(btn) {
     if (!b) return;
     if (b.dataset.h === 'tour') runTour(current);
     else if (b.dataset.h === 'video') openVideo(current);
+    else if (b.dataset.h === 'tips') { closeMenu(); showTipsNow(current); }
     else closeMenu();
   });
   document.body.appendChild(m);

@@ -15,6 +15,7 @@ import { startMSA } from './msa.js';
 import { startDateDom } from './date-dom.js';
 import { getCurrentView } from './router.js';
 import { initHelp } from './help.js';
+import { initFeatureTips } from './feature-tips.js';
 
 applyChartTheme();
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startIconify);
@@ -280,6 +281,7 @@ document.getElementById('search-btn')?.addEventListener('click', () => {
 initDrawer();
 initSearch();
 initHelp();
+initFeatureTips(); // شريط «هل تعلم؟» لمميزات كل صفحة (للفترة التجريبية)
 loginView.bindForm();
 
 async function initSubscription() {
