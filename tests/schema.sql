@@ -361,7 +361,8 @@ CREATE TABLE office_roles (
 
 CREATE TABLE office_settings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL UNIQUE,
+  office_id INTEGER NOT NULL UNIQUE,
+
   office_name_ar TEXT,
   office_name_en TEXT,
   logo TEXT,
@@ -370,23 +371,27 @@ CREATE TABLE office_settings (
   email TEXT,
   website TEXT,
   tax_number TEXT,
-  commercial_register TEXT,
+  commercial_register TEXT,
+
   currency TEXT DEFAULT 'EGP',
   vat_rate REAL DEFAULT 0,
   invoice_prefix TEXT DEFAULT '',
   invoice_terms TEXT,
-  fiscal_year_start INTEGER DEFAULT 1,
+  fiscal_year_start INTEGER DEFAULT 1,
+
   notif_sessions INTEGER DEFAULT 1,
   notif_tasks INTEGER DEFAULT 1,
   notif_fees INTEGER DEFAULT 1,
   notif_payments INTEGER DEFAULT 1,
   notif_cases INTEGER DEFAULT 1,
   notif_clients INTEGER DEFAULT 1,
-  session_reminder_days INTEGER DEFAULT 1,
+  session_reminder_days INTEGER DEFAULT 1,
+
   theme TEXT DEFAULT 'light',
   primary_color TEXT DEFAULT '#6366F1',
   font_size TEXT DEFAULT 'medium',
-  language TEXT DEFAULT 'ar',
+  language TEXT DEFAULT 'ar',
+
   date_format TEXT DEFAULT 'YYYY-MM-DD',
   timezone TEXT DEFAULT 'Africa/Cairo',
 
@@ -577,7 +582,11 @@ CREATE TABLE user_notif_prefs (
   muted        TEXT    NOT NULL DEFAULT '',
   quiet_hours  INTEGER NOT NULL DEFAULT 1,
   last_push_id INTEGER NOT NULL DEFAULT 0,
-  updated_at   TEXT    DEFAULT (datetime('now'))
+  updated_at   TEXT    DEFAULT (datetime('now')),
+  quiet_from   INTEGER NOT NULL DEFAULT 22,
+  quiet_to     INTEGER NOT NULL DEFAULT 7,
+  remind_hour  INTEGER NOT NULL DEFAULT 7,
+  last_remind_id INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE "users" (

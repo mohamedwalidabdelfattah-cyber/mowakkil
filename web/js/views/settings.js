@@ -9,6 +9,14 @@ import { pickerHTML, bindPicker } from '../ai-privacy.js';
 import { deviceSupported, getRootFolder, pickRootFolder, getDeviceLabel, setDeviceLabel } from '../device-storage.js';
 import { WA_KINDS, WA_DEFAULTS, WA_PLACEHOLDERS, fillTemplate, resetWaSettings } from '../whatsapp.js';
 
+// ساعة بتوقيت القاهرة بالعربي: 7 → «7 الصبح»، 22 → «10 بالليل»
+function hourLabel(h) {
+  if (h === 0) return '12 بالليل';
+  if (h === 12) return '12 الضهر';
+  const n = h % 12;
+  return h < 5 ? `${n} الفجر` : h < 12 ? `${n} الصبح` : h < 15 ? `${n} الضهر` : h < 18 ? `${n} العصر` : h < 20 ? `${n} المغرب` : `${n} بالليل`;
+}
+
 // ============================================================
 // رسايل واتساب: تعديل القوالب الجاهزة
 // ============================================================
@@ -482,7 +490,7 @@ async function renderNotifTab(content, s, isAdmin, reload) {
   const leadOpts = [[0, 'يوم الجلسة الصبح'], [1, 'قبلها بيوم'], [2, 'قبلها بيومين'], [3, 'قبلها بـ 3 أيام'], [7, 'قبلها بأسبوع']];
 
   // إعداداتي أنا (من السيرفر) — لو فشلت نكمّل بالافتراضي
-  let mine = { muted: [], quiet_hours: true, push: { configured: false, devices: 0 } };
+  let mine = { muted: [], quiet_hours: true, quiet_from: 22, quiet_to: 7, remind_hour: 7, push: { configured: false, devices: 0 } };
   try { mine = { ...mine, ...(await notif.getMyNotifPrefs()) }; } catch {}
   const muted = new Set(mine.muted || []);
   const pushOk = notif.pushSupported() && mine.push?.configured;
@@ -547,14 +555,36 @@ async function renderNotifTab(content, s, isAdmin, reload) {
           ${sw('nt-my-' + g.key, !off && !muted.has(g.key), off)}
         </div>`;
       }).join('')}
-      <label class="nt-row" for="nt-quiet">
+      <div class="nt-row">
+        <div class="nt-row-ic">⏰</div>
+        <div class="nt-row-body">
+          <label class="nt-row-title" for="nt-remind">ميعاد تذكيرات اليوم</label>
+          <div class="nt-row-desc">تذكير الجلسات والمهام المستحقة والمواعيد والأتعاب المتأخرة بيوصلك على الجهاز الساعة دي كل يوم. باقي الإشعارات (قضية جديدة، مهمة اتكلفت بيها…) بتوصل في لحظتها.</div>
+          <div class="nt-extra">
+            <select id="nt-remind" class="input">
+              ${[4, 5, 6, 7, 8, 9, 10, 11, 12].map(h => `<option value="${h}" ${h === Number(mine.remind_hour ?? 7) ? 'selected' : ''}>${hourLabel(h)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="nt-row ${mine.quiet_hours === false ? 'off' : ''}" id="nt-quiet-row">
         <div class="nt-row-ic">🌙</div>
         <div class="nt-row-body">
-          <div class="nt-row-title">ساعات الهدوء</div>
-          <div class="nt-row-desc">من 10 بالليل لـ 7 الصبح الإشعارات مش بترن على الجهاز — بتوصلك الصبح مع بعض.</div>
+          <label class="nt-row-title" for="nt-quiet">ساعات الهدوء</label>
+          <div class="nt-row-desc">في الوقت ده الإشعارات مش بترن على الجهاز — بتستنى وتوصلك مع بعض أول ما يخلص. اقفلها لو عاوز كل حاجة توصل في لحظتها حتى بالليل.</div>
+          <div class="nt-extra">
+            <label for="nt-qfrom">من</label>
+            <select id="nt-qfrom" class="input" ${mine.quiet_hours === false ? 'disabled' : ''}>
+              ${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === Number(mine.quiet_from ?? 22) ? 'selected' : ''}>${hourLabel(h)}</option>`).join('')}
+            </select>
+            <label for="nt-qto">لـ</label>
+            <select id="nt-qto" class="input" ${mine.quiet_hours === false ? 'disabled' : ''}>
+              ${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === Number(mine.quiet_to ?? 7) ? 'selected' : ''}>${hourLabel(h)}</option>`).join('')}
+            </select>
+          </div>
         </div>
         ${sw('nt-quiet', mine.quiet_hours !== false)}
-      </label>
+      </div>
     </div>
 
     ${isAdmin ? `
@@ -638,9 +668,23 @@ async function renderNotifTab(content, s, isAdmin, reload) {
       }
     });
   }
+  const quietUi = (on) => {
+    content.querySelector('#nt-quiet-row')?.classList.toggle('off', !on);
+    for (const id of ['#nt-qfrom', '#nt-qto']) { const el = content.querySelector(id); if (el) el.disabled = !on; }
+  };
   content.querySelector('#nt-quiet')?.addEventListener('change', async (e) => {
-    if (!(await saveMine({ quiet_hours: e.target.checked }))) e.target.checked = !e.target.checked;
+    quietUi(e.target.checked);
+    if (!(await saveMine({ quiet_hours: e.target.checked }))) { e.target.checked = !e.target.checked; quietUi(e.target.checked); }
   });
+  // المواعيد: لو الحفظ فشل نرجّع القيمة اللي كانت
+  for (const [id, key] of [['#nt-remind', 'remind_hour'], ['#nt-qfrom', 'quiet_from'], ['#nt-qto', 'quiet_to']]) {
+    const el = content.querySelector(id);
+    if (!el) continue;
+    let prev = el.value;
+    el.addEventListener('change', async () => {
+      if (await saveMine({ [key]: Number(el.value) })) prev = el.value; else el.value = prev;
+    });
+  }
 
   if (!isAdmin) return;
   const patch = async (body) => {

@@ -71,19 +71,28 @@ export function clearPrefsCache(officeId) { prefsCache.delete(officeId); }
 // الفئات اللي المستخدم يقدر يقفلها لنفسه (نفس مفاتيح إعدادات المكتب)
 export const USER_PREF_KEYS = [...new Set(Object.values(NOTIF_TYPES).map(t => t.pref).filter(Boolean))];
 
+// التذكيرات اليومية (بتتعمل من الـ cron الصبح بدري) — بتوصل الجهاز في الساعة اللي المستخدم اختارها
+export const REMIND_TYPES = ['session_reminder', 'task_due', 'event_reminder', 'fee_overdue'];
+const hour = (v, d) => { const n = Number(v); return Number.isInteger(n) && n >= 0 && n <= 23 ? n : d; };
+
 // إعدادات المستخدم (سطر واحد بالـ PRIMARY KEY). لو الجدول لسه مش موجود → الافتراضي
 export async function userPrefs(env, userId) {
+  const def = { exists: false, muted: [], quiet_hours: true, last_push_id: 0, quiet_from: 22, quiet_to: 7, remind_hour: 7 };
+  let r = null;
   try {
-    const r = await env.DB.prepare('SELECT muted, quiet_hours, last_push_id FROM user_notif_prefs WHERE user_id = ?').bind(userId).first();
-    return {
-      exists: !!r,
-      muted: String(r?.muted || '').split(',').map(x => x.trim()).filter(k => USER_PREF_KEYS.includes(k)),
-      quiet_hours: r ? Number(r.quiet_hours) === 1 : true,
-      last_push_id: Number(r?.last_push_id || 0),
-    };
-  } catch {
-    return { exists: false, muted: [], quiet_hours: true, last_push_id: 0 };
-  }
+    r = await env.DB.prepare('SELECT * FROM user_notif_prefs WHERE user_id = ?').bind(userId).first();
+  } catch { return def; }
+  if (!r) return def;
+  return {
+    exists: true,
+    muted: String(r.muted || '').split(',').map(x => x.trim()).filter(k => USER_PREF_KEYS.includes(k)),
+    quiet_hours: Number(r.quiet_hours) === 1,
+    last_push_id: Number(r.last_push_id || 0),
+    // الأعمدة دي من 058 — قبلها الافتراضي
+    quiet_from: hour(r.quiet_from, 22),
+    quiet_to: hour(r.quiet_to, 7),
+    remind_hour: hour(r.remind_hour, 7),
+  };
 }
 // الأنواع اللي المستخدم قافلها لنفسه
 export function mutedTypes(muted) {
@@ -317,6 +326,9 @@ async function getMyPrefs({ env, authUser }) {
   return ok(env, {
     muted: p.muted,
     quiet_hours: p.quiet_hours,
+    quiet_from: p.quiet_from,
+    quiet_to: p.quiet_to,
+    remind_hour: p.remind_hour,
     push: { configured: pushConfigured(env), public_key: env.VAPID_PUBLIC_KEY || null, devices },
   });
 }
@@ -324,8 +336,8 @@ async function getMyPrefs({ env, authUser }) {
 async function ensurePrefsRow(env, authUser) {
   // أول مرة: آخر إشعار موجود دلوقتي يعتبر "اتبعت" — عشان أول push ميجيبش إشعارات قديمة
   await env.DB.prepare(
-    `INSERT INTO user_notif_prefs (user_id, office_id, last_push_id)
-     VALUES (?, ?, COALESCE((SELECT MAX(id) FROM notifications), 0))
+    `INSERT INTO user_notif_prefs (user_id, office_id, last_push_id, last_remind_id)
+     VALUES (?1, ?2, COALESCE((SELECT MAX(id) FROM notifications), 0), COALESCE((SELECT MAX(id) FROM notifications), 0))
      ON CONFLICT(user_id) DO NOTHING`
   ).bind(authUser.user_id, authUser.office_id).run();
 }
@@ -335,10 +347,23 @@ async function putMyPrefs({ env, authUser, request }) {
   try { body = await request.json(); } catch {}
   const muted = Array.isArray(body.muted) ? body.muted.filter(k => USER_PREF_KEYS.includes(k)) : null;
   const quiet = body.quiet_hours === undefined ? null : (body.quiet_hours ? 1 : 0);
+  // المواعيد: ساعة من 0 لـ 23 بتوقيت القاهرة
+  const times = {};
+  for (const k of ['quiet_from', 'quiet_to', 'remind_hour']) {
+    if (body[k] === undefined) continue;
+    const h = hour(body[k], null);
+    if (h === null) return fail(env, 'الساعة لازم تكون من 0 لـ 23', 400);
+    times[k] = h;
+  }
   try {
     await ensurePrefsRow(env, authUser);
     if (muted) await env.DB.prepare(`UPDATE user_notif_prefs SET muted = ?, updated_at = datetime('now') WHERE user_id = ?`).bind(muted.join(','), authUser.user_id).run();
     if (quiet !== null) await env.DB.prepare(`UPDATE user_notif_prefs SET quiet_hours = ?, updated_at = datetime('now') WHERE user_id = ?`).bind(quiet, authUser.user_id).run();
+    const keys = Object.keys(times);
+    if (keys.length) {
+      await env.DB.prepare(`UPDATE user_notif_prefs SET ${keys.map(k => k + ' = ?').join(', ')}, updated_at = datetime('now') WHERE user_id = ?`)
+        .bind(...keys.map(k => times[k]), authUser.user_id).run();
+    }
   } catch (e) {
     console.error('putMyPrefs failed:', e.message);
     return fail(env, 'مقدرناش نحفظ الإعداد دلوقتي — جرّب تاني', 500);

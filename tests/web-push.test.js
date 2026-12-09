@@ -8,6 +8,8 @@ import { b64u, ub64u, encryptPayload } from '../worker/services/web-push.js';
 import { pushDigest } from '../worker/services/push-digest.js';
 
 const SETUP_KEY = 'test-setup-key';
+// ساعة معيّنة بتوقيت القاهرة (ديسمبر = UTC+2)
+const cairo = (h) => new Date(Date.UTC(2026, 11, 9, (h - 2 + 24) % 24, 10));
 const enc = new TextEncoder();
 const PUSH_HOST = 'https://fcm.googleapis.com/fcm/send/';
 
@@ -181,7 +183,7 @@ describe('web push', () => {
       `INSERT INTO notifications (office_id, type, title, body, link, priority, reference_type, reference_id)
        VALUES (?, 'session_reminder', 'جلسة بكرة — أحمد', 'قضية 12', '#case-5', 'high', 'session', 99)`
     ).bind(a.office_id).run();
-    await pushDigest(env);
+    await pushDigest(env, { now: cairo(10) });
     expect(sent.length).toBe(1);
     expect(sent[0].headers.urgency).toBe('high');
     const msg = await decrypt(dev, sent[0].body);
@@ -190,9 +192,44 @@ describe('web push', () => {
     // الجهاز اتمسح التطبيق منه → 410 → الاشتراك يتشال
     pushStatus = 410; sent = [];
     await env.DB.prepare(`INSERT INTO notifications (office_id, type, title) VALUES (?, 'task_due', 'مهمة مستحقة النهارده')`).bind(a.office_id).run();
-    await pushDigest(env);
+    await pushDigest(env, { now: cairo(10) });
     expect(sent.length).toBe(1);
     const left = await env.DB.prepare('SELECT COUNT(*) AS c FROM push_subscriptions').first();
     expect(left.c).toBe(0);
+  });
+
+  it('daily reminders wait for the hour the user picked; other notifications respect custom quiet hours', async () => {
+    const a = await makeOffice('A', 'a@a.com');
+    // تذكيرات 9 الصبح، هدوء من 11 بالليل لـ 6 الصبح
+    const p = await api(a.token, '/api/notifications/prefs', 'PATCH', { remind_hour: 9, quiet_from: 23, quiet_to: 6 });
+    expect(p.status).toBe(200);
+    const prefs = await (await api(a.token, '/api/notifications/prefs')).json();
+    expect(prefs).toMatchObject({ remind_hour: 9, quiet_from: 23, quiet_to: 6, quiet_hours: true });
+    expect((await api(a.token, '/api/notifications/prefs', 'PATCH', { remind_hour: 30 })).status).toBe(400);
+
+    const dev = await makeDevice();
+    await api(a.token, '/api/notifications/push/subscribe', 'POST', dev.json);
+    const add = (type, title) => env.DB.prepare(`INSERT INTO notifications (office_id, type, title) VALUES (?, ?, ?)`).bind(a.office_id, type, title).run();
+    await add('session_reminder', 'جلسة النهارده');
+    await add('case_created', 'قضية جديدة');
+
+    await pushDigest(env, { now: cairo(4) });   // هدوء: ولا حاجة
+    expect(sent.length).toBe(0);
+    await pushDigest(env, { now: cairo(7) });   // الهدوء خلص: القضية بس، التذكير لسه
+    expect(sent.length).toBe(1);
+    expect((await decrypt(dev, sent[0].body)).title).toBe('قضية جديدة');
+    await pushDigest(env, { now: cairo(8) });
+    expect(sent.length).toBe(1);
+    await pushDigest(env, { now: cairo(9) });   // ميعاد التذكيرات
+    expect(sent.length).toBe(2);
+    expect((await decrypt(dev, sent[1].body)).title).toBe('جلسة النهارده');
+    await pushDigest(env, { now: cairo(10) });  // ومبتتكررش
+    expect(sent.length).toBe(2);
+
+    // قفل ساعات الهدوء: الإشعار يوصل حتى الساعة 3 الفجر
+    await api(a.token, '/api/notifications/prefs', 'PATCH', { quiet_hours: false });
+    await add('task_assigned', 'مهمة ليك');
+    await pushDigest(env, { now: cairo(3) });
+    expect(sent.length).toBe(3);
   });
 });

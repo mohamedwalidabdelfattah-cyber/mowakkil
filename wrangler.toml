@@ -31,7 +31,8 @@ binding = "NAQD"
 index_name = "naqd-principles-m3"
 
 [triggers]
-crons = ["0 3 * * *", "*/30 * * * *"]
+# اليومي 2 الصبح UTC (4 الفجر بتوقيت القاهرة، 5 في الصيفي): التذكيرات بتتعمل قبل أبكر ميعاد يختاره المستخدم
+crons = ["0 2 * * *", "*/30 * * * *"]
 
 [vars]
 ALLOWED_ORIGINS = "https://mowakkil-2026.pages.dev,https://*.mowakkil-2026.pages.dev,https://mowakkil-admin.pages.dev,https://*.mowakkil-admin.pages.dev"
