@@ -9,6 +9,7 @@ import { waLinkFor } from '../phone.js';
 import { mountExportMenu, filterMeta } from '../exporter.js';
 import { countryInfo } from '../country.js';
 import { openModal } from '../modal.js';
+import { quickBar, addFee, addPayment, addCaseForClient, addSession, canAddFee, canAddPayment } from '../quick-actions.js';
 
 // حالة الفلاتر
 let currentFilters = {
@@ -500,7 +501,7 @@ function showInviteModal(invite, message, host) {
 // فتح موكل من البحث أو الإشعارات
 document.addEventListener('mowakkil:open-client', (e) => { if (e.detail?.id) showProfile(Number(e.detail.id)); });
 
-async function showProfile(id) {
+export async function showProfile(id, initialTab = 'overview') {
   document.getElementById('client-profile-modal')?.remove();
 
   const modal = document.createElement('div');
@@ -528,13 +529,21 @@ async function showProfile(id) {
   try {
     const d = await apiJson(`/api/clients/${id}/profile`);
     const { client, cases, fees, payments, sessions, invoices, stats } = d;
+    const money = canSeeMoney();
+    const reopen = (tab) => showProfile(id, tab);
+    const openCase = async (caseId, tab) => {
+      const { showCaseDetail } = await import('./cases.js');
+      showCaseDetail(Number(caseId), tab); // بيفتح فوق ملف الموكل، ولما يتقفل ترجع له
+    };
+    const hasOpenFees = fees.some(f => (f.amount_due || 0) > (f.amount_paid || 0));
+    const telOf = (p) => String(p || '').replace(/[^\d+]/g, '');
 
     const tabsHtml = `
       <div class="case-tabs" style="display:flex;gap:8px;margin-bottom:16px;border-bottom:1px solid var(--border-soft);overflow-x:auto">
-        <button class="case-tab active" data-tab="overview">📋 نظرة عامة</button>
+        <button class="case-tab" data-tab="overview">📋 نظرة عامة</button>
         <button class="case-tab" data-tab="cases">📁 القضايا (${cases.length})</button>
-        <button class="case-tab" data-tab="fees">💰 الأتعاب (${fees.length})</button>
-        <button class="case-tab" data-tab="payments">💵 الدفعات (${payments.length})</button>
+        ${money ? `<button class="case-tab" data-tab="fees">💰 الأتعاب (${fees.length})</button>
+        <button class="case-tab" data-tab="payments">💵 الدفعات (${payments.length})</button>` : ''}
         <button class="case-tab" data-tab="sessions">📅 الجلسات (${sessions.length})</button>
         ${invoices.length ? `<button class="case-tab" data-tab="invoices">📄 الفواتير (${invoices.length})</button>` : ''}
       </div>
@@ -548,13 +557,19 @@ async function showProfile(id) {
         ${client.email ? `<div style="font-size:12.5px;color:var(--text-soft);margin-top:4px">✉️ <a href="mailto:${esc(client.email)}">${esc(client.email)}</a></div>` : ''}
         ${client.address ? `<div style="font-size:12.5px;color:var(--text-soft);margin-top:4px">📍 ${esc(client.address)}</div>` : ''}
         ${client.notes ? `<div style="font-size:12.5px;color:var(--text-soft);margin-top:6px;line-height:1.7">📝 ${esc(client.notes)}</div>` : ''}
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px">
+          ${client.phone ? `<a class="btn btn-ghost btn-sm" href="tel:${esc(telOf(client.phone))}">📞 اتصال</a>
+          <button class="btn btn-ghost btn-sm wa-ghost" data-cp-wa>💬 واتساب</button>` : ''}
+          ${money ? `<button class="btn btn-ghost btn-sm" data-cp-statement>📄 كشف حساب</button>` : ''}
+        </div>
       </div>
 
       <div class="stats" style="margin-bottom:16px">
         <div class="stat"><div class="l">📁 قضايا</div><div class="n primary">${stats.total_cases}</div></div>
-        <div class="stat"><div class="l">💰 إجمالي الأتعاب</div><div class="n">${fmtMoney(stats.total_fees)}</div></div>
+        ${money ? `<div class="stat"><div class="l">💰 إجمالي الأتعاب</div><div class="n">${fmtMoney(stats.total_fees)}</div></div>
         <div class="stat"><div class="l">✅ مدفوع</div><div class="n success">${fmtMoney(stats.total_paid)}</div></div>
-        <div class="stat"><div class="l">⚠️ متبقي</div><div class="n danger">${fmtMoney(stats.total_remaining)}</div></div>
+        <div class="stat"><div class="l">⚠️ متبقي</div><div class="n danger">${fmtMoney(stats.total_remaining)}</div></div>` : `
+        <div class="stat"><div class="l">📅 جلسات قادمة</div><div class="n">${stats.upcoming_count}</div></div>`}
       </div>
 
       ${tabsHtml}
@@ -571,6 +586,7 @@ async function showProfile(id) {
             <div style="display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:6px">
               <span>عدد القضايا:</span><strong>${stats.total_cases}</strong>
             </div>
+            ${money ? `
             <div style="display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:6px">
               <span>إجمالي الأتعاب:</span><strong>${fmtMoney(stats.total_fees)} ${cur()}</strong>
             </div>
@@ -580,6 +596,7 @@ async function showProfile(id) {
             <div style="display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:6px">
               <span>المتبقي:</span><strong style="color:var(--danger)">${fmtMoney(stats.total_remaining)} ${cur()}</strong>
             </div>
+` : ''}
             <div style="display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:6px;padding-top:8px;border-top:1px solid var(--border)">
               <span>جلسات قادمة:</span><strong>${stats.upcoming_count}</strong>
             </div>
@@ -593,20 +610,28 @@ async function showProfile(id) {
             ` : ''}
           </div>
         `;
+        // أزرار سريعة: كل اللي بيتعمل للموكل من مكانه
+        quickBar(el, [
+          canDo('cases.create') && { key: 'case', label: '📁 قضية جديدة', primary: true },
+          canDo('agenda.create') && cases.length && { key: 'session', label: '📅 جلسة' },
+          money && canAddFee() && { key: 'fee', label: '💰 أتعاب' },
+          money && canAddPayment() && { key: 'pay', label: '💵 تسجيل دفعة' },
+        ], quick);
       }
 
       if (tab === 'cases') {
         el.innerHTML = cases.length
           ? cases.map(c => `
-              <div class="item" style="padding:12px 0;border-bottom:1px solid var(--border-soft)">
+              <div class="item cp-link" data-open-case="${c.id}" role="button" tabindex="0" style="padding:12px 0;border-bottom:1px solid var(--border-soft);cursor:pointer">
                 <div class="top">
                   <span class="name">${esc(c.case_number || 'قضية #' + c.id)}</span>
                   <span class="badge ${c.status === 'مؤرشفة' ? 'suspended' : 'active'}">${esc(c.status)}</span>
                 </div>
-                <div class="meta">🏛️ ${esc(c.court || '—')} ${c.degree ? '· ' + esc(c.degree) : ''}</div>
+                <div class="meta">🏛️ ${esc(c.court || '—')} ${c.degree ? '· ' + esc(c.degree) : ''} · <span style="color:var(--primary)">فتح الملف ←</span></div>
               </div>
             `).join('')
           : empty('مفيش قضايا', '📁');
+        quickBar(el, [canDo('cases.create') && { key: 'case', label: '➕ قضية جديدة للموكل', primary: true }], quick);
       }
 
       if (tab === 'fees') {
@@ -619,9 +644,16 @@ async function showProfile(id) {
                 </div>
                 <div class="meta">مستحق: ${fmtMoney(f.amount_due)} ${cur()} · مدفوع: ${fmtMoney(f.amount_paid)} ${cur()}</div>
                 ${f.due_date ? `<div class="meta" style="font-size:12px">📅 ${esc(f.due_date)}</div>` : ''}
+                ${canAddPayment() && (f.amount_due || 0) > (f.amount_paid || 0) ? `<button class="btn btn-ghost btn-sm" data-pay-fee="${f.id}" style="margin-top:6px">💵 دفعة</button>` : ''}
               </div>
             `).join('')
           : empty('مفيش أتعاب', '💰');
+        quickBar(el, [
+          canAddFee() && { key: 'fee', label: '➕ أتعاب جديدة', primary: true },
+          canAddPayment() && { key: 'pay', label: '💵 تسجيل دفعة' },
+        ], quick);
+        el.querySelectorAll('[data-pay-fee]').forEach(b => b.addEventListener('click', () =>
+          addPayment({ clientId: id, fees, feeId: b.dataset.payFee }, () => reopen('fees'))));
       }
 
       if (tab === 'payments') {
@@ -636,6 +668,10 @@ async function showProfile(id) {
               </div>
             `).join('') + (payments.length >= 20 ? '<div class="meta" style="margin-top:8px">بيظهر آخر 20 دفعة — كل الدفعات في <b>كشف الحساب</b>.</div>' : '')
           : empty('مفيش دفعات', '💵');
+        quickBar(el, [
+          canAddPayment() && { key: 'pay', label: '💵 تسجيل دفعة', primary: true },
+          { key: 'statement', label: '📄 كشف الحساب' },
+        ], quick);
       }
 
       if (tab === 'sessions') {
@@ -643,7 +679,7 @@ async function showProfile(id) {
           ? sessions.map(s => {
               const isUpcoming = new Date(s.session_date) >= new Date();
               return `
-                <div class="item" style="padding:12px 0;border-bottom:1px solid var(--border-soft)">
+                <div class="item ${s.case_id ? 'cp-link' : ''}" ${s.case_id ? `data-open-case="${s.case_id}" data-open-tab="sessions" role="button" tabindex="0"` : ''} style="padding:12px 0;border-bottom:1px solid var(--border-soft);${s.case_id ? 'cursor:pointer' : ''}">
                   <div class="top">
                     <span class="name">${esc(s.case_number || '—')}</span>
                     <span class="badge ${isUpcoming ? 'active' : 'trial'}">${isUpcoming ? 'قادمة' : 'منتهية'}</span>
@@ -654,6 +690,7 @@ async function showProfile(id) {
               `;
             }).join('') + (sessions.length >= 30 ? '<div class="meta" style="margin-top:8px">بيظهر آخر 30 جلسة — كل جلسات أي قضية في ملفها.</div>' : '')
           : empty('مفيش جلسات', '📅');
+        quickBar(el, [canDo('agenda.create') && cases.length && { key: 'session', label: '➕ جلسة جديدة', primary: true }], quick);
       }
 
       if (tab === 'invoices') {
@@ -678,7 +715,29 @@ async function showProfile(id) {
       }
     };
 
-    renderTab('overview');
+    // الأزرار السريعة (مشتركة بين التابات)
+    function quick(k) {
+      if (k === 'case') return addCaseForClient(id, () => reopen('cases'));
+      if (k === 'session') return addSession({ cases }, () => reopen('sessions'));
+      if (k === 'fee') return addFee({ clientId: id, cases }, () => reopen('fees'));
+      if (k === 'pay') return addPayment({ clientId: id, fees }, () => reopen(hasOpenFees ? 'fees' : 'payments'));
+      if (k === 'statement') return openStatement(id);
+    }
+    // فتح القضية من تاب القضايا أو الجلسات
+    modal.addEventListener('click', (e) => {
+      const row = e.target.closest('[data-open-case]');
+      if (row && !e.target.closest('button,a')) openCase(row.dataset.openCase, row.dataset.openTab || 'overview');
+      if (e.target.closest('[data-cp-statement]')) openStatement(id);
+      if (e.target.closest('[data-cp-wa]')) openWhatsAppComposer({ kind: 'general', kinds: ['general'], phone: client.phone, client_name: client.name });
+    });
+    modal.addEventListener('keydown', (e) => {
+      const row = e.target.closest?.('[data-open-case]');
+      if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openCase(row.dataset.openCase, row.dataset.openTab || 'overview'); }
+    });
+
+    const startTab = modal.querySelector(`.case-tab[data-tab="${initialTab}"]`) ? initialTab : 'overview';
+    modal.querySelectorAll('.case-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === startTab));
+    renderTab(startTab);
 
     modal.querySelectorAll('.case-tab').forEach(btn => {
       btn.addEventListener('click', () => {

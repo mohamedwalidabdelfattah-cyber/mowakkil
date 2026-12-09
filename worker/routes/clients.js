@@ -157,7 +157,7 @@ async function profile({ env, officeId, params }) {
   ).bind(id, officeId).all();
 
   const { results: sessions } = await env.DB.prepare(
-    `SELECT s.id, s.session_date, s.notes, c.case_number, c.court
+    `SELECT s.id, s.session_date, s.notes, c.id AS case_id, c.case_number, c.court
      FROM sessions s
      JOIN cases c ON c.id = s.case_id
      WHERE c.client_id = ? AND c.office_id = ? AND c.deleted_at IS NULL

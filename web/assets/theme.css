@@ -1424,3 +1424,10 @@ html.no-flags .country-opt .cf { display: none; }
 .ai-table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 13px; }
 .ai-table th, .ai-table td { border: 1px solid var(--border); padding: 6px 10px; text-align: start; vertical-align: top; }
 .ai-table th { background: var(--surface-2); font-weight: 700; color: var(--text); }
+
+/* أزرار سريعة جوه ملف القضية / الموكل (quick-actions.js) */
+.quick-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.quick-bar .btn { white-space: nowrap; }
+@media (max-width: 560px) { .quick-bar .btn { flex: 1 1 calc(50% - 8px); justify-content: center; } }
+.cp-link { border-radius: 8px; transition: background .15s; }
+.cp-link:hover, .cp-link:focus-visible { background: var(--gray-50); outline: none; }

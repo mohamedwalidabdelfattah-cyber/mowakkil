@@ -14,6 +14,7 @@ import { mountAiMeter } from '../ai-usage.js';
 import { isSaudi } from '../country.js';
 import { sessionActionsHTML, bindSessionActions } from '../session-edit.js';
 import { editFee, canEditFee } from '../fee-edit.js';
+import { quickBar, addFee, addPayment, addSession, canAddFee, canAddPayment } from '../quick-actions.js';
 
 let currentFilters = {
   archived: false,
@@ -329,7 +330,7 @@ async function editCaseInfo(c, onDone) {
   if (saved) { toast('✅ اتعدّلت بيانات القضية', 'ok'); await onDone?.(); }
 }
 
-async function showCaseDetail(id, initialTab = 'overview') {
+export async function showCaseDetail(id, initialTab = 'overview') {
   document.getElementById('case-detail-modal')?.remove();
 
   const modal = document.createElement('div');
@@ -438,7 +439,11 @@ async function showCaseDetail(id, initialTab = 'overview') {
                 <strong style="font-family:var(--font-mono)">${esc(c.client_phone)}</strong>
               </div>
             ` : ''}
-            ${c.client_id ? `<button class="btn btn-sm wa-send" data-wa="client" style="margin-top:10px">💬 رسالة واتساب للموكل</button>` : ''}
+            ${c.client_id ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+              <button class="btn btn-sm wa-send" data-wa="client">💬 رسالة واتساب للموكل</button>
+              ${c.client_phone ? `<a class="btn btn-ghost btn-sm" href="tel:${esc(String(c.client_phone).replace(/[^\d+]/g, ''))}">📞 اتصال</a>` : ''}
+              <button class="btn btn-ghost btn-sm" data-open-client>👤 ملف الموكل</button>
+            </div>` : ''}
           </div>
           <div class="card" style="background:var(--gray-50)">
             <div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 12px">
@@ -479,6 +484,26 @@ async function showCaseDetail(id, initialTab = 'overview') {
         `;
         renderCaseTeam(document.getElementById('case-team-card'), c.id);
         fillCaseBranch(el, c);
+        el.querySelector('[data-open-client]')?.addEventListener('click', async () => {
+          const { showProfile } = await import('./clients.js');
+          showProfile(c.client_id);
+        });
+        // أزرار سريعة: أكتر حاجات بتتعمل على القضية، من غير ما تدوّر على التاب
+        quickBar(el, [
+          can('agenda.create') && { key: 'session', label: '📅 جلسة جديدة', primary: true },
+          !hideFees && canAddFee() && { key: 'fee', label: '💰 أتعاب' },
+          !hideFees && canAddPayment() && fees.some(f => (f.amount_due || 0) > (f.amount_paid || 0)) && { key: 'pay', label: '💵 تسجيل دفعة' },
+          !hideExp && can('expenses.create') && { key: 'expense', label: '💸 مصروف' },
+          can('tasks.create') && { key: 'task', label: '✅ مهمة' },
+          can('documents.create') && { key: 'doc', label: '📎 رفع مستند' },
+        ], (k) => {
+          if (k === 'session') return addSession({ caseId: id }, () => { reloadCases?.(); showCaseDetail(id, 'sessions'); });
+          if (k === 'fee') return addFee({ clientId: c.client_id || null, caseId: id }, () => showCaseDetail(id, 'fees'));
+          if (k === 'pay') return addPayment({ clientId: c.client_id || null, caseId: id, fees: fees.map(f => ({ ...f, case_number: c.case_number })) }, () => showCaseDetail(id, 'fees'));
+          if (k === 'expense') return goTab('expenses', '[data-add-case-expense]');
+          if (k === 'task') return goTab('tasks', '[data-add-case-task]');
+          if (k === 'doc') return goTab('docs');
+        });
         el.querySelector('[data-edit-case]')?.addEventListener('click', () =>
           editCaseInfo(c, () => { reloadCases?.(); showCaseDetail(id, 'overview'); }));
       }
@@ -535,10 +560,21 @@ async function showCaseDetail(id, initialTab = 'overview') {
                 ${f.notes ? `<div class="meta">📝 ${esc(f.notes)}</div>` : ''}
                 ${c.client_id && f.status !== 'مدفوع بالكامل' && (f.amount_due || 0) > (f.amount_paid || 0)
                   ? `<button class="btn btn-ghost btn-sm wa-ghost" data-wa="fee" data-wa-id="${f.id}" style="margin-top:6px">💬 تذكير بالأتعاب</button>` : ''}
+                ${canAddPayment() && (f.amount_due || 0) > (f.amount_paid || 0) ? `<button class="btn btn-ghost btn-sm" data-pay-fee="${f.id}" style="margin-top:6px">💵 دفعة</button>` : ''}
                 ${canEditFee() ? `<button class="btn btn-ghost btn-sm" data-edit-fee="${f.id}" style="margin-top:6px">✏️ تعديل</button>` : ''}
               </div>
             `).join('')
           : empty('مفيش أتعاب', '💰');
+        const feesForPay = fees.map(f => ({ ...f, case_number: c.case_number }));
+        quickBar(el, [
+          canAddFee() && { key: 'fee', label: '➕ أتعاب جديدة', primary: true },
+          canAddPayment() && fees.some(f => (f.amount_due || 0) > (f.amount_paid || 0)) && { key: 'pay', label: '💵 تسجيل دفعة' },
+        ], (k) => {
+          if (k === 'fee') addFee({ clientId: c.client_id || null, caseId: id }, () => showCaseDetail(id, 'fees'));
+          else addPayment({ clientId: c.client_id || null, caseId: id, fees: feesForPay }, () => showCaseDetail(id, 'fees'));
+        });
+        el.querySelectorAll('[data-pay-fee]').forEach(b => b.addEventListener('click', () =>
+          addPayment({ clientId: c.client_id || null, caseId: id, fees: feesForPay, feeId: b.dataset.payFee }, () => showCaseDetail(id, 'fees'))));
         el.querySelectorAll('[data-edit-fee]').forEach(b => b.addEventListener('click', () => {
           const f = fees.find(x => String(x.id) === b.dataset.editFee);
           if (f) editFee(f, () => showCaseDetail(id, 'fees'));
@@ -641,6 +677,13 @@ async function showCaseDetail(id, initialTab = 'overview') {
         }
       }
     };
+
+    // يفتح تاب، ولو اتحدد زرار جواه يدوس عليه (مصروف / مهمة من الأزرار السريعة)
+    function goTab(tab, clickSel) {
+      modal.querySelectorAll('.case-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      renderTab(tab);
+      if (clickSel) document.getElementById('case-tab-content')?.querySelector(clickSel)?.click();
+    }
 
     renderTab(initialTab);
     modal.querySelectorAll('.case-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === initialTab));
