@@ -201,7 +201,12 @@ async function handleFetch(request, env) {
 
 export default {
   async fetch(request, env) {
-    return handleFetch(request, env);
+    const res = await handleFetch(request, env);
+    // CORS على كل رد حسب الـ Origin اللي طلب (من القايمة المسموحة بس) — كتير من الـ handlers بينادوا ok()/fail()
+    // من غير request، فكانوا بيرجعوا أول origin في القايمة (تطبيق المكاتب) والمتصفح بيرفض الرد للوحة الإدارة
+    if (!request.headers.get('origin') || !res) return res;
+    try { return cors(res, env, request); }
+    catch { return cors(new Response(res.body, res), env, request); } // headers مقفولة (رد جاي من fetch)
   },
   async scheduled(event, env, ctx) {
     // الفحص الدوري (كل نص ساعة): قاعدة البيانات بترد؟ — من غير شغل اليوم التقيل
