@@ -119,9 +119,10 @@ self.addEventListener('push', (event) => {
   try { data = event.data ? event.data.json() : {}; } catch { data = { title: 'مُوكِّل', body: event.data?.text() || '' }; }
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    // التطبيق مفتوح قدام المستخدم → الجرس اللي جوه بيتحدث، من غير إشعار على الشاشة
+    // الجرس اللي جوه التطبيق بيتحدث لو مفتوح
     wins.forEach(w => w.postMessage({ type: 'mowakkil:push', data }));
-    if (wins.some(w => w.visibilityState === 'visible' && w.focused)) return;
+    // الإشعار بيتعرض دايماً: الآيفون (Safari) بيلغي اشتراك الجهاز لو وصله push ومتعرضش إشعار،
+    // وكروم بيعرض بداله "الموقع اتحدّث في الخلفية". وكمان النافذة ممكن تكون "مفتوحة" والموبايل مقفول.
     await self.registration.showNotification(data.title || 'مُوكِّل', {
       body: data.body || '',
       tag: data.tag || 'mowakkil',

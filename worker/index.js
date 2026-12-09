@@ -1,6 +1,7 @@
 import { cors, fail, json, preflight } from './lib/response.js';
 import { getAuthUser } from './lib/auth.js';
 import { matchRoute } from './lib/router.js';
+import { withPushQueue } from './lib/push-queue.js';
 import { checkSubscription } from './middleware/subscription.js';
 
 // ---- route modules ----
@@ -200,8 +201,9 @@ async function handleFetch(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
-    const res = await handleFetch(request, env);
+  async fetch(request, env, ctx) {
+    // الإشعارات اللي بتتعمل أثناء الطلب بتتبعت على الأجهزة بعده على طول (lib/push-queue.js)
+    const res = await withPushQueue(env, ctx, () => handleFetch(request, env));
     // CORS على كل رد حسب الـ Origin اللي طلب (من القايمة المسموحة بس) — كتير من الـ handlers بينادوا ok()/fail()
     // من غير request، فكانوا بيرجعوا أول origin في القايمة (تطبيق المكاتب) والمتصفح بيرفض الرد للوحة الإدارة
     if (!request.headers.get('origin') || !res) return res;

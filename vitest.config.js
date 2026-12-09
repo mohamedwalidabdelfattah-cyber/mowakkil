@@ -22,6 +22,9 @@ export default defineWorkersConfig({
             JWT_SECRET: 'test-jwt-secret',
             SETUP_KEY: 'test-setup-key',
             ALLOWED_ORIGINS: 'https://x',
+            // مفاتيح VAPID للاختبارات بس (مولّدة عشوائي، مش مفاتيح الحقيقي) — tests/web-push.test.js
+            VAPID_PUBLIC_KEY: 'BLPUa1uGRgaQaVsq3Sh7DiwPGLbkcdlgSzA0cmFY6LD57BcNYRRLNeCUYSCr-0krF2fvLRFmxMUK7ORisJxC4h8',
+            VAPID_PRIVATE_KEY: 'hk_0nur7cS1ZJUdgstD903uEERY9ohX9hOolwfssYYk',
             // نسخة من شكل قاعدة البيانات (جداول بس، من غير بيانات) — حدّثها لما تضيف migration
             TEST_SCHEMA: fs.readFileSync('./tests/schema.sql', 'utf8'),
           },

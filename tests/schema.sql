@@ -1,27 +1,27 @@
-CREATE TABLE accounting_settings (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL REFERENCES offices(id),
-  setting_key TEXT NOT NULL,
-  setting_value TEXT,
-  updated_at TEXT DEFAULT (datetime('now')),
-  UNIQUE(office_id, setting_key)
+CREATE TABLE accounting_settings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  setting_key TEXT NOT NULL,
+  setting_value TEXT,
+  updated_at TEXT DEFAULT (datetime('now')),
+  UNIQUE(office_id, setting_key)
 );
 
-CREATE TABLE accounts (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL REFERENCES offices(id),
-  code TEXT NOT NULL,                    -- 1000, 2000, 4000, 5000...
-  name TEXT NOT NULL,                    -- نقدية، بنك، أتعاب قضايا...
-  name_en TEXT,                          -- Cash, Bank...
-  type TEXT NOT NULL,                    -- asset | liability | equity | revenue | expense
-  category TEXT,                         -- current_asset, fixed_asset, current_liability...
-  parent_id INTEGER REFERENCES accounts(id),
-  is_active INTEGER DEFAULT 1,
-  is_system INTEGER DEFAULT 0,           -- 1 = حساب أساسي مش بيتحذف
-  opening_balance REAL DEFAULT 0,
-  notes TEXT,
-  created_at TEXT DEFAULT (datetime('now')),
-  UNIQUE(office_id, code)
+CREATE TABLE accounts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  code TEXT NOT NULL,                    -- 1000, 2000, 4000, 5000...
+  name TEXT NOT NULL,                    -- نقدية، بنك، أتعاب قضايا...
+  name_en TEXT,                          -- Cash, Bank...
+  type TEXT NOT NULL,                    -- asset | liability | equity | revenue | expense
+  category TEXT,                         -- current_asset, fixed_asset, current_liability...
+  parent_id INTEGER REFERENCES accounts(id),
+  is_active INTEGER DEFAULT 1,
+  is_system INTEGER DEFAULT 0,           -- 1 = حساب أساسي مش بيتحذف
+  opening_balance REAL DEFAULT 0,
+  notes TEXT,
+  created_at TEXT DEFAULT (datetime('now')),
+  UNIQUE(office_id, code)
 );
 
 CREATE TABLE agenda_events (
@@ -48,31 +48,31 @@ CREATE TABLE ai_usage (
   PRIMARY KEY (office_id, day)
 );
 
-CREATE TABLE analyses (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL,
-  user_id INTEGER NOT NULL,
-  type TEXT NOT NULL,
-  title TEXT,
-  input_text TEXT NOT NULL,
-  result_json TEXT,
-  file_name TEXT,
-  created_at TEXT DEFAULT (datetime('now')), case_id INTEGER,
-  FOREIGN KEY (office_id) REFERENCES offices(id),
-  FOREIGN KEY (user_id) REFERENCES users(id)
+CREATE TABLE analyses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  title TEXT,
+  input_text TEXT NOT NULL,
+  result_json TEXT,
+  file_name TEXT,
+  created_at TEXT DEFAULT (datetime('now')), case_id INTEGER,
+  FOREIGN KEY (office_id) REFERENCES offices(id),
+  FOREIGN KEY (user_id) REFERENCES users(id)
 );
 
-CREATE TABLE audit_log (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER,
-  user_id INTEGER,
-  action TEXT NOT NULL,
-  entity TEXT,
-  entity_id INTEGER,
-  metadata TEXT,
-  ip TEXT,
-  user_agent TEXT,
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER,
+  user_id INTEGER,
+  action TEXT NOT NULL,
+  entity TEXT,
+  entity_id INTEGER,
+  metadata TEXT,
+  ip TEXT,
+  user_agent TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
 );
 
 CREATE TABLE branches (
@@ -92,118 +92,118 @@ CREATE TABLE case_members (
   UNIQUE(case_id, user_id)
 );
 
-CREATE TABLE cases (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL REFERENCES offices(id),
-  client_id INTEGER REFERENCES clients(id),
-  case_number TEXT,
-  court TEXT,
-  degree TEXT,
-  case_type TEXT,
-  status TEXT DEFAULT 'مفتوحة',
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE cases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  client_id INTEGER REFERENCES clients(id),
+  case_number TEXT,
+  court TEXT,
+  degree TEXT,
+  case_type TEXT,
+  status TEXT DEFAULT 'مفتوحة',
+  created_at TEXT DEFAULT (datetime('now'))
 , deleted_at TEXT, branch_id INTEGER REFERENCES branches(id), opponent_name TEXT, client_role TEXT, subject TEXT, claim_amount REAL);
 
-CREATE TABLE chat_messages (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  session_id INTEGER NOT NULL,
-  role TEXT NOT NULL,           -- 'user' | 'assistant'
-  content TEXT NOT NULL,
-  tool_calls TEXT,              -- JSON (اختياري)
-  created_at TEXT DEFAULT (datetime('now')),
-  FOREIGN KEY (session_id) REFERENCES chat_sessions(id) ON DELETE CASCADE
+CREATE TABLE chat_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id INTEGER NOT NULL,
+  role TEXT NOT NULL,           -- 'user' | 'assistant'
+  content TEXT NOT NULL,
+  tool_calls TEXT,              -- JSON (اختياري)
+  created_at TEXT DEFAULT (datetime('now')),
+  FOREIGN KEY (session_id) REFERENCES chat_sessions(id) ON DELETE CASCADE
 );
 
-CREATE TABLE chat_sessions (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL,
-  user_id INTEGER NOT NULL,
-  title TEXT,
-  created_at TEXT DEFAULT (datetime('now')),
-  updated_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE chat_sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  title TEXT,
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
 , case_id INTEGER);
 
-CREATE TABLE client_users (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL REFERENCES offices(id),
-  client_id INTEGER NOT NULL REFERENCES clients(id),
-  email TEXT,
-  phone TEXT,
-  password_hash TEXT NOT NULL,
-  salt TEXT NOT NULL,
-  full_name TEXT,
-  active INTEGER DEFAULT 1,
-  last_login_at TEXT,
-  invite_code TEXT,
-  invite_expires_at TEXT,
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE client_users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  client_id INTEGER NOT NULL REFERENCES clients(id),
+  email TEXT,
+  phone TEXT,
+  password_hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  full_name TEXT,
+  active INTEGER DEFAULT 1,
+  last_login_at TEXT,
+  invite_code TEXT,
+  invite_expires_at TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
 );
 
-CREATE TABLE clients (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL REFERENCES offices(id),
-  name TEXT NOT NULL,
-  phone TEXT,
-  national_id TEXT,
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE clients (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  name TEXT NOT NULL,
+  phone TEXT,
+  national_id TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
 , deleted_at TEXT, email TEXT, address TEXT, notes TEXT);
 
-CREATE TABLE cron_runs (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  job TEXT NOT NULL,
-  started_at TEXT DEFAULT (datetime('now')),
-  finished_at TEXT,
-  processed INTEGER DEFAULT 0,
-  failed INTEGER DEFAULT 0,
-  details TEXT
+CREATE TABLE cron_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  job TEXT NOT NULL,
+  started_at TEXT DEFAULT (datetime('now')),
+  finished_at TEXT,
+  processed INTEGER DEFAULT 0,
+  failed INTEGER DEFAULT 0,
+  details TEXT
 );
 
-CREATE TABLE documents (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL REFERENCES offices(id),
-  case_id INTEGER REFERENCES cases(id),
-  task_id INTEGER REFERENCES tasks(id),
-  doc_type TEXT,
-  file_name TEXT NOT NULL,
-  r2_key TEXT NOT NULL,
-  uploaded_by INTEGER REFERENCES users(id),
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE documents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  case_id INTEGER REFERENCES cases(id),
+  task_id INTEGER REFERENCES tasks(id),
+  doc_type TEXT,
+  file_name TEXT NOT NULL,
+  r2_key TEXT NOT NULL,
+  uploaded_by INTEGER REFERENCES users(id),
+  created_at TEXT DEFAULT (datetime('now'))
 , deleted_at TEXT, file_data TEXT, file_size INTEGER, mime_type TEXT, extracted_text TEXT, notes TEXT, storage TEXT DEFAULT 'cloud', device_label TEXT);
 
-CREATE TABLE expenses (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL REFERENCES offices(id),
-  expense_date TEXT NOT NULL,
-  description TEXT NOT NULL,
-  account_id INTEGER REFERENCES accounts(id),
-  amount REAL NOT NULL DEFAULT 0,
-  tax_amount REAL DEFAULT 0,
-  total_amount REAL NOT NULL DEFAULT 0,
-  payment_method TEXT,
-  vendor TEXT,
-  reference_number TEXT,
-  case_id INTEGER REFERENCES cases(id),
-  client_id INTEGER REFERENCES clients(id),
-  is_reimbursable INTEGER DEFAULT 0,
-  is_recurring INTEGER DEFAULT 0,
-  recurring_frequency TEXT,
-  receipt_url TEXT,
-  notes TEXT,
-  created_by INTEGER REFERENCES users(id),
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE expenses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  expense_date TEXT NOT NULL,
+  description TEXT NOT NULL,
+  account_id INTEGER REFERENCES accounts(id),
+  amount REAL NOT NULL DEFAULT 0,
+  tax_amount REAL DEFAULT 0,
+  total_amount REAL NOT NULL DEFAULT 0,
+  payment_method TEXT,
+  vendor TEXT,
+  reference_number TEXT,
+  case_id INTEGER REFERENCES cases(id),
+  client_id INTEGER REFERENCES clients(id),
+  is_reimbursable INTEGER DEFAULT 0,
+  is_recurring INTEGER DEFAULT 0,
+  recurring_frequency TEXT,
+  receipt_url TEXT,
+  notes TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT DEFAULT (datetime('now'))
 , paid_from_trust INTEGER NOT NULL DEFAULT 0, recurring_parent_id INTEGER, recurring_last TEXT, branch_id INTEGER REFERENCES branches(id), approval_status TEXT NOT NULL DEFAULT 'approved', approved_by INTEGER, approved_at TEXT);
 
-CREATE TABLE fees (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL REFERENCES offices(id),
-  case_id INTEGER REFERENCES cases(id),
-  client_id INTEGER REFERENCES clients(id),
-  amount_due REAL NOT NULL DEFAULT 0,
-  amount_paid REAL NOT NULL DEFAULT 0,
-  due_date TEXT,
-  status TEXT DEFAULT 'مستحق',
-  notes TEXT,
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE fees (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  case_id INTEGER REFERENCES cases(id),
+  client_id INTEGER REFERENCES clients(id),
+  amount_due REAL NOT NULL DEFAULT 0,
+  amount_paid REAL NOT NULL DEFAULT 0,
+  due_date TEXT,
+  status TEXT DEFAULT 'مستحق',
+  notes TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
 );
 
 CREATE TABLE followup_log (
@@ -238,83 +238,83 @@ CREATE TABLE generated_documents (
   updated_at TEXT
 );
 
-CREATE TABLE invoice_lines (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
-  description TEXT NOT NULL,
-  quantity REAL DEFAULT 1,
-  rate REAL NOT NULL DEFAULT 0,
-  amount REAL NOT NULL DEFAULT 0,
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE invoice_lines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+  description TEXT NOT NULL,
+  quantity REAL DEFAULT 1,
+  rate REAL NOT NULL DEFAULT 0,
+  amount REAL NOT NULL DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now'))
 );
 
-CREATE TABLE invoices (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL REFERENCES offices(id),
-  invoice_number TEXT NOT NULL,
-  client_id INTEGER REFERENCES clients(id),
-  case_id INTEGER REFERENCES cases(id),
-  issue_date TEXT NOT NULL,
-  due_date TEXT,
-  subtotal REAL NOT NULL DEFAULT 0,
-  tax_rate REAL DEFAULT 0,
-  tax_amount REAL DEFAULT 0,
-  discount REAL DEFAULT 0,
-  total REAL NOT NULL DEFAULT 0,
-  paid_amount REAL DEFAULT 0,
-  status TEXT DEFAULT 'مسودة',
-  notes TEXT,
-  terms TEXT,
-  created_by INTEGER REFERENCES users(id),
-  created_at TEXT DEFAULT (datetime('now')), fee_id INTEGER REFERENCES fees(id),
-  UNIQUE(office_id, invoice_number)
+CREATE TABLE invoices (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  invoice_number TEXT NOT NULL,
+  client_id INTEGER REFERENCES clients(id),
+  case_id INTEGER REFERENCES cases(id),
+  issue_date TEXT NOT NULL,
+  due_date TEXT,
+  subtotal REAL NOT NULL DEFAULT 0,
+  tax_rate REAL DEFAULT 0,
+  tax_amount REAL DEFAULT 0,
+  discount REAL DEFAULT 0,
+  total REAL NOT NULL DEFAULT 0,
+  paid_amount REAL DEFAULT 0,
+  status TEXT DEFAULT 'مسودة',
+  notes TEXT,
+  terms TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT DEFAULT (datetime('now')), fee_id INTEGER REFERENCES fees(id),
+  UNIQUE(office_id, invoice_number)
 );
 
-CREATE TABLE journal_entries (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL REFERENCES offices(id),
-  entry_number TEXT NOT NULL,            -- JE-20261005-0001
-  entry_date TEXT NOT NULL,
-  description TEXT,
-  reference_type TEXT,                   -- payment | expense | invoice | manual
-  reference_id INTEGER,                  -- id من الجدول المرتبط
-  total_debit REAL NOT NULL DEFAULT 0,
-  total_credit REAL NOT NULL DEFAULT 0,
-  is_posted INTEGER DEFAULT 1,           -- 1 = مرحّل، 0 = مسودة
-  created_by INTEGER REFERENCES users(id),
-  created_at TEXT DEFAULT (datetime('now')),
-  UNIQUE(office_id, entry_number)
+CREATE TABLE journal_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  entry_number TEXT NOT NULL,            -- JE-20261005-0001
+  entry_date TEXT NOT NULL,
+  description TEXT,
+  reference_type TEXT,                   -- payment | expense | invoice | manual
+  reference_id INTEGER,                  -- id من الجدول المرتبط
+  total_debit REAL NOT NULL DEFAULT 0,
+  total_credit REAL NOT NULL DEFAULT 0,
+  is_posted INTEGER DEFAULT 1,           -- 1 = مرحّل، 0 = مسودة
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT DEFAULT (datetime('now')),
+  UNIQUE(office_id, entry_number)
 );
 
-CREATE TABLE journal_lines (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  entry_id INTEGER NOT NULL REFERENCES journal_entries(id) ON DELETE CASCADE,
-  account_id INTEGER NOT NULL REFERENCES accounts(id),
-  debit REAL NOT NULL DEFAULT 0,
-  credit REAL NOT NULL DEFAULT 0,
-  description TEXT,
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE journal_lines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  entry_id INTEGER NOT NULL REFERENCES journal_entries(id) ON DELETE CASCADE,
+  account_id INTEGER NOT NULL REFERENCES accounts(id),
+  debit REAL NOT NULL DEFAULT 0,
+  credit REAL NOT NULL DEFAULT 0,
+  description TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
 );
 
-CREATE TABLE law_articles (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  law_name TEXT NOT NULL,
-  law_number TEXT,
-  article_number TEXT NOT NULL,
-  article_text TEXT NOT NULL,
-  source_url TEXT,
-  added_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE law_articles (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  law_name TEXT NOT NULL,
+  law_number TEXT,
+  article_number TEXT NOT NULL,
+  article_text TEXT NOT NULL,
+  source_url TEXT,
+  added_at TEXT DEFAULT (datetime('now'))
 , country TEXT NOT NULL DEFAULT 'EG', status TEXT NOT NULL DEFAULT 'active', status_note TEXT, verified_at TEXT, official_source TEXT);
 
-CREATE TABLE lawyers (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL REFERENCES offices(id),
-  name TEXT NOT NULL,
-  grade TEXT,
-  salary REAL,
-  phone TEXT,
-  active INTEGER DEFAULT 1,
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE lawyers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  name TEXT NOT NULL,
+  grade TEXT,
+  salary REAL,
+  phone TEXT,
+  active INTEGER DEFAULT 1,
+  created_at TEXT DEFAULT (datetime('now'))
 , user_id INTEGER);
 
 CREATE TABLE notification_reads (
@@ -325,22 +325,22 @@ CREATE TABLE notification_reads (
   PRIMARY KEY (notification_id, user_id)
 );
 
-CREATE TABLE notifications (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL REFERENCES offices(id),
-  user_id INTEGER REFERENCES users(id),           -- لو NULL → لكل المستخدمين
-  type TEXT NOT NULL,                              -- 'session', 'task', 'fee', 'invoice', 'system'
-  title TEXT NOT NULL,
-  body TEXT,
-  link TEXT,                                        -- رابط للانتقال
-  icon TEXT,                                        -- إيموجي
-  priority TEXT DEFAULT 'normal',                  -- 'low', 'normal', 'high', 'urgent'
-  is_read INTEGER DEFAULT 0,
-  read_at TEXT,
-  reference_type TEXT,                             -- 'case', 'session', 'task', 'fee', 'invoice'
-  reference_id INTEGER,
-  due_at TEXT,                                     -- وقت الحدث
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  user_id INTEGER REFERENCES users(id),           -- لو NULL → لكل المستخدمين
+  type TEXT NOT NULL,                              -- 'session', 'task', 'fee', 'invoice', 'system'
+  title TEXT NOT NULL,
+  body TEXT,
+  link TEXT,                                        -- رابط للانتقال
+  icon TEXT,                                        -- إيموجي
+  priority TEXT DEFAULT 'normal',                  -- 'low', 'normal', 'high', 'urgent'
+  is_read INTEGER DEFAULT 0,
+  read_at TEXT,
+  reference_type TEXT,                             -- 'case', 'session', 'task', 'fee', 'invoice'
+  reference_id INTEGER,
+  due_at TEXT,                                     -- وقت الحدث
+  created_at TEXT DEFAULT (datetime('now'))
 );
 
 CREATE TABLE office_followup (
@@ -359,51 +359,51 @@ CREATE TABLE office_roles (
   updated_at TEXT DEFAULT (datetime('now'))
 );
 
-CREATE TABLE office_settings (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL UNIQUE,
-  office_name_ar TEXT,
-  office_name_en TEXT,
-  logo TEXT,
-  address TEXT,
-  phone TEXT,
-  email TEXT,
-  website TEXT,
-  tax_number TEXT,
-  commercial_register TEXT,
-  currency TEXT DEFAULT 'EGP',
-  vat_rate REAL DEFAULT 0,
-  invoice_prefix TEXT DEFAULT '',
-  invoice_terms TEXT,
-  fiscal_year_start INTEGER DEFAULT 1,
-  notif_sessions INTEGER DEFAULT 1,
-  notif_tasks INTEGER DEFAULT 1,
-  notif_fees INTEGER DEFAULT 1,
-  notif_payments INTEGER DEFAULT 1,
-  notif_cases INTEGER DEFAULT 1,
-  notif_clients INTEGER DEFAULT 1,
-  session_reminder_days INTEGER DEFAULT 1,
-  theme TEXT DEFAULT 'light',
-  primary_color TEXT DEFAULT '#6366F1',
-  font_size TEXT DEFAULT 'medium',
-  language TEXT DEFAULT 'ar',
-  date_format TEXT DEFAULT 'YYYY-MM-DD',
-  timezone TEXT DEFAULT 'Africa/Cairo',
-
-  created_at TEXT DEFAULT (datetime('now')),
-  updated_at TEXT DEFAULT (datetime('now')), ai_privacy TEXT DEFAULT 'balanced', ai_privacy_accepted_at TEXT, ai_privacy_accepted_by INTEGER, doc_storage_default TEXT DEFAULT 'cloud', wa_templates TEXT, notif_events INTEGER DEFAULT 1, finance_repair_v1 TEXT, lock_before TEXT, expense_approval_limit REAL, country TEXT NOT NULL DEFAULT 'EG',
-
-  FOREIGN KEY (office_id) REFERENCES offices(id)
+CREATE TABLE office_settings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL UNIQUE,
+  office_name_ar TEXT,
+  office_name_en TEXT,
+  logo TEXT,
+  address TEXT,
+  phone TEXT,
+  email TEXT,
+  website TEXT,
+  tax_number TEXT,
+  commercial_register TEXT,
+  currency TEXT DEFAULT 'EGP',
+  vat_rate REAL DEFAULT 0,
+  invoice_prefix TEXT DEFAULT '',
+  invoice_terms TEXT,
+  fiscal_year_start INTEGER DEFAULT 1,
+  notif_sessions INTEGER DEFAULT 1,
+  notif_tasks INTEGER DEFAULT 1,
+  notif_fees INTEGER DEFAULT 1,
+  notif_payments INTEGER DEFAULT 1,
+  notif_cases INTEGER DEFAULT 1,
+  notif_clients INTEGER DEFAULT 1,
+  session_reminder_days INTEGER DEFAULT 1,
+  theme TEXT DEFAULT 'light',
+  primary_color TEXT DEFAULT '#6366F1',
+  font_size TEXT DEFAULT 'medium',
+  language TEXT DEFAULT 'ar',
+  date_format TEXT DEFAULT 'YYYY-MM-DD',
+  timezone TEXT DEFAULT 'Africa/Cairo',
+
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now')), ai_privacy TEXT DEFAULT 'balanced', ai_privacy_accepted_at TEXT, ai_privacy_accepted_by INTEGER, doc_storage_default TEXT DEFAULT 'cloud', wa_templates TEXT, notif_events INTEGER DEFAULT 1, finance_repair_v1 TEXT, lock_before TEXT, expense_approval_limit REAL, country TEXT NOT NULL DEFAULT 'EG',
+
+  FOREIGN KEY (office_id) REFERENCES offices(id)
 );
 
-CREATE TABLE offices (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL,
-  name_ar TEXT,
-  logo TEXT,
-  status TEXT DEFAULT 'trial',
-  trial_ends_at TEXT,
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE offices (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  name_ar TEXT,
+  logo TEXT,
+  status TEXT DEFAULT 'trial',
+  trial_ends_at TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
 , onboarding_step INTEGER DEFAULT 0, timezone TEXT DEFAULT 'Africa/Cairo', suspended_reason TEXT, last_trial_warning_at TEXT, last_expired_notice_at TEXT, signup_source TEXT, signup_medium TEXT, signup_campaign TEXT, signup_content TEXT, signup_referrer TEXT, signup_landing TEXT);
 
 CREATE TABLE password_reset_requests (
@@ -417,50 +417,50 @@ CREATE TABLE password_reset_requests (
   handled_at TEXT
 );
 
-CREATE TABLE payment_requests (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL,
-  user_id INTEGER NOT NULL,
-  plan TEXT NOT NULL,
-  amount_egp REAL NOT NULL,
-  method TEXT NOT NULL,              -- 'vodafone_cash', 'instapay'
-  sender_phone TEXT,                 -- رقم اللي حوّل
-  sender_name TEXT,                  -- اسم اللي حوّل
-  transfer_ref TEXT,                 -- رقم العملية (اختياري)
-  receipt_url TEXT,                  -- رابط صورة الإيصال (اختياري)
-  notes TEXT,
-  status TEXT NOT NULL DEFAULT 'pending',  -- 'pending', 'approved', 'rejected'
-  reviewed_by INTEGER,               -- super_admin id
-  reviewed_at TEXT,
-  rejection_reason TEXT,
-  created_at TEXT DEFAULT (datetime('now')),
-  FOREIGN KEY (office_id) REFERENCES offices(id) ON DELETE CASCADE
+CREATE TABLE payment_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  plan TEXT NOT NULL,
+  amount_egp REAL NOT NULL,
+  method TEXT NOT NULL,              -- 'vodafone_cash', 'instapay'
+  sender_phone TEXT,                 -- رقم اللي حوّل
+  sender_name TEXT,                  -- اسم اللي حوّل
+  transfer_ref TEXT,                 -- رقم العملية (اختياري)
+  receipt_url TEXT,                  -- رابط صورة الإيصال (اختياري)
+  notes TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',  -- 'pending', 'approved', 'rejected'
+  reviewed_by INTEGER,               -- super_admin id
+  reviewed_at TEXT,
+  rejection_reason TEXT,
+  created_at TEXT DEFAULT (datetime('now')),
+  FOREIGN KEY (office_id) REFERENCES offices(id) ON DELETE CASCADE
 );
 
-CREATE TABLE payments (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL REFERENCES offices(id),
-  fee_id INTEGER REFERENCES fees(id),
-  client_id INTEGER REFERENCES clients(id),
-  case_id INTEGER REFERENCES cases(id),
-  amount REAL NOT NULL DEFAULT 0,
-  method TEXT,
-  payment_date TEXT NOT NULL,
-  receipt_number TEXT,
-  notes TEXT,
-  created_by INTEGER REFERENCES users(id),
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE payments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  fee_id INTEGER REFERENCES fees(id),
+  client_id INTEGER REFERENCES clients(id),
+  case_id INTEGER REFERENCES cases(id),
+  amount REAL NOT NULL DEFAULT 0,
+  method TEXT,
+  payment_date TEXT NOT NULL,
+  receipt_number TEXT,
+  notes TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT DEFAULT (datetime('now'))
 , invoice_id INTEGER REFERENCES invoices(id));
 
-CREATE TABLE plan_features (
-  plan TEXT PRIMARY KEY,
-  display_name TEXT NOT NULL,
-  display_name_en TEXT,
-  price_egp REAL DEFAULT 0,
-  features TEXT NOT NULL,
-  limits TEXT NOT NULL,
-  sort_order INTEGER DEFAULT 0,
-  is_active INTEGER DEFAULT 1
+CREATE TABLE plan_features (
+  plan TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  display_name_en TEXT,
+  price_egp REAL DEFAULT 0,
+  features TEXT NOT NULL,
+  limits TEXT NOT NULL,
+  sort_order INTEGER DEFAULT 0,
+  is_active INTEGER DEFAULT 1
 , billing_type TEXT DEFAULT 'monthly', price_sar REAL);
 
 CREATE TABLE push_subscriptions (
@@ -475,86 +475,86 @@ CREATE TABLE push_subscriptions (
   last_ok_at TEXT
 );
 
-CREATE TABLE schema_migrations (
-  version TEXT PRIMARY KEY,
-  applied_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE schema_migrations (
+  version TEXT PRIMARY KEY,
+  applied_at TEXT DEFAULT (datetime('now'))
 );
 
-CREATE TABLE session_expenses (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  session_id INTEGER NOT NULL REFERENCES sessions(id),
-  description TEXT,
-  amount REAL NOT NULL DEFAULT 0,
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE session_expenses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id INTEGER NOT NULL REFERENCES sessions(id),
+  description TEXT,
+  amount REAL NOT NULL DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now'))
 , billable INTEGER NOT NULL DEFAULT 0);
 
-CREATE TABLE sessions (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  case_id INTEGER NOT NULL REFERENCES cases(id),
-  session_date TEXT NOT NULL,
-  notes TEXT,
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_id INTEGER NOT NULL REFERENCES cases(id),
+  session_date TEXT NOT NULL,
+  notes TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
 , session_time TEXT);
 
-CREATE TABLE subscription_history (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL,
-  old_plan TEXT,
-  new_plan TEXT NOT NULL,
-  old_status TEXT,
-  new_status TEXT NOT NULL,
-  changed_by INTEGER,
-  reason TEXT,
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE subscription_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL,
+  old_plan TEXT,
+  new_plan TEXT NOT NULL,
+  old_status TEXT,
+  new_status TEXT NOT NULL,
+  changed_by INTEGER,
+  reason TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
 );
 
-CREATE TABLE subscriptions (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL UNIQUE,
-  plan TEXT NOT NULL DEFAULT 'free',
-  status TEXT NOT NULL DEFAULT 'trial',
-  started_at TEXT DEFAULT (datetime('now')),
-  trial_ends_at TEXT,
-  expires_at TEXT,
-  payment_method TEXT,
-  payment_ref TEXT,
-  amount_paid REAL DEFAULT 0,
-  notes TEXT,
-  created_at TEXT DEFAULT (datetime('now')),
-  updated_at TEXT DEFAULT (datetime('now')),
-  FOREIGN KEY (office_id) REFERENCES offices(id) ON DELETE CASCADE
+CREATE TABLE subscriptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL UNIQUE,
+  plan TEXT NOT NULL DEFAULT 'free',
+  status TEXT NOT NULL DEFAULT 'trial',
+  started_at TEXT DEFAULT (datetime('now')),
+  trial_ends_at TEXT,
+  expires_at TEXT,
+  payment_method TEXT,
+  payment_ref TEXT,
+  amount_paid REAL DEFAULT 0,
+  notes TEXT,
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now')),
+  FOREIGN KEY (office_id) REFERENCES offices(id) ON DELETE CASCADE
 );
 
-CREATE TABLE super_admins (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  email TEXT UNIQUE NOT NULL,
-  password_hash TEXT NOT NULL,
-  salt TEXT NOT NULL,
-  full_name TEXT,
-  active INTEGER DEFAULT 1,
-  last_login_at TEXT,
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE super_admins (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  full_name TEXT,
+  active INTEGER DEFAULT 1,
+  last_login_at TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
 );
 
-CREATE TABLE task_expenses (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL REFERENCES offices(id),
-  task_id INTEGER NOT NULL REFERENCES tasks(id),
-  description TEXT,
-  amount REAL NOT NULL DEFAULT 0,
-  created_by INTEGER REFERENCES users(id),
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE task_expenses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  task_id INTEGER NOT NULL REFERENCES tasks(id),
+  description TEXT,
+  amount REAL NOT NULL DEFAULT 0,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT DEFAULT (datetime('now'))
 , billable INTEGER NOT NULL DEFAULT 0);
 
-CREATE TABLE tasks (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL REFERENCES offices(id),
-  lawyer_id INTEGER REFERENCES lawyers(id),
-  case_id INTEGER REFERENCES cases(id),
-  title TEXT NOT NULL,
-  due_date TEXT,
-  status TEXT DEFAULT 'مفتوحة',
-  created_at TEXT DEFAULT (datetime('now'))
+CREATE TABLE tasks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  lawyer_id INTEGER REFERENCES lawyers(id),
+  case_id INTEGER REFERENCES cases(id),
+  title TEXT NOT NULL,
+  due_date TEXT,
+  status TEXT DEFAULT 'مفتوحة',
+  created_at TEXT DEFAULT (datetime('now'))
 , notes TEXT);
 
 CREATE TABLE trust_transactions (
@@ -580,20 +580,20 @@ CREATE TABLE user_notif_prefs (
   updated_at   TEXT    DEFAULT (datetime('now'))
 );
 
-CREATE TABLE "users" (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  office_id INTEGER NOT NULL,
-  email TEXT,
-  phone TEXT,
-  password_hash TEXT NOT NULL,
-  salt TEXT NOT NULL,
-  full_name TEXT,
-  role TEXT DEFAULT 'lawyer',
-  created_at TEXT DEFAULT (datetime('now')),
-  active INTEGER DEFAULT 1,
-  last_login_at TEXT,
-  failed_logins INTEGER DEFAULT 0,
-  locked_until TEXT
+CREATE TABLE "users" (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL,
+  email TEXT,
+  phone TEXT,
+  password_hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  full_name TEXT,
+  role TEXT DEFAULT 'lawyer',
+  created_at TEXT DEFAULT (datetime('now')),
+  active INTEGER DEFAULT 1,
+  last_login_at TEXT,
+  failed_logins INTEGER DEFAULT 0,
+  locked_until TEXT
 , scope TEXT DEFAULT 'all', custom_role_id INTEGER);
 
 CREATE INDEX idx_acc_settings_office ON accounting_settings(office_id);
@@ -628,10 +628,10 @@ CREATE INDEX idx_cases_deleted ON cases(deleted_at);
 
 CREATE INDEX idx_cases_office ON cases(office_id);
 
-CREATE INDEX idx_chat_messages_session
+CREATE INDEX idx_chat_messages_session
   ON chat_messages(session_id, id);
 
-CREATE INDEX idx_chat_sessions_office
+CREATE INDEX idx_chat_sessions_office
   ON chat_sessions(office_id, updated_at DESC);
 
 CREATE INDEX idx_client_users_client ON client_users(client_id);
@@ -722,7 +722,7 @@ CREATE INDEX idx_office_roles_office ON office_roles(office_id);
 
 CREATE INDEX idx_offices_signup_source ON offices(signup_source);
 
-CREATE INDEX idx_offices_status_trial
+CREATE INDEX idx_offices_status_trial
   ON offices(status, trial_ends_at);
 
 CREATE INDEX idx_payment_requests_created ON payment_requests(created_at DESC);
@@ -742,6 +742,8 @@ CREATE INDEX idx_payments_invoice ON payments(invoice_id);
 CREATE INDEX idx_payments_office ON payments(office_id);
 
 CREATE INDEX idx_push_subs_user ON push_subscriptions(user_id);
+CREATE INDEX idx_push_subs_office ON push_subscriptions(office_id);
+CREATE INDEX idx_user_notif_prefs_last ON user_notif_prefs(last_push_id);
 
 CREATE INDEX idx_pwreq_status ON password_reset_requests(status, created_at);
 

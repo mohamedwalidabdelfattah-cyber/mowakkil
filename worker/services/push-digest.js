@@ -36,7 +36,10 @@ export function digestMessage(items) {
   return { title: `${items.length} إشعارات جديدة`, body: lines.join('\n'), link: 'notifications', tag: 'mowakkil-digest' };
 }
 
-export async function pushDigest(env) {
+/**
+ * officeIds: لو اتبعتت → مستخدمين المكاتب دي بس (إرسال فوري بعد طلب عمل إشعار). من غيرها → الفحص الدوري.
+ */
+export async function pushDigest(env, { officeIds = null } = {}) {
   if (!pushConfigured(env)) return { sent: 0, skipped: 'not-configured' };
   try {
     const top = await env.DB.prepare('SELECT MAX(id) AS m FROM notifications').first();
@@ -44,51 +47,75 @@ export async function pushDigest(env) {
     if (!maxId) return { sent: 0 };
     const quiet = isQuietHour();
 
-    const { results: users } = await env.DB.prepare(
-      `SELECT p.user_id, p.office_id, p.muted, p.last_push_id, u.role
-       FROM user_notif_prefs p
-       JOIN users u ON u.id = p.user_id AND u.office_id = p.office_id
-       WHERE p.last_push_id < ?
-         ${quiet ? 'AND p.quiet_hours = 0' : ''}
-         AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = p.user_id)
-       ORDER BY p.last_push_id
-       LIMIT ${MAX_USERS}`
-    ).bind(maxId).all();
-
     let sent = 0;
-    for (const u of users || []) {
-      if (sent >= MAX_SENDS) break;
-      const authUser = { user_id: u.user_id, office_id: u.office_id, role: u.role };
-      const access = await getAccess(env, authUser);
-      const muted = String(u.muted || '').split(',').filter(Boolean);
-      const v = visibility(access, authUser, muted);
-      // "+n.office_id" بيخلي SQLite يمشي على نطاق الـ id (الجديد بس) بدل ما يقرا كل إشعارات المكتب
-      const vsql = v.sql.replace('n.office_id = ?', '+n.office_id = ?');
-      const { results: items } = await env.DB.prepare(
-        `SELECT n.id, n.type, n.title, n.body, n.link, n.priority
-         FROM notifications n
-         LEFT JOIN notification_reads r ON r.notification_id = n.id AND r.user_id = ?
-         WHERE n.id > ? AND n.id <= ? AND n.is_read = 0 AND r.read_at IS NULL ${vsql}
-         ORDER BY n.id DESC LIMIT 20`
-      ).bind(u.user_id, u.last_push_id, maxId, ...v.binds).all();
+    // الفحص الدوري: لحد 4 دفعات (120 مستخدم) في المرة — تذكيرات الصبح بتتعمل لكل المكاتب مرة واحدة
+    for (let batch = 0; batch < (officeIds?.length ? 1 : 4) && sent < MAX_SENDS; batch++) {
+      let users;
+      if (officeIds?.length) {
+        const ids = officeIds.slice(0, 20);
+        // بنبدأ من أجهزة المكتب (فهرس idx_push_subs_office) — مكتب مفيهوش أجهزة = قراءة صفر صفوف تقريباً
+        ({ results: users } = await env.DB.prepare(
+          `SELECT DISTINCT p.user_id, p.office_id, p.muted, p.last_push_id, u.role
+           FROM push_subscriptions s
+           JOIN user_notif_prefs p ON p.user_id = s.user_id
+           JOIN users u ON u.id = p.user_id AND u.office_id = p.office_id
+           WHERE s.office_id IN (${ids.map(() => '?').join(',')})
+             AND p.last_push_id < ?
+             ${quiet ? 'AND p.quiet_hours = 0' : ''}
+           LIMIT ${MAX_USERS}`
+        ).bind(...ids, maxId).all());
+      } else {
+        ({ results: users } = await env.DB.prepare(
+          `SELECT p.user_id, p.office_id, p.muted, p.last_push_id, u.role
+           FROM user_notif_prefs p
+           JOIN users u ON u.id = p.user_id AND u.office_id = p.office_id
+           WHERE p.last_push_id < ?
+             ${quiet ? 'AND p.quiet_hours = 0' : ''}
+             AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = p.user_id)
+           ORDER BY p.last_push_id
+           LIMIT ${MAX_USERS}`
+        ).bind(maxId).all());
+      }
 
-      const list = (items || []).filter(n => !mutedTypes(muted).includes(n.type) && NOTIF_TYPES[n.type]);
-      if (list.length) {
-        const msg = digestMessage(list);
-        const urgency = list.some(n => n.priority === 'high' || n.priority === 'urgent') ? 'high' : 'normal';
-        const { results: subs } = await env.DB.prepare(
-          'SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 5'
-        ).bind(u.user_id).all();
-        for (const sub of subs || []) {
-          if (sent >= MAX_SENDS) break;
-          const r = await sendPush(env, sub, msg, { urgency });
-          sent++;
-          if (r.gone) await env.DB.prepare('DELETE FROM push_subscriptions WHERE id = ?').bind(sub.id).run();
-          else if (r.ok) await env.DB.prepare(`UPDATE push_subscriptions SET last_ok_at = datetime('now') WHERE id = ?`).bind(sub.id).run();
-          else console.warn('push failed', r.status || r.error);
+      for (const u of users || []) {
+        if (sent >= MAX_SENDS) break;
+        // نحجز الدفعة دي للمستخدم الأول: لو الفحص الدوري والإرسال الفوري اشتغلوا مع بعض، واحد بس يبعت
+        const claim = await env.DB.prepare(
+          'UPDATE user_notif_prefs SET last_push_id = ? WHERE user_id = ? AND last_push_id = ?'
+        ).bind(maxId, u.user_id, u.last_push_id).run();
+        if (!claim?.meta?.changes) continue;
+        const authUser = { user_id: u.user_id, office_id: u.office_id, role: u.role };
+        const access = await getAccess(env, authUser);
+        const muted = String(u.muted || '').split(',').filter(Boolean);
+        const v = visibility(access, authUser, muted);
+        // "+n.office_id" بيخلي SQLite يمشي على نطاق الـ id (الجديد بس) بدل ما يقرا كل إشعارات المكتب
+        const vsql = v.sql.replace('n.office_id = ?', '+n.office_id = ?');
+        const { results: items } = await env.DB.prepare(
+          `SELECT n.id, n.type, n.title, n.body, n.link, n.priority
+           FROM notifications n
+           LEFT JOIN notification_reads r ON r.notification_id = n.id AND r.user_id = ?
+           WHERE n.id > ? AND n.id <= ? AND n.is_read = 0 AND r.read_at IS NULL ${vsql}
+           ORDER BY n.id DESC LIMIT 20`
+        ).bind(u.user_id, u.last_push_id, maxId, ...v.binds).all();
+
+        const list = (items || []).filter(n => !mutedTypes(muted).includes(n.type) && NOTIF_TYPES[n.type]);
+        if (list.length) {
+          const msg = digestMessage(list);
+          const urgency = list.some(n => n.priority === 'high' || n.priority === 'urgent') ? 'high' : 'normal';
+          const { results: subs } = await env.DB.prepare(
+            'SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 5'
+          ).bind(u.user_id).all();
+          for (const sub of subs || []) {
+            if (sent >= MAX_SENDS) break;
+            const r = await sendPush(env, sub, msg, { urgency });
+            sent++;
+            if (r.gone) await env.DB.prepare('DELETE FROM push_subscriptions WHERE id = ?').bind(sub.id).run();
+            else if (r.ok) await env.DB.prepare(`UPDATE push_subscriptions SET last_ok_at = datetime('now') WHERE id = ?`).bind(sub.id).run();
+            else console.warn('push failed', r.status || r.error);
+          }
         }
       }
-      await env.DB.prepare('UPDATE user_notif_prefs SET last_push_id = ? WHERE user_id = ?').bind(maxId, u.user_id).run();
+      if ((users || []).length < MAX_USERS) break;
     }
     return { sent };
   } catch (e) {

@@ -22,6 +22,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.mowakkil.app">
 
+    <!-- إشعارات النظام (Android 13+) — الموقع بيطلبها والتطبيق بيوصّلها (notification delegation) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
     
 
     
@@ -157,10 +160,16 @@
                 android:resource="@xml/filepaths" />
         </provider>
 
+        <activity android:name="com.google.androidbrowserhelper.trusted.NotificationPermissionRequestActivity" />
+
         <service
             android:name=".DelegationService"
             android:enabled="@bool/enableNotification"
             android:exported="@bool/enableNotification">
+
+            <meta-data
+                android:name="android.support.customtabs.trusted.SMALL_ICON"
+                android:resource="@drawable/ic_notification_icon" />
 
             
 

@@ -9,6 +9,7 @@ import { ok, fail } from '../lib/response.js';
 import { toInt } from '../lib/validation.js';
 import { can } from '../lib/permissions.js';
 import { pushConfigured, sendPush } from '../services/web-push.js';
+import { notePushOffice } from '../lib/push-queue.js';
 
 export const routes = [
   { method: 'GET',    path: '/api/notifications',                    handler: list },
@@ -111,6 +112,8 @@ export async function createNotification(env, {
       officeId, userId, type, title, body, link, icon, priority,
       referenceType, referenceId, dueAt
     ).run();
+    // يوصل على أجهزة المكتب على طول (بعد ما الرد يرجع) — مش يستنى الفحص الدوري
+    notePushOffice(officeId);
     return true;
   } catch (e) {
     console.error('createNotification failed:', e.message);
