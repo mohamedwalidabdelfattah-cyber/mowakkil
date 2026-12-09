@@ -7,6 +7,8 @@
     "dev": "wrangler dev worker/index.js",
     "deploy": "wrangler deploy",
     "deploy:web": "wrangler pages deploy web --project-name=mowakkil-2026 --branch=production --commit-dirty=true",
+    "build:admin": "node scripts/build-admin.mjs",
+    "deploy:admin": "node scripts/build-admin.mjs && wrangler pages deploy dist/admin --project-name=mowakkil-admin --branch=production --commit-dirty=true",
     "migrate": "node scripts/migrate.mjs",
     "seed": "node scripts/seed-legal.mjs",
     "test": "vitest run",

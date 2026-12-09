@@ -10,6 +10,7 @@ import { isValidEmail, isStr, toInt, safeJson } from '../lib/validation.js';
 import { getSubscription } from '../middleware/feature-gate.js';
 import { providersHealth } from '../services/llm.js';
 import { alertOwner, recentAlerts, channels, linkTelegram } from '../lib/monitor.js';
+import { loadSuperAdmin, forgetSuperAdmin, officeScope, canSeeOffice, maskContact, SA_PERMISSIONS } from '../lib/sa-permissions.js';
 
 // 🚨 التنبيهات: القنوات المتظبطة + آخر التنبيهات
 async function listAlerts({ env }) {
@@ -104,6 +105,7 @@ export const publicRoutes = [
 ];
 
 export const protectedRoutes = [
+  { method: 'GET',    path: '/api/superadmin/me',                                handler: me },
   { method: 'GET',    path: '/api/superadmin/stats',                             handler: getStats },
   { method: 'GET',    path: '/api/superadmin/offices',                           handler: listOffices },
   { method: 'GET',    path: /^\/api\/superadmin\/offices\/(\d+)$/,               handler: getOffice },
@@ -168,8 +170,19 @@ async function login({ request, env }) {
   const token = await signJWT({ super: true, admin_id: sa.id, name: sa.full_name }, env.JWT_SECRET);
   await env.DB.prepare(`UPDATE super_admins SET last_login_at = datetime('now') WHERE id = ?`)
     .bind(sa.id).run();
+  forgetSuperAdmin(sa.id);
+  const who = await loadSuperAdmin(env, { admin_id: sa.id });
+  await audit(env, { action: 'sa_login', entity: 'super_admin', entity_id: sa.id, request });
 
-  return ok(env, { token, name: sa.full_name });
+  return ok(env, { token, name: sa.full_name, role: who?.role, permissions: who?.perms || [] });
+}
+
+// الحساب الحالي: دوره وصلاحياته (اللوحة بتبني التابات منها — والسيرفر بيتحقق تاني في كل طلب)
+async function me({ env, superAdmin }) {
+  return ok(env, {
+    id: superAdmin.admin_id, name: superAdmin.name, email: superAdmin.email, job_title: superAdmin.job_title,
+    role: superAdmin.role, permissions: superAdmin.perms, catalog: SA_PERMISSIONS,
+  });
 }
 
 // ============================================================
@@ -214,7 +227,7 @@ async function getStats({ env }) {
 // ============================================================
 // List offices
 // ============================================================
-async function listOffices({ env, url }) {
+async function listOffices({ env, url, superAdmin }) {
   const search = (url.searchParams.get('search') || '').trim();
   const plan = url.searchParams.get('plan');
   const status = url.searchParams.get('status');
@@ -228,12 +241,17 @@ async function listOffices({ env, url }) {
              (SELECT COUNT(*) FROM cases c WHERE c.office_id = o.id AND c.deleted_at IS NULL) as cases_count,
              (SELECT COUNT(*) FROM clients cl WHERE cl.office_id = o.id AND cl.deleted_at IS NULL) as clients_count,
              s.plan as sub_plan, s.status as sub_status,
-             s.trial_ends_at as sub_trial_ends_at, s.expires_at as sub_expires_at
+             s.trial_ends_at as sub_trial_ends_at, s.expires_at as sub_expires_at,
+             ofu.assigned_to, sa.full_name AS assigned_name, ofu.next_followup_at, ofu.last_outcome
            FROM offices o
            LEFT JOIN subscriptions s ON s.office_id = o.id
            LEFT JOIN office_settings os ON os.office_id = o.id
+           LEFT JOIN office_followup ofu ON ofu.office_id = o.id
+           LEFT JOIN super_admins sa ON sa.id = ofu.assigned_to
            WHERE 1=1`;
-  const binds = [];
+  const scope = officeScope(superAdmin);
+  q += scope.sql;
+  const binds = [...scope.binds];
 
   if (search) {
     q += ` AND (o.name LIKE ? OR o.name_ar LIKE ?)`;
@@ -246,15 +264,16 @@ async function listOffices({ env, url }) {
   q += ` ORDER BY o.created_at DESC`;
 
   const { results } = await env.DB.prepare(q).bind(...binds).all();
-  return ok(env, results || []);
+  return ok(env, (results || []).map(r => maskContact(superAdmin, r, r.assigned_to)));
 }
 
 // ============================================================
 // Get office details
 // ============================================================
-async function getOffice({ env, params }) {
+async function getOffice({ env, params, superAdmin }) {
   const id = toInt(params[0]);
   if (!id) return fail(env, 'id غلط', 400);
+  if (!(await canSeeOffice(env, superAdmin, id))) return fail(env, 'المكتب مش موجود', 404);
 
   const office = await env.DB.prepare(
     `SELECT o.*,
@@ -274,22 +293,25 @@ async function getOffice({ env, params }) {
     `SELECT * FROM subscription_history WHERE office_id = ? ORDER BY id DESC LIMIT 10`
   ).bind(id).all();
 
-  return ok(env, { office, subscription: sub, history: history || [] });
+  const fu = await env.DB.prepare('SELECT assigned_to FROM office_followup WHERE office_id = ?').bind(id).first();
+  return ok(env, { office: maskContact(superAdmin, office, fu?.assigned_to), subscription: sub, history: history || [] });
 }
 
 // ============================================================
 // Get office users
 // ============================================================
-async function getOfficeUsers({ env, params }) {
+async function getOfficeUsers({ env, params, superAdmin }) {
   const id = toInt(params[0]);
   if (!id) return fail(env, 'id غلط', 400);
+  if (!(await canSeeOffice(env, superAdmin, id))) return fail(env, 'المكتب مش موجود', 404);
+  const fu = await env.DB.prepare('SELECT assigned_to FROM office_followup WHERE office_id = ?').bind(id).first();
 
   const { results } = await env.DB.prepare(
     `SELECT id, full_name, email, phone, role, active, created_at, last_login_at
      FROM users WHERE office_id = ? ORDER BY role DESC, id ASC`
   ).bind(id).all();
 
-  return ok(env, results || []);
+  return ok(env, (results || []).map(u => maskContact(superAdmin, u, fu?.assigned_to)));
 }
 
 // ============================================================
@@ -298,6 +320,7 @@ async function getOfficeUsers({ env, params }) {
 async function updateOffice({ request, env, params, superAdmin }) {
   const id = toInt(params[0]);
   if (!id) return fail(env, 'id غلط', 400);
+  if (!(await canSeeOffice(env, superAdmin, id))) return fail(env, 'المكتب مش موجود', 404);
 
   const b = await safeJson(request);
   if (!b) return fail(env, 'JSON غلط', 400);
@@ -317,6 +340,10 @@ async function updateOffice({ request, env, params, superAdmin }) {
     const newEnd = new Date(base.getTime() + b.extend_days * 86400000).toISOString();
     await env.DB.prepare(`UPDATE offices SET trial_ends_at = ? WHERE id = ?`).bind(newEnd, id).run();
     await env.DB.prepare(`UPDATE subscriptions SET trial_ends_at = ? WHERE office_id = ?`).bind(newEnd, id).run();
+    await audit(env, {
+      action: 'trial_extend', entity: 'office', entity_id: id, request, // من غير office_id: علشان ما يتحسبش «نشاط» للمكتب في المتابعة
+      metadata: { days: b.extend_days, by: superAdmin.admin_id },
+    });
   }
 
   return ok(env, { updated: true });
@@ -387,6 +414,7 @@ async function deleteOffice({ env, params, superAdmin, request }) {
 async function changePlan({ request, env, params, superAdmin }) {
   const id = toInt(params[0]);
   if (!id) return fail(env, 'id غلط', 400);
+  if (!(await canSeeOffice(env, superAdmin, id))) return fail(env, 'المكتب مش موجود', 404);
 
   const b = await safeJson(request);
   if (!b || !b.plan) return fail(env, 'plan مطلوب', 400);
@@ -418,7 +446,7 @@ async function changePlan({ request, env, params, superAdmin }) {
 
   await audit(env, {
     office_id: id, action: 'plan_change', entity: 'subscription',
-    entity_id: id, metadata: { from: sub.plan, to: b.plan }, request,
+    entity_id: id, metadata: { from: sub.plan, to: b.plan, by: superAdmin.admin_id }, request,
   });
 
   return ok(env, { plan: b.plan, status, expires_at: expiresAt });

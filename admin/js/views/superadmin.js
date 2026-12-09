@@ -1,9 +1,10 @@
-// web/js/views/superadmin.js
-// لوحة مسؤول المنصة
+// admin/js/views/superadmin.js
+// لوحة الإدارة (تطبيق منفصل: mowakkil-admin) — التابات بتظهر حسب صلاحيات الحساب
 
-import { API_BASE } from '../config.js';
-import { saApiJson, setSAToken, clearSAToken } from '../api.js';
+import { saApiJson } from '../api.js';
 import { esc, toast, fmtMoney, fmtDate } from '../ui.js';
+import { mountWork, mountCrm } from './sa-work.js';
+import { mountTeam } from './sa-team.js';
 import { waLinkFor, normalizePhone } from '../phone.js';
 import { mountFollowup } from './sa-followup.js';
 import { mountSources } from './sa-sources.js';
@@ -18,6 +19,9 @@ let currentOfficeId = null;
 let currentPRStatus = 'pending';
 
 const SA_TABS = [
+  ['work', '📞 شغلي'],
+  ['crm', '🎯 العملاء والمكالمات'],
+  ['team', '👥 الفريق'],
   ['offices', '🏢 المكاتب'],
   ['followup', '📣 متابعة التجربة'],
   ['payments', '💳 طلبات الدفع'],
@@ -29,89 +33,22 @@ const SA_TABS = [
 const SA_TAB_KEY = 'mowakkil_sa_tab';
 
 // ============================================================
-// Gate toggle
+// الحساب الحالي (دوره وصلاحياته من السيرفر — والسيرفر بيتحقق تاني في كل طلب)
 // ============================================================
-export function toggleGate() {
-  const lawyerCard = document.getElementById('lawyer-login-card');
-  const saGate = document.getElementById('sa-gate');
-  const saBody = document.getElementById('sa-body');
+let ME = { role: 'owner', permissions: [] };
+const can = (p) => ME.role === 'owner' || (ME.permissions || []).includes(p);
+const isOwner = () => ME.role === 'owner';
 
-  if (!saGate) return console.error('❌ sa-gate مش موجود');
-  if (!lawyerCard) return console.error('❌ lawyer-login-card مش موجود');
+// كل تاب ومين يشوفه (null = كل الفريق)
+const TAB_PERM = {
+  work: null, crm: null, offices: null,
+  followup: 'followup.send', team: 'team.monitor', payments: 'payments.view',
+  sources: 'sources.view', ai: 'system.manage', laws: 'system.manage', alerts: 'system.manage',
+};
 
-  const saOpen = !saGate.hidden;
-
-  if (saOpen) {
-    saGate.hidden = true;
-    lawyerCard.hidden = false;
-    if (saBody) saBody.hidden = true;
-  } else {
-    lawyerCard.hidden = true;
-    saGate.hidden = false;
-    if (saBody) saBody.hidden = true;
-    setTimeout(() => document.getElementById('sa-email')?.focus(), 100);
-  }
-}
-
-// ============================================================
-// Login
-// ============================================================
-export async function doLogin() {
-  const st = document.getElementById('sa-status');
-  const email = document.getElementById('sa-email').value.trim();
-  const password = document.getElementById('sa-pass').value;
-  st.textContent = 'جاري الدخول...';
-  st.className = 'status';
-
-  try {
-    const r = await fetch(API_BASE + '/api/superadmin/login', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-    const d = await r.json();
-    if (!r.ok) {
-      st.textContent = d.error || 'خطأ';
-      st.className = 'status bad';
-      return;
-    }
-
-    const token = d.token || d.data?.token;
-    if (!token) {
-      st.textContent = 'لم يتم استلام توكن';
-      st.className = 'status bad';
-      return;
-    }
-
-    setSAToken(token);
-    document.body.classList.add('sa-mode');
-    document.getElementById('sa-gate').hidden = true;
-    document.getElementById('sa-body').hidden = false;
-    document.getElementById('landing-view').hidden = true;
-    document.getElementById('login-gate-view').hidden = true;
-    document.getElementById('app-body').hidden = false;
-
-    await renderSABody();
-  } catch (err) {
-    console.error('SA login error:', err);
-    st.textContent = 'مش قادر يتصل بالـ API';
-    st.className = 'status bad';
-  }
-}
-
-export function doLogout() {
-  clearSAToken();
-  // قبل كده كنا بنخفي الشاشات بإيدينا وكارت "دخول المكتب" كان بيفضل مخفي → صفحة الدخول تبان فاضية/معلّقة.
-  // دلوقتي بنرجّع كل حاجة لأصلها وبنفتح صفحة الدخول من جديد (من غير بقايا السوبر أدمن)
-  document.body.classList.remove('sa-mode');
-  const saBody = document.getElementById('sa-body');
-  if (saBody) { saBody.hidden = true; saBody.innerHTML = ''; }
-  const saGate = document.getElementById('sa-gate');
-  if (saGate) saGate.hidden = true;
-  const card = document.getElementById('lawyer-login-card');
-  if (card) card.hidden = false;
-  location.replace(location.pathname + '#login');
-  location.reload();
+export async function start(me) {
+  ME = me;
+  await renderSABody();
 }
 
 // ============================================================
@@ -120,8 +57,9 @@ export function doLogout() {
 async function renderSABody() {
   const host = document.getElementById('sa-body');
   host.innerHTML = `
-    <div class="app-top">
-      <h2>🎛️ لوحة مسؤول المنصة</h2>
+    <div class="app-top adm-top">
+      <h2>🎛️ إدارة مُوكِّل</h2>
+      <span class="adm-me">${esc(ME.name || '')} · ${isOwner() ? '👑 المالك' : '🧑‍💼 ' + esc(ME.job_title || 'فريق المبيعات')}</span>
       <button class="btn btn-ghost" data-action="sa-logout">خروج</button>
     </div>
 
@@ -132,7 +70,7 @@ async function renderSABody() {
 
     <!-- التابات: كل قسم لوحده بدل صفحة واحدة طويلة -->
     <nav class="sa-tabs" role="tablist" aria-label="أقسام لوحة المسؤول">
-      ${SA_TABS.map(([k, label]) => `<button class="sa-tab" role="tab" data-sa-tab="${k}" aria-selected="false">${label}<span class="sa-tab-badge" data-badge="${k}" hidden></span></button>`).join('')}
+      ${SA_TABS.filter(([k]) => !TAB_PERM[k] || can(TAB_PERM[k])).map(([k, label]) => `<button class="sa-tab" role="tab" data-sa-tab="${k}" aria-selected="false">${label}<span class="sa-tab-badge" data-badge="${k}" hidden></span></button>`).join('')}
     </nav>
 
     <!-- 🤖 أدوات الذكاء الاصطناعي -->
@@ -162,6 +100,11 @@ async function renderSABody() {
       </div>
       <div id="sa-payment-requests"></div>
     </div>
+
+    <!-- 📞 شغلي / 🎯 العملاء والمكالمات / 👥 الفريق -->
+    <div class="card sa-pane" id="sa-work" data-pane="work" hidden></div>
+    <div class="card sa-pane" id="sa-crm" data-pane="crm" hidden></div>
+    <div class="card sa-pane" id="sa-team" data-pane="team" hidden></div>
 
     <!-- 📣 متابعة الفترة التجريبية -->
     <div class="card sa-pane" id="sa-followup" data-pane="followup" hidden></div>
@@ -196,13 +139,13 @@ async function renderSABody() {
           <option value="expired">منتهي</option>
           <option value="cancelled">ملغي</option>
         </select>
-        <button class="btn btn-ghost" data-action="sa-export" style="margin-inline-start:auto" title="بيصدّر المكاتب اللي ظاهرة بالفلاتر الحالية">⬇️ تصدير للتليسيلز (Excel)</button>
+        <button class="btn btn-ghost" data-action="sa-export" ${can('offices.export') ? '' : 'hidden'} style="margin-inline-start:auto" title="بيصدّر المكاتب اللي ظاهرة بالفلاتر الحالية">⬇️ تصدير للتليسيلز (Excel)</button>
       </div>
       <div id="sa-offices-list"></div>
     </div>
   `;
 
-  host.querySelector('[data-action="sa-logout"]').addEventListener('click', doLogout);
+  host.querySelector('[data-action="sa-logout"]').addEventListener('click', () => document.dispatchEvent(new CustomEvent('adm-logout')));
   host.querySelector('[data-action="ai-health"]').addEventListener('click', runAiHealth);
   host.querySelector('[data-action="ai-reindex"]').addEventListener('click', runReindex);
   host.querySelector('[data-action="sa-export"]').addEventListener('click', (e) => exportOfficesXlsx(e.currentTarget));
@@ -239,6 +182,9 @@ async function renderSABody() {
 
   // كل تاب بيتحمّل أول مرة يتفتح بس
   const loaders = {
+    work: () => mountWork(host.querySelector('#sa-work'), ME),
+    crm: () => mountCrm(host.querySelector('#sa-crm'), ME),
+    team: () => mountTeam(host.querySelector('#sa-team'), ME),
     offices: () => loadOffices(),
     followup: () => mountFollowup(host.querySelector('#sa-followup')),
     payments: () => loadPaymentRequests(),
@@ -248,8 +194,9 @@ async function renderSABody() {
     laws: () => mountLaws(host.querySelector('#sa-laws')),
   };
   const loaded = new Set();
+  const allowed = (k) => loaders[k] && (!TAB_PERM[k] || can(TAB_PERM[k]));
   const openTab = (k) => {
-    if (!loaders[k]) k = 'offices';
+    if (!allowed(k)) k = 'work';
     host.querySelectorAll('[data-sa-tab]').forEach(b => {
       const on = b.dataset.saTab === k;
       b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on));
@@ -259,22 +206,25 @@ async function renderSABody() {
     if (!loaded.has(k)) { loaded.add(k); loaders[k](); }
   };
   host.querySelectorAll('[data-sa-tab]').forEach(b => b.addEventListener('click', () => openTab(b.dataset.saTab)));
-  let last = 'offices';
-  try { last = localStorage.getItem(SA_TAB_KEY) || 'offices'; } catch {}
+  let last = 'work';
+  try { last = localStorage.getItem(SA_TAB_KEY) || 'work'; } catch {}
   openTab(last);
+  // أي تاب تاني ممكن يطلب فتح المكتب
+  document.addEventListener('adm-open-office', (e) => openOfficeModal(Number(e.detail)));
 
-  loadStats();
+  if (can('sources.view')) loadStats(); else document.getElementById('sa-stats').remove();
   loadTabBadges(host);
-  loadPasswordRequests();
+  if (can('users.reset_password')) loadPasswordRequests();
 }
 
 // أرقام صغيرة على التابات: كام مكتب مستني رسالة النهارده، وكام طلب دفع مستني مراجعة
 async function loadTabBadges(host) {
   const set = (k, n) => { const el = host.querySelector(`[data-badge="${k}"]`); if (el) { el.textContent = n; el.hidden = !n; } };
-  saApiJson('/api/superadmin/followups').then(d => set('followup', d.due_today || 0)).catch(() => {});
-  saApiJson('/api/superadmin/payment-requests?status=pending').then(l => set('payments', (l || []).length)).catch(() => {});
+  saApiJson('/api/superadmin/work/tasks?due=today').then(d => set('work', (d.rows || []).length)).catch(() => {});
+  if (can('followup.send')) saApiJson('/api/superadmin/followups').then(d => set('followup', d.due_today || 0)).catch(() => {});
+  if (can('payments.view')) saApiJson('/api/superadmin/payment-requests?status=pending').then(l => set('payments', (l || []).length)).catch(() => {});
   // تنبيهات آخر 24 ساعة
-  saApiJson('/api/superadmin/alerts').then(d => set('alerts', (d.alerts || []).filter(a => a.key !== 'test' && Date.now() - new Date(a.at) < 864e5).length)).catch(() => {});
+  if (can('system.manage')) saApiJson('/api/superadmin/alerts').then(d => set('alerts', (d.alerts || []).filter(a => a.key !== 'test' && Date.now() - new Date(a.at) < 864e5).length)).catch(() => {});
 }
 
 // ============================================================
@@ -468,7 +418,7 @@ async function openPRModal(prId) {
         الحالة: ${statusLabels[r.status] || r.status}
       </div>
 
-      ${isPending ? `
+      ${isPending && can('payments.approve') ? `
         <div style="display:flex;flex-direction:column;gap:8px">
           <label class="label">مدة الاشتراك بعد الموافقة (يوم)</label>
           <input id="sa-pr-days" class="input" type="number" value="30" min="1" max="365">
@@ -486,7 +436,7 @@ async function openPRModal(prId) {
       `}
     `;
 
-    if (isPending) {
+    if (isPending && can('payments.approve')) {
       modal.querySelector('[data-action="approve"]').addEventListener('click', async () => {
         const days = Number(document.getElementById('sa-pr-days').value) || 30;
         if (!confirm(`متأكد من الموافقة؟\nهيتم تفعيل الاشتراك لمدة ${days} يوم.`)) return;
@@ -497,7 +447,7 @@ async function openPRModal(prId) {
           });
           toast('✅ تم التفعيل', 'ok');
           modal.remove();
-          await Promise.all([loadStats(), loadOffices(), loadPaymentRequests()]);
+          await Promise.all([can('sources.view') && loadStats(), loadOffices(), loadPaymentRequests()]);
         } catch (e) { toast(e.message, 'bad'); }
       });
 
@@ -761,6 +711,12 @@ async function openOfficeModal(officeId) {
         <div id="sa-office-users" style="font-size:13px;color:var(--text-soft)">جاري التحميل…</div>
       </div>
 
+      <div class="card" style="margin-bottom:12px;background:var(--gray-50)">
+        <h4 style="margin:0 0 10px;font-size:14px">📞 المتابعة والمكالمات</h4>
+        <div id="sa-office-history" style="font-size:13px;color:var(--text-soft)">جاري التحميل…</div>
+      </div>
+
+      ${can('offices.manage') ? `
       <label class="label">🎛️ تغيير الباقة</label>
       <select id="sa-plan-select" class="select">
         <option value="starter" ${sub?.plan === 'starter' ? 'selected' : ''}>الأساسية (199 ج/شهر)</option>
@@ -779,11 +735,12 @@ async function openOfficeModal(officeId) {
         <button class="btn btn-ghost" data-action="extend" data-days="30">+30 يوم</button>
         <button class="btn btn-ghost" data-action="suspend" style="color:var(--danger)">⛔ إيقاف</button>
         <button class="btn btn-ghost" data-action="activate" style="color:var(--success)">✅ تفعيل</button>
-      </div>
+      </div>` : ''}
 
+      ${isOwner() ? `
       <button class="btn btn-ghost btn-block" data-action="delete-office" style="color:var(--danger);margin-top:8px;border-color:var(--danger)">
         🗑️ حذف المكتب نهائيًا
-      </button>
+      </button>` : ''}
 
       ${history?.length ? `
         <details style="margin-top:16px">
@@ -801,8 +758,9 @@ async function openOfficeModal(officeId) {
     `;
 
     loadOfficeUsers(officeId);
+    loadOfficeHistory(officeId);
 
-    modal.querySelector('[data-action="change-plan"]').addEventListener('click', async () => {
+    modal.querySelector('[data-action="change-plan"]')?.addEventListener('click', async () => {
       const plan = document.getElementById('sa-plan-select').value;
       try {
         await saApiJson(`/api/superadmin/offices/${officeId}/change-plan`, {
@@ -811,7 +769,7 @@ async function openOfficeModal(officeId) {
         });
         toast('✅ تم تحديث الباقة', 'ok');
         modal.remove();
-        await Promise.all([loadStats(), loadOffices()]);
+        await Promise.all([can('sources.view') && loadStats(), loadOffices()]);
       } catch (e) { toast(e.message, 'bad'); }
     });
 
@@ -837,7 +795,7 @@ async function openOfficeModal(officeId) {
         });
         toast('⛔ تم الإيقاف', 'ok');
         modal.remove();
-        await Promise.all([loadStats(), loadOffices()]);
+        await Promise.all([can('sources.view') && loadStats(), loadOffices()]);
       } catch (e) { toast(e.message, 'bad'); }
     });
 
@@ -849,7 +807,7 @@ async function openOfficeModal(officeId) {
         });
         toast('✅ تم التفعيل', 'ok');
         modal.remove();
-        await Promise.all([loadStats(), loadOffices()]);
+        await Promise.all([can('sources.view') && loadStats(), loadOffices()]);
       } catch (e) { toast(e.message, 'bad'); }
     });
 
@@ -861,7 +819,7 @@ async function openOfficeModal(officeId) {
         await saApiJson(`/api/superadmin/offices/${officeId}`, { method: 'DELETE' });
         toast('🗑️ تم حذف المكتب', 'ok');
         modal.remove();
-        await Promise.all([loadStats(), loadOffices()]);
+        await Promise.all([can('sources.view') && loadStats(), loadOffices()]);
       } catch (e) {
         toast(e.message, 'bad');
       }
@@ -875,8 +833,24 @@ async function openOfficeModal(officeId) {
 // ============================================================
 // Render (fallback)
 // ============================================================
-export function render(host) {
-  host.innerHTML = '<div class="card"><div class="empty">المسؤول له لوحة منفصلة — اضغط على "دخول مسؤول المنصة".</div></div>';
+// سجل المتابعة للمكتب: مين ماسكه، والمكالمات والرسايل ونتايجها
+async function loadOfficeHistory(officeId) {
+  const box = document.getElementById('sa-office-history');
+  if (!box) return;
+  try {
+    const d = await saApiJson(`/api/superadmin/offices/${officeId}/history`);
+    const fu = d.followup || {};
+    const items = [
+      ...d.contacts.map(c => ({ at: c.created_at, html: `${c.channel === 'whatsapp' ? '💬' : c.channel === 'meeting' ? '🤝' : '📞'} <strong>${esc(d.outcomes[c.outcome] || c.outcome)}</strong> — ${esc(c.agent_name || '')}${c.note ? `<div style="color:var(--text)">${esc(c.note)}</div>` : ''}` })),
+      ...d.messages.map(m => ({ at: m.sent_at, html: `📣 رسالة «${esc(m.title || m.template_key)}»${m.agent_name ? ' — ' + esc(m.agent_name) : ''}` })),
+    ].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 30);
+    const open = d.tasks.filter(t => t.status === 'open');
+    box.innerHTML = `
+      <div style="margin-bottom:6px">👤 المسؤول: <strong>${esc(fu.assigned_name || 'مش متوزّع')}</strong>
+        ${fu.next_followup_at ? ` · 📅 المتابعة الجاية: <strong>${esc(fmtDate(fu.next_followup_at))}</strong>` : ''}</div>
+      ${open.length ? `<div style="margin-bottom:6px">📌 مهام مفتوحة: ${open.map(t => `${esc(d.kinds[t.kind] || t.kind)} (${esc(t.agent_name || '')} · ${esc(fmtDate(t.due_at))})`).join('، ')}</div>` : ''}
+      ${items.length ? items.map(i => `<div style="padding:6px 0;border-top:1px solid var(--border-soft)">${i.html}<div style="font-size:11.5px">${esc(fmtDate(i.at))}</div></div>`).join('') : '<div>لسه مفيش تواصل متسجّل</div>'}`;
+  } catch (e) { box.textContent = e.message; }
 }
 // ============================================================
 // مستخدمين المكتب + إعادة تعيين كلمة السر (للعميل اللي نسيها)
@@ -900,9 +874,9 @@ async function loadOfficeUsers(officeId) {
       <div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border-soft);flex-wrap:wrap">
         <div style="flex:1;min-width:150px">
           <div style="font-weight:700;color:var(--text)">${esc(u.full_name || '—')} <span style="font-weight:400;font-size:12px;color:var(--text-soft)">· ${esc(ROLE_LABELS[u.role] || u.role || '')}${u.active ? '' : ' · موقوف'}</span></div>
-          <div style="font-size:12px;font-family:var(--font-mono)">${esc(u.phone || u.email || '')}</div>
+          <div style="font-size:12px;font-family:var(--font-mono)">${esc(u.phone || u.email || (u.contact_hidden ? '🔒 التليفون مخفي' : ''))}</div>
         </div>
-        <button class="btn btn-ghost btn-sm" data-reset-user="${u.id}">🔑 إعادة تعيين كلمة السر</button>
+        ${can('users.reset_password') ? `<button class="btn btn-ghost btn-sm" data-reset-user="${u.id}">🔑 إعادة تعيين كلمة السر</button>` : ''}
         <div data-reset-result="${u.id}" style="width:100%"></div>
       </div>`).join('');
 

@@ -21,16 +21,14 @@ applyChartTheme();
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startIconify);
 else startIconify();
 
-// الشاشات اللي بنحتاجها من أول لحظة (الدخول + السوبر أدمن + بيانات المكتب)
+// الشاشات اللي بنحتاجها من أول لحظة (الدخول + بيانات المكتب) — لوحة الإدارة بقت تطبيق لوحدها (admin/)
 import * as loginView        from './views/login.js';
 import * as accountView      from './views/account.js';
-import * as superadminView   from './views/superadmin.js';
 
 // سنة الفوتر
 document.querySelectorAll('.sf-year').forEach(el => { el.textContent = String(new Date().getFullYear()); });
 
 registerView('account',    accountView);
-registerView('superadmin', superadminView);
 
 // باقي الشاشات بتتحمل أول ما تتفتح بس (أسرع بكتير في أول تحميل)
 registerView('dashboard',    () => import('./views/dashboard.js'));
@@ -241,9 +239,6 @@ document.addEventListener('click', e => {
   if (!el) return;
   const action = el.dataset.action;
   const actions = {
-    'toggle-sa':        () => superadminView.toggleGate(),
-    'sa-login':         () => superadminView.doLogin(),
-    'sa-logout':        () => superadminView.doLogout(),
     'login':            () => loginView.doLogin(),
     'forgot-pass':      () => loginView.openForgot(),
     'logout':           () => loginView.doLogout(),

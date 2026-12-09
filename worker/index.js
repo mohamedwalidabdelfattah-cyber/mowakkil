@@ -38,6 +38,8 @@ import * as followupRoutes        from './routes/followup.js';
 import * as devEvalRoutes         from './routes/dev-eval.js';
 import * as libraryRoutes         from './routes/library.js';
 import { getAccess, permissionFor, can, canAccessCase } from './lib/permissions.js';
+import { loadSuperAdmin, saCan, saPermFor, denied } from './lib/sa-permissions.js';
+import * as saTeamRoutes          from './routes/sa-team.js';
 import { isAiRequest, checkAiQuota, recordAiUse } from './lib/ai-quota.js';
 import { ensureFinanceRepaired } from './services/finance-repair.js';
 
@@ -56,6 +58,7 @@ const SUPERADMIN_ROUTES = [
   ...lawsAdminRoutes.routes,
   ...paymentRequestsRoutes.superadminRoutes,
   ...followupRoutes.superadminRoutes,
+  ...saTeamRoutes.routes,   // فريق المبيعات: الحسابات والصلاحيات وتوزيع الشغل والمتابعة
 ];
 
 const CLIENT_PORTAL_ROUTES = [
@@ -122,9 +125,13 @@ async function handleFetch(request, env) {
     }
 
     if (path.startsWith('/api/superadmin/')) {
-      const sa = await getAuthUser(request, env);
-      if (!sa || !sa.super) return fail(env, 'غير مصرح', 403, {}, request);
+      const token = await getAuthUser(request, env);
+      if (!token || !token.super) return fail(env, 'غير مصرح', 403, {}, request);
+      // الدور والصلاحيات من القاعدة مش من التوكن (الإيقاف/تغيير الصلاحيات بيسري فوراً تقريباً)
+      const sa = await loadSuperAdmin(env, token);
+      if (!sa) return fail(env, 'الحساب موقوف أو مش موجود', 401, {}, request);
       const hit = matchRoute(SUPERADMIN_ROUTES, method, path);
+      if (hit && !saCan(sa, saPermFor(method, path))) return denied(env, request);
       if (hit) {
         return await hit.route.handler({
           request, env, url, path, method, params: hit.params, superAdmin: sa,

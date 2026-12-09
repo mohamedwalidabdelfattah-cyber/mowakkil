@@ -1,0 +1,36 @@
+/* admin/admin.css — لوحة الإدارة (mowakkil-admin) */
+body.adm { background: var(--bg, #F5F6F8); min-height: 100vh; margin: 0; }
+.adm-login { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+.adm-login .gate-card-login { width: 100%; max-width: 420px; }
+.adm-app { max-width: 1180px; margin: 0 auto; padding: 16px 14px 60px; }
+.adm-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.adm-top h2 { margin: 0; }
+.adm-me { margin-inline-start: auto; font-size: 13.5px; color: var(--text-soft); }
+.adm-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.adm-chip { border: 1px solid var(--border, #E4E7EC); background: var(--surface, #fff); color: var(--text); font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.adm-chip b { font-weight: 800; margin-inline-start: 4px; }
+.adm-chip.on { background: var(--primary, #0B1222); color: #fff; border-color: var(--primary, #0B1222); }
+.adm-seg { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.adm-bulk { position: sticky; top: 56px; z-index: 4; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; margin: 8px 0; background: #FFF8E1; border: 1px solid #F0C75E; border-radius: 12px; }
+.adm-selall { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; margin: 4px 0 8px; }
+.adm-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.adm-actions a.btn { text-decoration: none; }
+.adm-task.is-late, .adm-crm.is-due { border-inline-start: 4px solid var(--danger, #D92D20); }
+.adm-sum { display: flex; gap: 14px; font-size: 13.5px; margin: 8px 0; }
+.adm-bad { color: var(--danger, #D92D20); font-weight: 700; }
+.adm-good { color: var(--success, #12B76A); font-weight: 800; }
+.adm-table-wrap { overflow-x: auto; border: 1px solid var(--border, #E4E7EC); border-radius: 12px; }
+.adm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.adm-table th, .adm-table td { padding: 8px 10px; text-align: center; border-bottom: 1px solid var(--border-soft, #F2F4F7); white-space: nowrap; }
+.adm-table th { background: var(--surface-2, #F9FAFB); font-weight: 700; font-size: 12.5px; }
+.adm-table td:first-child, .adm-table th:first-child { text-align: start; }
+.adm-feed { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border-soft, #F2F4F7); font-size: 13px; }
+.adm-perms { display: grid; gap: 6px; max-height: 300px; overflow: auto; padding: 8px; border: 1px solid var(--border, #E4E7EC); border-radius: 10px; }
+.adm-perms label { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; cursor: pointer; }
+.badge.adm-st-ending, .badge.adm-st-expired { background: #FEF3F2; color: #B42318; }
+.badge.adm-st-not_started, .badge.adm-st-stalled { background: #FFFAEB; color: #B54708; }
+.badge.adm-st-active, .badge.adm-st-subscribed { background: #ECFDF3; color: #027A48; }
+.badge.adm-st-lapsed { background: #F4EBFF; color: #6941C6; }
+.badge.adm-st-cancelled { background: #F2F4F7; color: #475467; }
+.mono { font-family: var(--font-mono, monospace); direction: ltr; unicode-bidi: embed; }
+@media (max-width: 640px) { .adm-bulk { top: 0; } .adm-me { width: 100%; margin: 0; } }

@@ -7,6 +7,7 @@ import { ok, fail } from '../lib/response.js';
 import { toInt, safeJson, isStr } from '../lib/validation.js';
 import { SOURCE_LABELS } from '../lib/attribution.js';
 import { audit } from '../lib/audit.js';
+import { officeScope, canSeeOffice, maskContact } from '../lib/sa-permissions.js';
 
 export const SEGMENTS = {
   not_started: 'مبدأش',
@@ -53,7 +54,7 @@ async function exportOffices({ env, url, request, superAdmin }) {
             COALESCE(cc.n, 0) AS cases_count, COALESCE(cl.n, 0) AS clients_count,
             a.last_activity_at,
             COALESCE(fl.n, 0) AS sent_count, fl.last_sent_at,
-            COALESCE(of.stopped, 0) AS stopped, of.note
+            COALESCE(of.stopped, 0) AS stopped, of.note, of.assigned_to
      FROM offices o
      LEFT JOIN subscriptions s ON s.office_id = o.id
      LEFT JOIN office_settings oset ON oset.office_id = o.id
@@ -66,7 +67,9 @@ async function exportOffices({ env, url, request, superAdmin }) {
      LEFT JOIN (SELECT office_id, COUNT(*) AS n, MAX(sent_at) AS last_sent_at FROM followup_log GROUP BY office_id) fl ON fl.office_id = o.id
      LEFT JOIN office_followup of ON of.office_id = o.id
      WHERE 1=1`;
-  const binds = [];
+  const scope = officeScope(superAdmin);
+  q += scope.sql;
+  const binds = [...scope.binds];
   if (search) { q += ` AND (o.name LIKE ? OR o.name_ar LIKE ?)`; binds.push(`%${search}%`, `%${search}%`); }
   if (plan)   { q += ` AND s.plan = ?`;   binds.push(plan); }
   if (status) { q += ` AND s.status = ?`; binds.push(status); }
@@ -80,7 +83,7 @@ async function exportOffices({ env, url, request, superAdmin }) {
     // التقسيم (مبدأش/وقف/نشيط…) معناه للتجربة بس؛ المشترك بنقول حالته من الاشتراك
     const inTrial = ['trial', 'expired'].includes(o.sub_status || o.office_status);
     return {
-      ...o,
+      ...maskContact(superAdmin, o, o.assigned_to),
       segment: inTrial ? seg.segment : null,
       segment_label: inTrial ? SEGMENTS[seg.segment] : null,
       days_since_signup: seg.days_since,
@@ -174,7 +177,8 @@ export function pickTemplate(templates, office, seg, now = new Date()) {
   return { due: due || null, reason: due ? 'due' : 'done' };
 }
 
-async function listFollowups({ env }) {
+async function listFollowups({ env, superAdmin }) {
+  const scope = officeScope(superAdmin);
   const { results: offices } = await env.DB.prepare(
     `SELECT o.id, COALESCE(o.name_ar, o.name) AS office_name, o.created_at, o.signup_source, o.signup_campaign, COALESCE(oset.country, 'EG') AS country,
             COALESCE(s.trial_ends_at, o.trial_ends_at) AS trial_ends_at,
@@ -187,14 +191,14 @@ async function listFollowups({ env }) {
             (SELECT MAX(f.sent_at) FROM followup_log f WHERE f.office_id = o.id) AS last_sent_at,
             (SELECT GROUP_CONCAT(f.template_key) FROM followup_log f WHERE f.office_id = o.id) AS sent_keys,
             (SELECT COUNT(*) FROM followup_log f WHERE f.office_id = o.id) AS sent_count,
-            COALESCE(of.stopped, 0) AS stopped, of.note
+            COALESCE(of.stopped, 0) AS stopped, of.note, of.assigned_to
      FROM offices o
      LEFT JOIN subscriptions s ON s.office_id = o.id
      LEFT JOIN office_followup of ON of.office_id = o.id
      LEFT JOIN office_settings oset ON oset.office_id = o.id
-     WHERE COALESCE(s.status, o.status) IN ('trial', 'expired')
+     WHERE COALESCE(s.status, o.status) IN ('trial', 'expired')${scope.sql}
      ORDER BY o.created_at DESC`
-  ).all();
+  ).bind(...scope.binds).all();
   const { results: templates } = await env.DB.prepare(
     'SELECT * FROM followup_templates ORDER BY sort, id'
   ).all();
@@ -206,8 +210,9 @@ async function listFollowups({ env }) {
     // اللي خلصت تجربته من زمان مش بنتابعه
     if (seg.segment === 'expired' && seg.days_left != null && -seg.days_left > EXPIRED_WINDOW) continue;
     const pick = pickTemplate(templates || [], o, seg, now);
+    const m = maskContact(superAdmin, o, o.assigned_to);
     items.push({
-      office_id: o.id, office_name: o.office_name, owner_name: o.owner_name, owner_phone: o.owner_phone,
+      office_id: o.id, office_name: o.office_name, owner_name: o.owner_name, owner_phone: m.owner_phone, contact_hidden: !!m.contact_hidden,
       created_at: o.created_at, trial_ends_at: o.trial_ends_at, last_activity_at: o.last_activity_at,
       cases_count: o.cases_count, clients_count: o.clients_count,
       sent_count: o.sent_count, last_sent_at: o.last_sent_at, sent_keys: o.sent_keys ? String(o.sent_keys).split(',') : [],
@@ -226,21 +231,29 @@ async function listFollowups({ env }) {
   });
 }
 
-async function markSent({ request, env, params }) {
+async function markSent({ request, env, params, superAdmin }) {
   const officeId = toInt(params[0]);
   const b = await safeJson(request);
   const key = String(b?.template_key || '').trim();
   if (!officeId || !key) return fail(env, 'بيانات ناقصة', 400);
+  if (!(await canSeeOffice(env, superAdmin, officeId))) return fail(env, 'المكتب مش موجود', 404);
   const t = await env.DB.prepare('SELECT id FROM followup_templates WHERE key = ?').bind(key).first();
   if (!t) return fail(env, 'الرسالة مش موجودة', 404);
-  await env.DB.prepare('INSERT INTO followup_log (office_id, template_key) VALUES (?, ?)').bind(officeId, key).run();
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO followup_log (office_id, template_key, sent_by) VALUES (?, ?, ?)').bind(officeId, key, superAdmin.admin_id),
+    env.DB.prepare(
+      `INSERT INTO office_followup (office_id, stopped, last_contact_at, updated_at) VALUES (?, 0, datetime('now'), datetime('now'))
+       ON CONFLICT(office_id) DO UPDATE SET last_contact_at = excluded.last_contact_at, updated_at = excluded.updated_at`
+    ).bind(officeId),
+  ]);
   return ok(env, { logged: true });
 }
 
-async function updateOfficeFollowup({ request, env, params }) {
+async function updateOfficeFollowup({ request, env, params, superAdmin }) {
   const officeId = toInt(params[0]);
   const b = await safeJson(request);
   if (!officeId || !b) return fail(env, 'بيانات ناقصة', 400);
+  if (!(await canSeeOffice(env, superAdmin, officeId))) return fail(env, 'المكتب مش موجود', 404);
   const cur = await env.DB.prepare('SELECT stopped, note FROM office_followup WHERE office_id = ?').bind(officeId).first();
   const stopped = b.stopped !== undefined ? (b.stopped ? 1 : 0) : (cur?.stopped || 0);
   const note = b.note !== undefined ? String(b.note || '').slice(0, 1000) : (cur?.note || null);

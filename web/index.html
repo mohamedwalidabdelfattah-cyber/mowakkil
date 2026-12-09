@@ -304,25 +304,11 @@
       <div class="gate-links">
         <button class="gate-link" data-action="show-landing">→ الرئيسية</button>
         <button class="gate-link" id="pwa-install-btn">📲 ثبّت التطبيق</button>
-        <button class="gate-link" data-action="toggle-sa">👑 مسؤول المنصة</button>
       </div>
 
       <div class="gate-footer">منصة SaaS متكاملة — قضايا، موكلين، محاسبة، وفواتير</div>
     </div>
 
-    <div class="gate-card-login" id="sa-gate" hidden>
-      <div class="gate-icon"><img src="/assets/logos/logo-lg.png" alt="مُوكِّل"></div>
-      <h1>مسؤول المنصة</h1>
-      <p class="gate-subtitle">دخول لوحة تحكم مُوكِّل</p>
-      <label class="label">البريد الإلكتروني</label>
-      <input id="sa-email" class="input" type="email" autocomplete="username" placeholder="name@example.com">
-      <label class="label">كلمة المرور</label>
-      <input id="sa-pass" class="input" type="password" autocomplete="current-password">
-      <button class="btn btn-primary btn-lg btn-block" data-action="sa-login" style="margin-top:20px">دخول</button>
-      <div id="sa-status" class="status"></div>
-      <div class="gate-links"><button class="gate-link" data-action="toggle-sa">→ رجوع لدخول المكتب</button></div>
-      <div class="gate-footer">لوحة التحكم الكاملة — مكاتب، اشتراكات، مدفوعات</div>
-    </div>
   </div>
 </div>
 
@@ -392,7 +378,6 @@
   </aside>
 
   <main id="app">
-    <div id="sa-body" hidden></div>
     <div id="view-host"></div>
   </main>
 
@@ -590,7 +575,6 @@
 <link rel="modulepreload" href="/js/help.js">
 <link rel="modulepreload" href="/js/views/login.js">
 <link rel="modulepreload" href="/js/views/account.js">
-<link rel="modulepreload" href="/js/views/superadmin.js">
 <link rel="modulepreload" href="/js/config.js">
 <link rel="modulepreload" href="/js/state.js">
 <link rel="modulepreload" href="/js/phone.js">
@@ -598,9 +582,6 @@
 <link rel="modulepreload" href="/js/nav-links.js">
 <link rel="modulepreload" href="/js/tour.js">
 <link rel="modulepreload" href="/js/tour-videos.js">
-<link rel="modulepreload" href="/js/views/sa-followup.js">
-<link rel="modulepreload" href="/js/views/sa-sources.js">
-<link rel="modulepreload" href="/js/views/sa-alerts.js">
 <link rel="modulepreload" href="/js/tours.js">
 <link rel="modulepreload" href="/js/tours-msa.js">
 <link rel="modulepreload" href="/js/tours-more.js">
