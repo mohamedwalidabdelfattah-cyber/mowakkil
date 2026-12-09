@@ -21,6 +21,7 @@ import {
 export const OUTCOMES = {
   answered: 'رد واتكلمنا',
   no_answer: 'ما ردّش',
+  busy: 'مشغول',
   callback: 'يكلّمني تاني',
   interested: 'مهتم',
   not_interested: 'مش مهتم',
@@ -48,6 +49,7 @@ export const routes = [
   { method: 'GET',   path: /^\/api\/superadmin\/offices\/(\d+)\/history$/, handler: officeHistory },
   { method: 'POST',  path: `${P}/work/assign`,                        handler: assignWork },
   { method: 'GET',   path: `${P}/work/tasks`,                         handler: listTasks },
+  { method: 'GET',   path: `${P}/work/today`,                         handler: myToday },
   { method: 'PATCH', path: /^\/api\/superadmin\/work\/tasks\/(\d+)$/, handler: updateTask },
   { method: 'POST',  path: `${P}/work/contacts`,                      handler: logContact },
 ];
@@ -55,6 +57,13 @@ export const routes = [
 // تاريخ النهارده بتوقيت مصر (YYYY-MM-DD)
 export function cairoToday(d = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+// بداية النهارده بتوقيت مصر، بصيغة D1 (UTC 'YYYY-MM-DD HH:MM:SS') — للمقارنة مع created_at
+export function cairoDayStartUtc(now = new Date()) {
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' }).format(now));
+  const offset = (h - now.getUTCHours() + 24) % 24; // +2 شتاء / +3 صيف
+  const start = new Date(Date.parse(cairoToday(now) + 'T00:00:00Z') - offset * 3600e3);
+  return start.toISOString().slice(0, 19).replace('T', ' ');
 }
 const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const clip = (s, n) => (s == null ? null : String(s).trim().slice(0, n) || null);
@@ -359,13 +368,14 @@ async function listTasks({ env, url, superAdmin }) {
   const { results } = await env.DB.prepare(
     `SELECT t.*, COALESCE(o.name_ar, o.name) AS office_name, a.full_name AS agent_name, cb.full_name AS created_by_name,
             s.status AS sub_status, s.plan AS sub_plan, COALESCE(s.trial_ends_at, o.trial_ends_at) AS trial_ends_at,
-            ofu.last_outcome, ofu.last_contact_at, ofu.note AS office_note,
+            ofu.last_outcome, ofu.last_contact_at, ofu.note AS office_note, COALESCE(oset.country, 'EG') AS country,
             (SELECT full_name FROM users u WHERE u.office_id = t.office_id AND u.role = 'admin' ORDER BY u.id LIMIT 1) AS owner_name,
             (SELECT phone FROM users u WHERE u.office_id = t.office_id AND u.role = 'admin' ORDER BY u.id LIMIT 1) AS owner_phone
      FROM sa_tasks t
      JOIN offices o ON o.id = t.office_id
      LEFT JOIN subscriptions s ON s.office_id = t.office_id
      LEFT JOIN office_followup ofu ON ofu.office_id = t.office_id
+     LEFT JOIN office_settings oset ON oset.office_id = t.office_id
      LEFT JOIN super_admins a ON a.id = t.assigned_to
      LEFT JOIN super_admins cb ON cb.id = t.created_by
      ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
@@ -450,12 +460,37 @@ async function logContact({ request, env, superAdmin }) {
     stmts.push(env.DB.prepare(`UPDATE sa_tasks SET status = 'done', outcome = ?, done_at = datetime('now') WHERE id = ?`).bind(b.outcome, task.id));
   }
   if (next) {
+    const time = /^\d{2}:\d{2}$/.test(b.next_time || '') ? b.next_time : null;
+    const label = `${time ? `⏰ ${time} — ` : ''}${b.outcome === 'callback' ? 'يكلّمه تاني' : 'متابعة'}${note ? `: ${note.slice(0, 200)}` : ''}`;
     stmts.push(env.DB.prepare(
-      `INSERT INTO sa_tasks (office_id, assigned_to, created_by, kind, note, due_at) VALUES (?, ?, ?, 'followup', ?, ?)`
-    ).bind(officeId, owner, superAdmin.admin_id, note ? `متابعة: ${note.slice(0, 200)}` : 'متابعة', next));
+      `INSERT INTO sa_tasks (office_id, assigned_to, created_by, kind, note, due_at) VALUES (?, ?, ?, ?, ?, ?)`
+    ).bind(officeId, owner, superAdmin.admin_id, ['no_answer', 'busy', 'callback'].includes(b.outcome) ? 'call' : 'followup', label, next));
   }
   await env.DB.batch(stmts);
   return ok(env, { logged: true, next_task: !!next });
+}
+
+// ============================================================
+// أرقامي النهارده (للموظف نفسه): كله بفهرس agent_id/sent_by/assigned_to
+// ============================================================
+async function myToday({ env, superAdmin }) {
+  const me = superAdmin.admin_id, since = cairoDayStartUtc(), today = cairoToday();
+  const [c, m, done, open] = await Promise.all([
+    env.DB.prepare('SELECT outcome, COUNT(*) AS n FROM sa_contacts WHERE agent_id = ? AND created_at >= ? GROUP BY outcome').bind(me, since).all(),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM followup_log WHERE sent_by = ? AND sent_at >= ?').bind(me, since).first(),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM sa_tasks WHERE assigned_to = ? AND status = 'done' AND done_at >= ?`).bind(me, since).first(),
+    env.DB.prepare(
+      `SELECT SUM(CASE WHEN due_at < ? THEN 1 ELSE 0 END) AS overdue, SUM(CASE WHEN due_at = ? THEN 1 ELSE 0 END) AS due_today
+       FROM sa_tasks WHERE assigned_to = ? AND status = 'open' AND due_at <= ?`
+    ).bind(today, today, me, today).first(),
+  ]);
+  const outcomes = {};
+  let contacts = 0;
+  for (const r of c.results || []) { outcomes[r.outcome] = r.n; contacts += r.n; }
+  return ok(env, {
+    today, contacts, outcomes, messages: m?.n || 0, tasks_done: done?.n || 0,
+    overdue: open?.overdue || 0, due_today: open?.due_today || 0,
+  });
 }
 
 // ============================================================
@@ -463,7 +498,8 @@ async function logContact({ request, env, superAdmin }) {
 // ============================================================
 async function performance({ env, url }) {
   const days = Math.min(90, Math.max(1, toInt(url.searchParams.get('days')) || 7));
-  const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace('T', ' ');
+  // «النهارده» = من نص الليل بتوقيت مصر، وغير كده آخر N يوم
+  const since = days === 1 ? cairoDayStartUtc() : new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace('T', ' ');
   const today = cairoToday();
   const [members, contacts, msgs, done, open, assigned, paid, feed] = await Promise.all([
     env.DB.prepare(`SELECT id, full_name, job_title, role, active, last_login_at FROM super_admins ORDER BY (role = 'owner') DESC, id`).all(),

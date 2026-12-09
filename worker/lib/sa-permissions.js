@@ -62,6 +62,7 @@ const RULES = [
   // الشغل: كل موظف بيشوف شغله؛ شغل غيره أو التوزيع بالصلاحيات (جوه الـ handler)
   ['GET',    `${P}/crm`, ANY],
   ['GET',    `${P}/work/tasks`, ANY],
+  ['GET',    `${P}/work/today`, ANY],
   ['PATCH',  /^\/api\/superadmin\/work\/tasks\/\d+$/, ANY],
   ['POST',   `${P}/work/contacts`, ANY],
   ['POST',   `${P}/work/assign`, 'work.assign'],

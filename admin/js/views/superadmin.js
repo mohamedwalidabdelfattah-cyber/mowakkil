@@ -11,6 +11,7 @@ import { mountSources } from './sa-sources.js';
 import { mountAlerts } from './sa-alerts.js';
 import { mountLaws } from './sa-laws.js';
 import { toExcel } from '../exporter.js';
+import { contactButtons } from '../dial.js';
 
 let currentFilter = { search: '', plan: '', status: '', country: '' };
 // دولة المكتب (بتظهر كشارة جنب اسمه، وفيه فلتر بيها)
@@ -498,10 +499,6 @@ async function loadOffices() {
       };
       const statusLabels = { trial: '🎁 تجربة', active: '✅ نشط', expired: '⏰ منتهي', cancelled: '❌ ملغي' };
 
-      let waUrl = '';
-      if (o.owner_phone) {
-        waUrl = waLinkFor(o.owner_phone, `مرحباً ${o.owner_name || ''}، أنا من منصة مُوكِّل. حابب أطمن على تجربتك للمنصة وأجاوب على أي استفسار.`) || '';
-      }
 
       return `
         <div class="item" data-office-id="${o.id}" style="cursor:pointer">
@@ -517,7 +514,7 @@ async function loadOffices() {
           </div>
           <div class="meta" style="font-size:12px">
             ${o.owner_name ? `👤 ${esc(o.owner_name)}` : ''}
-            ${o.owner_phone ? ` · 📱 ${esc(o.owner_phone)}` : ''}
+
             ${o.owner_email ? ` · ✉️ ${esc(o.owner_email)}` : ''}
           </div>
           ${o.sub_trial_ends_at || o.sub_expires_at ? `
@@ -525,15 +522,7 @@ async function loadOffices() {
               📅 ${o.sub_status === 'trial' ? 'تنتهي التجربة' : 'يتجدد'}: ${esc(fmtDate(o.sub_trial_ends_at || o.sub_expires_at))}
             </div>
           ` : ''}
-          ${waUrl ? `
-            <div style="margin-top:6px">
-              <a href="${waUrl}" target="_blank" rel="noopener"
-                 onclick="event.stopPropagation()"
-                 class="btn btn-ghost btn-sm" style="color:var(--success);font-size:12px;display:inline-flex;align-items:center;gap:4px">
-                💬 واتساب
-              </a>
-            </div>
-          ` : ''}
+          ${o.owner_phone ? `<div class="adm-actions">${contactButtons({ phone: o.owner_phone, country: o.country, officeId: o.id, officeName: o.name_ar || o.name, name: o.owner_name, waText: `مرحباً ${o.owner_name || ''}، أنا من منصة مُوكِّل. حابب أطمن على تجربتك للمنصة وأجاوب على أي استفسار.` })}</div>` : ''}
         </div>
       `;
     }).join('');
@@ -663,10 +652,6 @@ async function openOfficeModal(officeId) {
     };
     const statusLabels = { trial: '🎁 تجربة', active: '✅ نشط', expired: '⏰ منتهي', cancelled: '❌ ملغي' };
 
-    let waUrl = '';
-    if (office.owner_phone) {
-      waUrl = waLinkFor(office.owner_phone, `مرحباً ${office.owner_name || ''}، أنا من منصة مُوكِّل. حابب أطمن على تجربتك للمنصة وأجاوب على أي استفسار.`) || '';
-    }
 
     document.getElementById('sa-office-content').innerHTML = `
       <div style="text-align:center;padding:8px 0 16px;border-bottom:1px solid var(--border-soft);margin-bottom:16px">
@@ -684,14 +669,9 @@ async function openOfficeModal(officeId) {
         <div class="card" style="margin-bottom:12px;background:var(--gray-50)">
           <h4 style="margin:0 0 12px;font-size:14px">👤 بيانات صاحب المكتب</h4>
           ${office.owner_name ? `<div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13.5px"><span>الاسم:</span><strong>${esc(office.owner_name)}</strong></div>` : ''}
-          ${office.owner_phone ? `<div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13.5px"><span>الهاتف:</span><strong style="font-family:var(--font-mono)">${esc(office.owner_phone)}</strong></div>` : ''}
+          ${office.owner_phone ? `<div class="adm-actions" style="margin-bottom:8px">${contactButtons({ phone: office.owner_phone, country: office.country, officeId: office.id, officeName: office.name_ar || office.name, name: office.owner_name, waText: `مرحباً ${office.owner_name || ''}، أنا من منصة مُوكِّل. حابب أطمن على تجربتك للمنصة وأجاوب على أي استفسار.` })}</div>` : office.contact_hidden ? '<div style="font-size:12.5px">🔒 التليفون مخفي</div>' : ''}
           ${office.owner_email ? `<div style="display:flex;justify-content:space-between;font-size:13.5px"><span>الإيميل:</span><strong>${esc(office.owner_email)}</strong></div>` : ''}
-          ${waUrl ? `
-            <a href="${waUrl}" target="_blank" rel="noopener"
-               class="btn btn-primary btn-block" style="margin-top:12px;text-decoration:none;text-align:center;display:block;background:#25D366;border-color:#25D366">
-              💬 تواصل واتساب
-            </a>
-          ` : ''}
+
         </div>
       ` : ''}
 

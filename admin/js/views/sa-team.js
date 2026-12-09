@@ -37,7 +37,7 @@ export function mountTeam(host, me) {
       box.innerHTML = `
         <div class="adm-table-wrap"><table class="adm-table">
           <thead><tr>
-            <th>الموظف</th><th>عملاء معاه</th><th>مكالمات/تواصل</th><th>ردّوا</th><th>مهتم</th><th>اشترك</th><th>ما ردّش</th>
+            <th>الموظف</th><th>عملاء معاه</th><th>مكالمات/تواصل</th><th>ردّوا</th><th>مهتم</th><th>اشترك</th><th>ما ردّش/مشغول</th>
             <th>رسايل متابعة</th><th>مهام خلصت</th><th>مفتوحة</th><th>متأخرة</th><th>عملاء دافعين</th><th>آخر دخول</th>
           </tr></thead>
           <tbody>${d.agents.filter(a => a.active || a.contacts || a.open).map(a => `
@@ -45,7 +45,7 @@ export function mountTeam(host, me) {
               <td><strong>${esc(a.full_name)}</strong>${a.role === 'owner' ? ' 👑' : ''}<div style="font-size:11.5px;color:var(--text-soft)">${esc(a.job_title || '')}${a.active ? '' : ' · موقوف'}</div></td>
               <td>${a.assigned}</td><td><strong>${a.contacts}</strong></td>
               <td>${o(a, 'answered') + o(a, 'interested') + o(a, 'not_interested') + o(a, 'callback') + o(a, 'subscribed')}</td>
-              <td>${o(a, 'interested')}</td><td class="adm-good">${o(a, 'subscribed')}</td><td>${o(a, 'no_answer')}</td>
+              <td>${o(a, 'interested')}</td><td class="adm-good">${o(a, 'subscribed')}</td><td>${o(a, 'no_answer') + o(a, 'busy')}</td>
               <td>${a.messages}</td><td>${a.tasks_done}</td><td>${a.open}</td>
               <td class="${a.overdue ? 'adm-bad' : ''}">${a.overdue}</td><td>${a.paying}</td>
               <td style="font-size:12px">${esc(fmtDateTime(a.last_login_at) || '—')}</td>
@@ -54,12 +54,12 @@ export function mountTeam(host, me) {
         <h4 style="margin:18px 0 8px;font-size:14px">🕒 آخر نشاط للفريق</h4>
         ${d.feed.length ? d.feed.map(f => `
           <div class="adm-feed">
-            <span>${f.channel === 'whatsapp' ? '💬' : f.channel === 'meeting' ? '🤝' : '📞'} <strong>${esc(f.agent_name || '')}</strong> ← <a href="#" data-office="${f.office_id}">${esc(f.office_name || '')}</a>: ${esc(f.outcome_label)}
+            <span>${f.channel === 'whatsapp' ? '💬' : f.channel === 'meeting' ? '🤝' : '📞'} <strong>${esc(f.agent_name || '')}</strong> ← <a href="#" data-open-office="${f.office_id}">${esc(f.office_name || '')}</a>: ${esc(f.outcome_label)}
               ${f.note ? `<span style="color:var(--text-soft)">— ${esc(f.note)}</span>` : ''}</span>
             <span style="font-size:12px;color:var(--text-soft);white-space:nowrap">${esc(fmtDateTime(f.created_at))}</span>
           </div>`).join('') : '<div class="empty">لسه مفيش نشاط متسجّل</div>'}`;
-      box.querySelectorAll('[data-office]').forEach(a => a.addEventListener('click', (e) => {
-        e.preventDefault(); document.dispatchEvent(new CustomEvent('adm-open-office', { detail: Number(a.dataset.office) }));
+      box.querySelectorAll('[data-open-office]').forEach(a => a.addEventListener('click', (e) => {
+        e.preventDefault(); document.dispatchEvent(new CustomEvent('adm-open-office', { detail: Number(a.dataset.openOffice) }));
       }));
     } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
   }

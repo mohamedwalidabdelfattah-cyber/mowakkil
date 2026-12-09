@@ -6,6 +6,7 @@
 import { saApiJson } from '../api.js';
 import { esc, toast } from '../ui.js';
 import { waLinkFor } from '../phone.js';
+import { contactButtons } from '../dial.js';
 
 const SEG_META = {
   not_started: { label: 'مبدأش', icon: '🔴', hint: 'سجّل وماضافش ولا قضية ولا موكل' },
@@ -118,7 +119,7 @@ function renderList(host) {
           <span class="fu-seg fu-${i.segment}" title="${esc(m.hint || '')}">${m.icon || ''} ${esc(m.label || i.segment)}</span>
         </div>
         <div class="meta">
-          👤 ${esc(i.owner_name || '—')}${i.owner_phone ? ' · 📱 ' + esc(i.owner_phone) : ' · ⚠️ من غير رقم'}
+          👤 ${esc(i.owner_name || '—')}${i.owner_phone ? ' · ' + contactButtons({ phone: i.owner_phone, country: i.country, officeId: i.office_id, officeName: i.office_name, name: i.owner_name }, { wa: false }) : i.contact_hidden ? ' · 🔒' : ' · ⚠️ من غير رقم'}
           · 📅 يوم ${i.days_since} من التجربة${i.days_left != null ? (i.days_left > 0 ? ` (فاضل ${i.days_left})` : ' (خلصت)') : ''}
         </div>
         ${i.source_label ? `<div class="meta">📣 جه من: <strong>${esc(i.source_label)}</strong>${i.campaign ? ` · ${esc(i.campaign)}` : ""}</div>` : ""}

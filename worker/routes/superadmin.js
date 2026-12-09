@@ -282,7 +282,8 @@ async function getOffice({ env, params, superAdmin }) {
             (SELECT email FROM users u WHERE u.office_id = o.id AND u.role = 'admin' ORDER BY u.id ASC LIMIT 1) as owner_email,
             (SELECT COUNT(*) FROM users u WHERE u.office_id = o.id) as users_count,
             (SELECT COUNT(*) FROM cases c WHERE c.office_id = o.id AND c.deleted_at IS NULL) as cases_count,
-            (SELECT COUNT(*) FROM clients cl WHERE cl.office_id = o.id AND cl.deleted_at IS NULL) as clients_count
+            (SELECT COUNT(*) FROM clients cl WHERE cl.office_id = o.id AND cl.deleted_at IS NULL) as clients_count,
+            (SELECT COALESCE(country, 'EG') FROM office_settings WHERE office_id = o.id) AS country
      FROM offices o WHERE o.id = ?`
   ).bind(id).first();
 

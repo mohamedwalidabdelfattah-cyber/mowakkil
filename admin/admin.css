@@ -34,3 +34,43 @@ body.adm { background: var(--bg, #F5F6F8); min-height: 100vh; margin: 0; }
 .badge.adm-st-cancelled { background: #F2F4F7; color: #475467; }
 .mono { font-family: var(--font-mono, monospace); direction: ltr; unicode-bidi: embed; }
 @media (max-width: 640px) { .adm-bulk { top: 0; } .adm-me { width: 100%; margin: 0; } }
+
+/* ===== أزرار الاتصال/واتساب + أرقام النهارده (2026-12-09) ===== */
+.adm-call, .adm-wa { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 14px; border-radius: 10px; font-size: 14px; font-weight: 700; text-decoration: none; border: 1px solid transparent; }
+.adm-call { background: #0B7A3E; color: #fff; }
+.adm-call:hover, .adm-call:focus-visible { background: #096332; outline: 3px solid #86E0A8; outline-offset: 1px; }
+.adm-wa { background: #E7F8EE; color: #128C4A; border-color: #B7E8CB; }
+.adm-nophone { font-size: 12.5px; color: var(--danger, #D92D20); }
+.adm-today { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 10px 0; }
+.adm-stat { background: var(--surface, #fff); border: 1px solid var(--border, #E4E7EC); border-radius: 12px; padding: 8px 10px; text-align: center; }
+.adm-stat b { display: block; font-size: 20px; font-weight: 800; }
+.adm-stat span { font-size: 11.5px; color: var(--text-soft); }
+.adm-stat.good b { color: var(--success, #12B76A); }
+.adm-stat.bad { border-color: #FDA29B; background: #FEF3F2; }
+.adm-stat.bad b { color: var(--danger, #D92D20); }
+.adm-quick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 2px; font-size: 13px; }
+.adm-task.is-late { background: #FFFBFA; }
+.adm-flash { animation: admFlash 1.6s ease-out 1; }
+@keyframes admFlash { from { box-shadow: 0 0 0 4px #F6D77A; } to { box-shadow: 0 0 0 0 transparent; } }
+.adm-outcomes .adm-chip { min-height: 38px; }
+.adm-k { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; background: rgba(0,0,0,.07); font-size: 11px; font-weight: 800; margin-inline-end: 2px; }
+.adm-chip.on .adm-k { background: rgba(255,255,255,.25); }
+.adm-kbd-hint { font-weight: 400; font-size: 11.5px; color: var(--text-soft); }
+@media (max-width: 640px) {
+  .adm-kbd-hint, .adm-k, .adm-hide-sm { display: none; }
+  .adm-call { flex: 1 1 auto; justify-content: center; min-height: 44px; font-size: 15px; }
+  .adm-wa { min-height: 44px; }
+  .adm-actions .btn { min-height: 40px; }
+  .adm-log .adm-chip { padding: 9px 12px; }
+  #adm-log-modal .modal-card { max-height: 92vh; overflow: auto; }
+}
+@media (max-width: 640px) {
+  /* الفلاتر السريعة والحالات: سطر واحد بيتسحب بالعرض بدل ما ياكلوا الشاشة */
+  .adm-quick, .adm-seg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .adm-quick::-webkit-scrollbar, .adm-seg::-webkit-scrollbar { display: none; }
+  .adm-quick > span:first-child { display: none; }
+  .adm-quick .adm-chip, .adm-seg .adm-chip { flex: 0 0 auto; white-space: nowrap; }
+  .section-header .select, .section-header .input { max-width: none !important; flex: 1 1 140px; }
+  .adm-top { gap: 6px; }
+  .adm-top .btn { padding: 6px 12px; }
+}

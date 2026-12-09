@@ -1,6 +1,7 @@
 // admin/js/app.js — تشغيل لوحة الإدارة: الدخول ← /me ← التابات حسب الصلاحيات
 import { saApiJson, login, getSAToken, clearSAToken, onAuthExpired } from './api.js';
 import { start } from './views/superadmin.js';
+import { installDialer } from './dial.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -46,6 +47,7 @@ $('adm-login-form').addEventListener('submit', async (e) => {
   }
 });
 
+installDialer(); // أزرار «اتصل»/«واتساب» في كل الشاشات → فورم نتيجة المكالمة
 document.addEventListener('adm-logout', () => { clearSAToken(); location.reload(); });
 
 // PWA: تثبيت لوحة الإدارة كتطبيق لوحده بأيقونته
