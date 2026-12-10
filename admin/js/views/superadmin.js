@@ -63,6 +63,7 @@ async function renderSABody() {
     <div class="app-top adm-top">
       <h2>🎛️ إدارة مُوكِّل</h2>
       <span class="adm-me">${esc(ME.name || '')} · ${isOwner() ? '👑 المالك' : '🧑‍💼 ' + esc(ME.job_title || 'فريق المبيعات')}</span>
+      <button class="btn btn-ghost adm-install-app" data-adm-install title="ثبّت لوحة الإدارة على موبايلك أو الكمبيوتر كتطبيق" hidden>📲 تنزيل التطبيق</button>
       <button class="btn btn-ghost" data-action="sa-logout">خروج</button>
     </div>
 

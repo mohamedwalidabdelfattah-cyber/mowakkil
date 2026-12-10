@@ -51,9 +51,46 @@ installDialer(); // أزرار «اتصل»/«واتساب» في كل الشا�
 document.addEventListener('adm-logout', () => { clearSAToken(); location.reload(); });
 
 // PWA: تثبيت لوحة الإدارة كتطبيق لوحده بأيقونته
+// زرار «📲 تنزيل التطبيق» بيظهر في صفحة الدخول وجوه اللوحة (للموظفين) طول ما اللوحة مفتوحة من المتصفح مش من التطبيق المتثبّت.
+// أندرويد/كروم/إيدج: بيفتح نافذة التثبيت على طول. آيفون (مفيهوش نافذة تثبيت): بيظهر الخطوات.
 let deferred = null;
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; $('adm-install').hidden = false; });
-$('adm-install').addEventListener('click', async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $('adm-install').hidden = true; });
+const installed = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const syncInstallButtons = () => {
+  document.querySelectorAll('#adm-install, [data-adm-install]').forEach(b => { b.hidden = installed(); });
+};
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; syncInstallButtons(); });
+window.addEventListener('appinstalled', () => { deferred = null; syncInstallButtons(); });
+new MutationObserver(syncInstallButtons).observe(document.body, { childList: true, subtree: true });
+syncInstallButtons();
+
+function showInstallHelp() {
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const steps = ios
+    ? ['افتح اللوحة من <b>Safari</b> (مش من جوه واتساب أو تطبيق تاني)', 'اضغط زرار المشاركة <b>⬆️</b> تحت', 'اختار <b>«إضافة إلى الشاشة الرئيسية»</b> ← «إضافة»']
+    : ['افتح اللوحة من <b>Chrome</b> أو <b>Edge</b>', 'اضغط القايمة <b>⋮</b> فوق', 'اختار <b>«تثبيت التطبيق»</b> أو «إضافة إلى الشاشة الرئيسية»'];
+  document.getElementById('adm-install-help')?.remove();
+  const m = document.createElement('div');
+  m.id = 'adm-install-help';
+  m.className = 'modal-overlay show';
+  m.innerHTML = `<div class="modal-card" style="max-width:420px">
+      <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <h3 style="margin:0">📲 تنزيل تطبيق الإدارة</h3><button class="icon-btn" data-close>✕</button>
+      </div>
+      <ol style="line-height:2;margin:0;padding-inline-start:20px">${steps.map(s => `<li>${s}</li>`).join('')}</ol>
+      <p class="meta" style="margin-top:12px;line-height:1.8">بعدها هتلاقي أيقونة «إدارة موكّل» على الشاشة، تفتح على طول من غير متصفح، وتوصلك عليها الإشعارات.</p>
+      <button class="btn btn-ghost btn-block" style="margin-top:10px" data-copy>🔗 انسخ رابط اللوحة</button>
+    </div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click', async (e) => {
+    if (e.target === m || e.target.closest('[data-close]')) m.remove();
+    if (e.target.closest('[data-copy]')) { try { await navigator.clipboard.writeText(location.origin); e.target.textContent = '✅ اتنسخ'; } catch {} }
+  });
+}
+document.addEventListener('click', async (e) => {
+  if (!e.target.closest('#adm-install, [data-adm-install]')) return;
+  if (deferred) { deferred.prompt(); await deferred.userChoice; deferred = null; syncInstallButtons(); }
+  else showInstallHelp();
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 boot();
