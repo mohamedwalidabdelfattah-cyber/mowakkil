@@ -14,7 +14,12 @@ const SEG_META = {
   active:      { label: 'نشيط', icon: '🟢', hint: 'بيستخدم البرنامج' },
   ending:      { label: 'التجربة بتخلص', icon: '⏰', hint: 'فاضل 3 أيام أو أقل' },
   expired:     { label: 'التجربة خلصت', icon: '⌛', hint: 'خلصت من أقل من 30 يوم' },
+  renew_soon:  { label: 'الاشتراك بيخلص', icon: '💎', hint: 'مشترك واشتراكه فاضل عليه 7 أيام أو أقل' },
+  renew_lapsed:{ label: 'الاشتراك خلص', icon: '⚠️', hint: 'اشتراكه المدفوع خلص ولسه مجدّدش (بيتقفل بعد 3 أيام من التنبيه)' },
 };
+const RENEW = ['renew_soon', 'renew_lapsed'];
+const arDate = (d) => { try { return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric', numberingSystem: 'latn' }).format(new Date(d)); } catch { return d ? String(d).slice(0, 10) : ''; } };
+
 export const PLACEHOLDERS = [
   ['{الاسم}', 'اسم صاحب المكتب'],
   ['{المكتب}', 'اسم المكتب'],
@@ -23,6 +28,8 @@ export const PLACEHOLDERS = [
   ['{الأيام_المتبقية}', 'الأيام الفاضلة في التجربة'],
   ['{رابط_الموقع}', 'لينك الدخول للبرنامج'],
   ['{رابط_الباقات}', 'لينك صفحة الباقات'],
+  ['{الباقة}', 'باقة المكتب (للتجديد)'],
+  ['{تاريخ_النهاية}', 'تاريخ نهاية التجربة أو الاشتراك'],
 ];
 
 let state = { filter: 'due', data: null };
@@ -37,6 +44,8 @@ export function fillTemplate(body, o) {
     'الأيام_المتبقية': String(Math.max(0, o.days_left ?? 0)),
     'رابط_الموقع': origin + '/',
     'رابط_الباقات': origin + '/pricing.html',
+    'الباقة': o.plan_label || '',
+    'تاريخ_النهاية': o.sub_end ? arDate(o.sub_end) : (o.trial_ends_at ? arDate(o.trial_ends_at) : ''),
   };
   let text = String(body || '');
   // "مكتب {المكتب}" واسم المكتب أصلاً بيبدأ بـ"مكتب" → متتكررش الكلمة
@@ -44,7 +53,7 @@ export function fillTemplate(body, o) {
   return text.replace(/\{([^{}]+)\}/g, (m, k) => (k in vals ? vals[k] : m));
 }
 
-const SAMPLE = { owner_name: 'محمد أحمد', office_name: 'مكتب الأستاذ محمد للمحاماة', cases_count: 4, clients_count: 3, days_left: 9 };
+const SAMPLE = { owner_name: 'محمد أحمد', office_name: 'مكتب الأستاذ محمد للمحاماة', cases_count: 4, clients_count: 3, days_left: 9, plan_label: 'الأساسية', sub_end: new Date(Date.now() + 9 * 86400000).toISOString() };
 
 function fmtAgo(s) {
   if (!s) return 'مفيش حركة';
@@ -120,7 +129,9 @@ function renderList(host) {
         </div>
         <div class="meta">
           👤 ${esc(i.owner_name || '—')}${i.owner_phone ? ' · ' + contactButtons({ phone: i.owner_phone, country: i.country, officeId: i.office_id, officeName: i.office_name, name: i.owner_name }, { wa: false }) : i.contact_hidden ? ' · 🔒' : ' · ⚠️ من غير رقم'}
-          · 📅 يوم ${i.days_since} من التجربة${i.days_left != null ? (i.days_left > 0 ? ` (فاضل ${i.days_left})` : ' (خلصت)') : ''}
+          · ${RENEW.includes(i.segment)
+            ? `💎 الباقة ${esc(i.plan_label || '')} · ${i.days_left > 0 ? `بتخلص ${esc(arDate(i.sub_end))} (فاضل ${i.days_left})` : `خلصت ${esc(arDate(i.sub_end))}`}`
+            : `📅 يوم ${i.days_since} من التجربة${i.days_left != null ? (i.days_left > 0 ? ` (فاضل ${i.days_left})` : ' (خلصت)') : ''}`}
         </div>
         ${i.source_label ? `<div class="meta">📣 جه من: <strong>${esc(i.source_label)}</strong>${i.campaign ? ` · ${esc(i.campaign)}` : ""}</div>` : ""}
         <div class="meta">📁 ${i.cases_count} قضية · 👥 ${i.clients_count} موكل · آخر حركة: ${fmtAgo(i.last_activity_at)} · 📨 اتبعتله ${i.sent_count} رسالة</div>

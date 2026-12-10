@@ -53,6 +53,21 @@ export function officeState(r, now = Date.now()) {
   return { key: e - now <= 7 * DAY ? 'paid_ending' : 'paid', end: r.expires_at, blocked: false, days: Math.ceil((e - now) / DAY) };
 }
 
+export const STATE_LABELS = {
+  trial: '🎁 تجربة شغالة', trial_ending: '⏳ التجربة بتخلص', trial_expired: '🔒 التجربة خلصت',
+  paid: '✅ مشترك', paid_ending: '💎 الاشتراك بيخلص قريب', paid_expired: '⚠️ الاشتراك خلص',
+  lifetime: '♾️ مدى الحياة', suspended: '⛔ موقوف',
+};
+// حقول حالة الاشتراك اللي بتظهر في كل التابات (المكاتب / العملاء / الشغل / المتابعة) — نفس الحساب في كل مكان
+// r محتاج: office_status, trial_ends_at (من offices), suspended_reason, plan, expires_at
+export function stateFields(r, now = Date.now()) {
+  const st = officeState(r, now);
+  return {
+    sub_state: st.key, sub_state_label: STATE_LABELS[st.key] || st.key,
+    sub_end: st.end || null, sub_days: st.days ?? null, plan_label: PLAN_LABELS[r.plan] || r.plan || '—',
+  };
+}
+
 async function load(env, officeId) {
   return env.DB.prepare(
     `SELECT o.id, o.name, o.name_ar, o.status AS office_status, o.trial_ends_at, o.suspended_reason,

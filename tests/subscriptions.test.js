@@ -7,6 +7,16 @@ import {
   activatePlan, extendTrial, setEndDate, suspendOffice, resumeOffice, runSubscriptionJobs, officeState,
 } from '../worker/services/subscription-control.js';
 import { superadminRoutes as prRoutes } from '../worker/routes/payment-requests.js';
+import { routes as teamRoutes } from '../worker/routes/sa-team.js';
+import { superadminRoutes as fuRoutes } from '../worker/routes/followup.js';
+
+const OWNER = { isOwner: true, role: 'owner', admin_id: 1, perms: [] };
+const call = async (routes, path, url = 'https://x' + path) => {
+  const h = routes.find(r => r.method === 'GET' && r.path === path);
+  const res = await h.handler({ env, url: new URL(url), superAdmin: OWNER, request: new Request(url) });
+  return (await res.json());
+};
+const unwrap = (j) => j.data || j;
 
 const DAY = 86400000;
 const iso = (t) => new Date(t).toISOString();
@@ -153,5 +163,27 @@ describe('subscription control', () => {
     const blocked = await get(token, '/api/cases');
     expect(blocked.status).toBe(402);
     expect((await blocked.json()).code).toBe('SUBSCRIPTION_EXPIRED');
+  });
+
+  it('the CRM and follow-up tabs use the same status as the subscriptions tab', async () => {
+    // مكتب لسه في التجربة بس بيانات قديمة كاتبة له اشتراك «نشط» → لازم يظهر تجربة مش مشترك
+    const legacy = await makeOffice({ trialDays: 8, plan: 'plus', subStatus: 'active' });
+    const renew = await makeOffice({ status: 'active', plan: 'starter', subStatus: 'active', expiresAt: iso(Date.now() + 4 * DAY), trialDays: null });
+    const lapsed = await makeOffice({ status: 'active', plan: 'pro', subStatus: 'active', expiresAt: iso(Date.now() - 2 * DAY), trialDays: null });
+
+    const crm = unwrap(await call(teamRoutes, '/api/superadmin/crm'));
+    const by = Object.fromEntries(crm.rows.map(r => [r.id, r]));
+    expect(by[legacy.id].status).not.toBe('subscribed');
+    expect(by[legacy.id].sub_state).toBe('trial');
+    expect(by[renew.id].status).toBe('renew_soon');
+    expect(by[renew.id].sub_state).toBe('paid_ending');
+    expect(by[lapsed.id].status).toBe('lapsed');
+
+    const fu = unwrap(await call(fuRoutes, '/api/superadmin/followups'));
+    const fb = Object.fromEntries(fu.items.map(i => [i.office_id, i]));
+    expect(fb[legacy.id]).toBeTruthy();                  // كان بيختفي من المتابعة
+    expect(fb[renew.id].segment).toBe('renew_soon');
+    expect(fb[renew.id].due_key).toBe('renew_soon');      // رسالة التجديد مش رسالة الترحيب
+    expect(fb[lapsed.id].due_key).toBe('renew_lapsed');
   });
 });

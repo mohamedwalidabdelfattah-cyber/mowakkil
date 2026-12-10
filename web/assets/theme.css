@@ -1289,6 +1289,8 @@ body .search-result-item.selected, body .search-result-item:hover { background: 
 .fu-active { background: #D1FADF; color: #027A48; }
 .fu-ending { background: #E0EAFF; color: #3538CD; }
 .fu-expired { background: #F2F4F7; color: #475467; }
+.fu-renew_soon { background: #F4EBFF; color: #6941C6; }
+.fu-renew_lapsed { background: #FEF3F2; color: #B42318; }
 .fu-note { background: var(--surface-2, #f9fafb); border-radius: 8px; padding: 4px 8px; }
 .fu-segs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; font-size: 13px; }
 .fu-segs label { display: inline-flex; align-items: center; gap: 4px; }

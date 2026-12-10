@@ -22,7 +22,7 @@ async function list({ env, superAdmin }) {
     `SELECT o.id, o.name, o.name_ar, o.status AS office_status, o.trial_ends_at, o.suspended_reason, o.created_at,
             COALESCE(os.country, 'EG') AS country,
             s.plan, s.status AS sub_status, s.expires_at, s.amount_paid, s.updated_at AS sub_updated_at,
-            ofu.assigned_to,
+            ofu.assigned_to, sa.full_name AS assigned_name, ofu.next_followup_at,
             (SELECT full_name FROM users u WHERE u.office_id = o.id AND u.role = 'admin' ORDER BY u.id LIMIT 1) AS owner_name,
             (SELECT phone FROM users u WHERE u.office_id = o.id AND u.role = 'admin' ORDER BY u.id LIMIT 1) AS owner_phone,
             (SELECT id FROM payment_requests pr WHERE pr.office_id = o.id AND pr.status = 'pending' LIMIT 1) AS pending_request
@@ -30,6 +30,7 @@ async function list({ env, superAdmin }) {
      LEFT JOIN subscriptions s ON s.office_id = o.id
      LEFT JOIN office_settings os ON os.office_id = o.id
      LEFT JOIN office_followup ofu ON ofu.office_id = o.id
+     LEFT JOIN super_admins sa ON sa.id = ofu.assigned_to
      WHERE 1 = 1 ${scope.sql}
      ORDER BY o.id DESC`
   ).bind(...scope.binds).all();
@@ -48,6 +49,7 @@ async function list({ env, superAdmin }) {
       trial_ends_at: r.trial_ends_at, expires_at: r.expires_at, amount_paid: r.amount_paid || 0,
       state: st.key, end: st.end, days: st.days ?? null, blocked: st.blocked,
       pending_request: r.pending_request || null, created_at: r.created_at,
+      assigned_name: r.assigned_name || null, next_followup_at: r.next_followup_at || null,
     };
   });
   return ok(env, { rows, counts, enforce_paid_expiry: String(env.ENFORCE_PAID_EXPIRY || '') === '1' });

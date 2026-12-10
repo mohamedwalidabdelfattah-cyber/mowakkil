@@ -103,6 +103,7 @@ function drawList(host, canManage) {
         ${r.days != null && r.days > 0 ? ` · فاضل ${r.days} يوم` : r.days != null && r.days < 0 ? ` · من ${-r.days} يوم` : ''}
         ${r.state === 'suspended' && r.suspended_reason ? ` · السبب: ${esc(r.suspended_reason)}` : ''}
         ${r.owner_name ? ` · 👤 ${esc(r.owner_name)}` : ''}
+        · 🧑‍💼 ${r.assigned_name ? esc(r.assigned_name) : 'مش متوزّع'}${r.next_followup_at ? ` · 🔔 متابعة ${esc(arDate(r.next_followup_at))}` : ''}
       </div>
       <div class="adm-actions" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
         ${r.owner_phone ? contactButtons({ phone: r.owner_phone, country: r.country, officeId: r.id, officeName: r.name, name: r.owner_name, waText: messageFor(r) }, { compact: true }) : r.contact_hidden ? '<span class="meta">🔒 التليفون مخفي</span>' : ''}

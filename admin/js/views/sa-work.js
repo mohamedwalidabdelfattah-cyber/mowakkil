@@ -5,6 +5,18 @@
 import { saApiJson } from '../api.js';
 import { esc, toast, fmtDate, fmtDateTime, cairoDay } from '../ui.js';
 import { contactButtons, openLogModal } from '../dial.js';
+import { messageFor } from './sa-subscriptions.js';
+const arDate = (d) => { try { return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric', numberingSystem: 'latn' }).format(new Date(d)); } catch { return d ? String(d).slice(0, 10) : ''; } };
+// سطر حالة الاشتراك (نفس حساب تاب «الاشتراكات») + رسالة واتساب جاهزة حسب الحالة
+const SUB_MSG_STATES = ['trial_ending', 'trial_expired', 'paid_ending', 'paid_expired'];
+function subLine(o) {
+  if (!o.sub_state) return '';
+  const end = o.sub_end ? ` · ${o.sub_state.endsWith('expired') ? 'خلص' : 'لحد'} ${esc(arDate(o.sub_end))}` : '';
+  const plan = o.sub_state.startsWith('paid') || o.sub_state === 'lifetime' ? ` · ${esc(o.plan_label || '')}` : '';
+  return `<span class="adm-substate">${esc(o.sub_state_label)}${plan}${end}</span>`;
+}
+const subMsg = (o, name) => SUB_MSG_STATES.includes(o.sub_state)
+  ? messageFor({ state: o.sub_state, end: o.sub_end, days: o.sub_days, plan_label: o.plan_label, owner_name: name }) : '';
 
 const KIND_ICON = { call: '📞', whatsapp: '💬', followup: '🔁' };
 const openOffice = (id) => document.dispatchEvent(new CustomEvent('adm-open-office', { detail: id }));
@@ -101,11 +113,12 @@ export function mountWork(host, me) {
           </div>
           <div class="meta">👤 ${esc(t.owner_name || '—')}${t.contact_hidden ? ' · 🔒' : ''}
             · ${esc(d.kinds[t.kind] || t.kind)}${st.agent !== 'me' ? ` · 🧑‍💼 ${esc(t.agent_name || '')}` : ''}</div>
+          <div class="meta">${subLine(t)}</div>
           ${t.note ? `<div class="meta">📝 ${esc(t.note)}</div>` : ''}
           ${t.last_outcome_label ? `<div class="meta" style="font-size:12px">آخر تواصل: ${esc(t.last_outcome_label)} · ${esc(fmtDateTime(t.last_contact_at))}</div>` : ''}
           ${t.status === 'open' ? `
           <div class="adm-actions">
-            ${contactButtons({ phone: t.owner_phone, country: t.country, officeId: t.office_id, officeName: t.office_name, taskId: t.id, name: t.owner_name })}
+            ${contactButtons({ phone: t.owner_phone, country: t.country, officeId: t.office_id, officeName: t.office_name, taskId: t.id, name: t.owner_name, waText: subMsg(t, t.owner_name) })}
             <button class="btn btn-ghost btn-sm" data-log="${t.id}">📝 سجّل من غير اتصال</button>
             <button class="btn btn-ghost btn-sm" data-snooze="${t.id}" title="أجّلها ليوم بكرة">⏭️ بكرة</button>
           </div>` : ''}
@@ -267,6 +280,7 @@ export function mountCrm(host, me) {
           </div>
           <div class="meta">👤 ${esc(o.owner_name || '—')} ${o.contact_hidden ? '· 🔒 التليفون مخفي' : ''}
             · 📅 سجّل من ${o.days_since} يوم${o.days_left != null && ['ending', 'active', 'stalled', 'not_started'].includes(o.status) ? ` · ⏳ باقي ${Math.max(0, o.days_left)} يوم` : ''}${o.used ? '' : ' · لسه ما بدأش'}</div>
+          <div class="meta">${subLine(o)}</div>
           <div class="meta" style="font-size:12.5px">
             🧑‍💼 ${o.assigned_name ? esc(o.assigned_name) : '<span style="color:var(--text-soft)">مش متوزّع</span>'}
             ${o.next_followup_at ? ` · ${o.due ? `<span class="adm-bad">🔔 متابعة ${esc(fmtDate(o.next_followup_at))}${o.next_followup_at.slice(0, 10) < data.today ? ' (فاتت)' : ''}</span>` : '📅 متابعة ' + esc(fmtDate(o.next_followup_at))}` : ''}
@@ -274,7 +288,7 @@ export function mountCrm(host, me) {
             ${o.open_tasks ? ` · 📌 ${o.open_tasks} مهمة` : ''}
           </div>
           <div class="adm-actions">
-            ${contactButtons({ phone: o.owner_phone, country: o.country, officeId: o.id, officeName: o.office_name, name: o.owner_name })}
+            ${contactButtons({ phone: o.owner_phone, country: o.country, officeId: o.id, officeName: o.office_name, name: o.owner_name, waText: subMsg(o, o.owner_name) })}
             <button class="btn btn-ghost btn-sm" data-log="${o.id}">📝 سجّل تواصل</button>
           </div>
         </div>`;

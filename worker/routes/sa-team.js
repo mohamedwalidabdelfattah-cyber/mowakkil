@@ -13,6 +13,7 @@ import { hashPassword } from '../lib/crypto.js';
 import { audit } from '../lib/audit.js';
 import { isValidEmail, isStr, toInt, safeJson } from '../lib/validation.js';
 import { classify, SEGMENTS } from './followup.js';
+import { stateFields } from '../services/subscription-control.js';
 import {
   SA_PERMISSIONS, SA_PRESETS, cleanPermissions, forgetSuperAdmin,
   saCan, officeScope, canSeeOffice, maskContact,
@@ -34,6 +35,7 @@ export const KINDS = { call: 'مكالمة', whatsapp: 'رسالة واتساب'
 export const CRM_STATUS = {
   ...SEGMENTS,             // not_started / stalled / active / ending / expired (للتجربة)
   subscribed: 'مشترك',
+  renew_soon: 'اشتراكه بيخلص (تجديد)',
   lapsed: 'اشتراكه خلص ومجدّدش',
   cancelled: 'موقوف/ملغي',
 };
@@ -167,21 +169,25 @@ async function listAgents({ env }) {
 // ============================================================
 // العملاء للمكالمات والمتابعة: كل مكتب بحالته ومين ماسكه وميعاد متابعته
 // ============================================================
-function crmStatus(o, seg) {
-  const st = o.sub_status || o.office_status;
-  if (o.office_status === 'suspended' || st === 'cancelled') return 'cancelled';
-  if (st === 'active') return 'subscribed';
-  if ((o.amount_paid || 0) > 0) return 'lapsed';
-  return seg.segment; // تجربة (أو تجربة خلصت)
+// الحالة من حالة المكتب الحقيقية (services/subscription-control.js) — نفس تاب «الاشتراكات»
+function crmStatus(sf, seg) {
+  switch (sf.sub_state) {
+    case 'paid': case 'lifetime': return 'subscribed';
+    case 'paid_ending': return 'renew_soon';
+    case 'paid_expired': return 'lapsed';
+    case 'suspended': return 'cancelled';
+    case 'trial_expired': return 'expired';
+    default: return seg.segment; // في التجربة: مبدأش / وقف / نشيط / بتخلص
+  }
 }
 
 async function crmList({ env, url, superAdmin }) {
   const scope = officeScope(superAdmin);
   const { results } = await env.DB.prepare(
-    `SELECT o.id, COALESCE(o.name_ar, o.name) AS office_name, o.created_at, o.status AS office_status,
+    `SELECT o.id, COALESCE(o.name_ar, o.name) AS office_name, o.created_at, o.status AS office_status, o.suspended_reason,
             o.signup_source, COALESCE(oset.country, 'EG') AS country,
             s.plan AS sub_plan, s.status AS sub_status, COALESCE(s.amount_paid, 0) AS amount_paid,
-            COALESCE(s.trial_ends_at, o.trial_ends_at) AS trial_ends_at, s.expires_at,
+            COALESCE(o.trial_ends_at, s.trial_ends_at) AS trial_ends_at, s.expires_at,
             (SELECT full_name FROM users u WHERE u.office_id = o.id AND u.role = 'admin' ORDER BY u.id LIMIT 1) AS owner_name,
             (SELECT phone FROM users u WHERE u.office_id = o.id AND u.role = 'admin' ORDER BY u.id LIMIT 1) AS owner_phone,
             (SELECT email FROM users u WHERE u.office_id = o.id AND u.role = 'admin' ORDER BY u.id LIMIT 1) AS owner_email,
@@ -213,7 +219,8 @@ async function crmList({ env, url, superAdmin }) {
   const rows = [];
   for (const o of results || []) {
     const seg = classify({ ...o, cases_count: o.has_cases, clients_count: o.has_clients }, now);
-    const status = crmStatus(o, seg);
+    const sf = stateFields({ ...o, plan: o.sub_plan }, now.getTime());
+    const status = crmStatus(sf, seg);
     counts[status] = (counts[status] || 0) + 1;
     const due = o.next_followup_at && o.next_followup_at.slice(0, 10) <= today;
     if (f.status && f.status !== status) continue;
@@ -232,7 +239,7 @@ async function crmList({ env, url, superAdmin }) {
       sub_plan: o.sub_plan, sub_status: o.sub_status, amount_paid: o.amount_paid,
       trial_ends_at: o.trial_ends_at, expires_at: o.expires_at, last_activity_at: o.last_activity_at,
       used: !!(o.has_cases || o.has_clients),
-      status, status_label: CRM_STATUS[status] || status,
+      status, status_label: CRM_STATUS[status] || status, ...sf,
       days_since: seg.days_since, days_left: seg.days_left,
       assigned_to: o.assigned_to, assigned_name: o.assigned_name,
       next_followup_at: o.next_followup_at, due: !!due,
@@ -367,7 +374,8 @@ async function listTasks({ env, url, superAdmin }) {
   const order = status === 'open' ? 't.due_at ASC, t.id ASC' : 'COALESCE(t.done_at, t.created_at) DESC';
   const { results } = await env.DB.prepare(
     `SELECT t.*, COALESCE(o.name_ar, o.name) AS office_name, a.full_name AS agent_name, cb.full_name AS created_by_name,
-            s.status AS sub_status, s.plan AS sub_plan, COALESCE(s.trial_ends_at, o.trial_ends_at) AS trial_ends_at,
+            s.status AS sub_status, s.plan AS sub_plan, COALESCE(o.trial_ends_at, s.trial_ends_at) AS trial_ends_at,
+            s.expires_at, o.status AS office_status, o.suspended_reason,
             ofu.last_outcome, ofu.last_contact_at, ofu.note AS office_note, COALESCE(oset.country, 'EG') AS country,
             (SELECT full_name FROM users u WHERE u.office_id = t.office_id AND u.role = 'admin' ORDER BY u.id LIMIT 1) AS owner_name,
             (SELECT phone FROM users u WHERE u.office_id = t.office_id AND u.role = 'admin' ORDER BY u.id LIMIT 1) AS owner_phone
@@ -383,6 +391,7 @@ async function listTasks({ env, url, superAdmin }) {
   ).bind(...binds).all();
   const rows = (results || []).map(t => ({
     ...maskContact(superAdmin, t, t.assigned_to),
+    ...stateFields({ ...t, plan: t.sub_plan }),
     overdue: t.status === 'open' && t.due_at < today,
     outcome_label: OUTCOMES[t.outcome] || null, last_outcome_label: OUTCOMES[t.last_outcome] || null,
   }));
@@ -513,7 +522,8 @@ async function performance({ env, url }) {
     env.DB.prepare(`SELECT assigned_to, COUNT(*) AS n FROM office_followup WHERE assigned_to IS NOT NULL GROUP BY assigned_to`).all(),
     env.DB.prepare(
       `SELECT f.assigned_to, COUNT(*) AS n FROM office_followup f JOIN subscriptions s ON s.office_id = f.office_id
-       WHERE f.assigned_to IS NOT NULL AND s.status = 'active' AND COALESCE(s.amount_paid, 0) > 0 GROUP BY f.assigned_to`
+       JOIN offices o ON o.id = f.office_id
+       WHERE f.assigned_to IS NOT NULL AND o.status = 'active' AND COALESCE(s.amount_paid, 0) > 0 GROUP BY f.assigned_to`
     ).all(),
     env.DB.prepare(
       `SELECT c.id, c.office_id, c.channel, c.outcome, c.note, c.created_at, sa.full_name AS agent_name, COALESCE(o.name_ar, o.name) AS office_name

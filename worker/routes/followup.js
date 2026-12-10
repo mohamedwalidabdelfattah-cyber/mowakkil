@@ -8,6 +8,7 @@ import { toInt, safeJson, isStr } from '../lib/validation.js';
 import { SOURCE_LABELS } from '../lib/attribution.js';
 import { audit } from '../lib/audit.js';
 import { officeScope, canSeeOffice, maskContact } from '../lib/sa-permissions.js';
+import { stateFields } from '../services/subscription-control.js';
 
 export const SEGMENTS = {
   not_started: 'مبدأش',
@@ -15,7 +16,11 @@ export const SEGMENTS = {
   active: 'نشيط',
   ending: 'التجربة بتخلص',
   expired: 'التجربة خلصت',
+  // تجديد الاشتراك المدفوع (القوالب لازم تختار الشريحة دي صراحةً — «any» للتجربة بس)
+  renew_soon: 'الاشتراك بيخلص',
+  renew_lapsed: 'الاشتراك خلص',
 };
+const RENEW_SEGMENTS = ['renew_soon', 'renew_lapsed'];
 const STALL_DAYS = 3;        // من غير أي حركة من كام يوم = وقف
 const ENDING_DAYS = 3;       // فاضل كام يوم = بتخلص
 const EXPIRED_WINDOW = 30;   // نتابع اللي خلصت تجربته لحد كام يوم
@@ -173,7 +178,7 @@ export function pickTemplate(templates, office, seg, now = new Date()) {
   const due = templates.find(t => t.active
     && !sent.has(t.key)
     && seg.days_since >= (t.min_day || 0)
-    && (t.segments === 'any' || String(t.segments).split(',').map(x => x.trim()).includes(seg.segment)));
+    && ((t.segments === 'any' && !RENEW_SEGMENTS.includes(seg.segment)) || String(t.segments).split(',').map(x => x.trim()).includes(seg.segment)));
   return { due: due || null, reason: due ? 'due' : 'done' };
 }
 
@@ -181,8 +186,8 @@ async function listFollowups({ env, superAdmin }) {
   const scope = officeScope(superAdmin);
   const { results: offices } = await env.DB.prepare(
     `SELECT o.id, COALESCE(o.name_ar, o.name) AS office_name, o.created_at, o.signup_source, o.signup_campaign, COALESCE(oset.country, 'EG') AS country,
-            COALESCE(s.trial_ends_at, o.trial_ends_at) AS trial_ends_at,
-            s.status AS sub_status, s.plan AS sub_plan,
+            COALESCE(o.trial_ends_at, s.trial_ends_at) AS trial_ends_at,
+            s.status AS sub_status, s.plan AS sub_plan, s.expires_at, o.status AS office_status, o.suspended_reason,
             (SELECT full_name FROM users u WHERE u.office_id = o.id AND u.role = 'admin' ORDER BY u.id LIMIT 1) AS owner_name,
             (SELECT phone FROM users u WHERE u.office_id = o.id AND u.role = 'admin' ORDER BY u.id LIMIT 1) AS owner_phone,
             (SELECT COUNT(*) FROM cases c WHERE c.office_id = o.id AND c.deleted_at IS NULL) AS cases_count,
@@ -190,13 +195,15 @@ async function listFollowups({ env, superAdmin }) {
             (SELECT MAX(a.created_at) FROM audit_log a WHERE a.office_id = o.id) AS last_activity_at,
             (SELECT MAX(f.sent_at) FROM followup_log f WHERE f.office_id = o.id) AS last_sent_at,
             (SELECT GROUP_CONCAT(f.template_key) FROM followup_log f WHERE f.office_id = o.id) AS sent_keys,
+            (SELECT GROUP_CONCAT(f.template_key || '@' || f.sent_at) FROM followup_log f WHERE f.office_id = o.id) AS sent_log,
             (SELECT COUNT(*) FROM followup_log f WHERE f.office_id = o.id) AS sent_count,
             COALESCE(of.stopped, 0) AS stopped, of.note, of.assigned_to
      FROM offices o
      LEFT JOIN subscriptions s ON s.office_id = o.id
      LEFT JOIN office_followup of ON of.office_id = o.id
      LEFT JOIN office_settings oset ON oset.office_id = o.id
-     WHERE COALESCE(s.status, o.status) IN ('trial', 'expired')${scope.sql}
+     -- التجربة (والمقفول بسبب نهايتها) + المشتركين (رسايل التجديد) — الحالة من offices مش من subscriptions
+     WHERE (o.status IN ('trial', 'active') OR (o.status = 'suspended' AND (o.suspended_reason LIKE '%التجربة%' OR o.suspended_reason LIKE '%الاشتراك%')))${scope.sql}
      ORDER BY o.created_at DESC`
   ).bind(...scope.binds).all();
   const { results: templates } = await env.DB.prepare(
@@ -205,11 +212,30 @@ async function listFollowups({ env, superAdmin }) {
 
   const now = new Date();
   const items = [];
+  // قوالب التجديد (مختار فيها شريحة تجديد) — بتتبعت مرة في كل دورة اشتراك
+  const renewKeys = new Set((templates || []).filter(t => String(t.segments).split(',').some(x => RENEW_SEGMENTS.includes(x.trim()))).map(t => t.key));
   for (const o of offices || []) {
-    const seg = classify(o, now);
-    // اللي خلصت تجربته من زمان مش بنتابعه
-    if (seg.segment === 'expired' && seg.days_left != null && -seg.days_left > EXPIRED_WINDOW) continue;
-    const pick = pickTemplate(templates || [], o, seg, now);
+    const sf = stateFields({ ...o, plan: o.sub_plan }, now.getTime());
+    let seg;
+    if (sf.sub_state === 'paid_ending' || sf.sub_state === 'paid_expired') {
+      // تجديد: الأيام لحد نهاية الاشتراك المدفوع
+      seg = { ...classify(o, now), segment: sf.sub_state === 'paid_ending' ? 'renew_soon' : 'renew_lapsed', days_left: sf.sub_days };
+      if (seg.segment === 'renew_lapsed' && -(sf.sub_days || 0) > EXPIRED_WINDOW) continue;
+    } else if (sf.sub_state.startsWith('trial')) {
+      seg = classify(o, now);
+      if (sf.sub_state === 'trial_expired') seg.segment = 'expired';
+      // اللي خلصت تجربته من زمان مش بنتابعه
+      if (seg.segment === 'expired' && seg.days_left != null && -seg.days_left > EXPIRED_WINDOW) continue;
+    } else continue; // مشترك ولسه بدري / مدى الحياة / موقوف من الإدارة
+    // رسايل التجديد: اللي اتبعت في دورة اشتراك قديمة ما يمنعش نفس الرسالة الدورة دي
+    let sentKeys = o.sent_keys;
+    if (RENEW_SEGMENTS.includes(seg.segment) && sf.sub_end) {
+      const cycle = new Date(sf.sub_end).getTime() - 20 * DAY;
+      sentKeys = String(o.sent_log || '').split(',').filter(Boolean).map(x => x.split('@'))
+        .filter(([k, at]) => !renewKeys.has(k) || (parseDate(at)?.getTime() || 0) >= cycle)
+        .map(([k]) => k).join(',');
+    }
+    const pick = pickTemplate(templates || [], { ...o, sent_keys: sentKeys }, seg, now);
     const m = maskContact(superAdmin, o, o.assigned_to);
     items.push({
       office_id: o.id, office_name: o.office_name, owner_name: o.owner_name, owner_phone: m.owner_phone, contact_hidden: !!m.contact_hidden,
@@ -219,7 +245,7 @@ async function listFollowups({ env, superAdmin }) {
       stopped: !!o.stopped, note: o.note || '',
       country: o.country || 'EG',
       source: o.signup_source || null, source_label: o.signup_source ? (SOURCE_LABELS[o.signup_source] || o.signup_source) : null, campaign: o.signup_campaign || null,
-      ...seg,
+      ...seg, ...sf,
       due_key: pick.due?.key || null, status: pick.reason,
     });
   }

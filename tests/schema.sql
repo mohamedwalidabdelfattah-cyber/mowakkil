@@ -781,3 +781,56 @@ CREATE INDEX idx_trust_client ON trust_transactions(office_id, client_id);
 CREATE INDEX idx_users_email ON users(email);
 
 CREATE INDEX idx_users_office ON users(office_id);
+
+-- migrations/056_sa_staff.sql (فريق الإدارة) + 059 (رسايل التجديد)
+ALTER TABLE super_admins ADD COLUMN role TEXT DEFAULT 'owner';
+ALTER TABLE super_admins ADD COLUMN permissions TEXT;
+ALTER TABLE super_admins ADD COLUMN phone TEXT;
+ALTER TABLE super_admins ADD COLUMN job_title TEXT;
+ALTER TABLE super_admins ADD COLUMN created_by INTEGER;
+ALTER TABLE followup_log ADD COLUMN sent_by INTEGER;
+CREATE INDEX IF NOT EXISTS idx_followup_log_sent_by ON followup_log(sent_by, sent_at);
+ALTER TABLE office_followup ADD COLUMN assigned_to INTEGER;
+ALTER TABLE office_followup ADD COLUMN next_followup_at TEXT;
+ALTER TABLE office_followup ADD COLUMN last_outcome TEXT;
+ALTER TABLE office_followup ADD COLUMN last_contact_at TEXT;
+CREATE INDEX IF NOT EXISTS idx_office_followup_assigned ON office_followup(assigned_to);
+CREATE TABLE IF NOT EXISTS sa_tasks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL,
+  assigned_to INTEGER NOT NULL,
+  created_by INTEGER,
+  kind TEXT NOT NULL DEFAULT 'call',
+  note TEXT,
+  due_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  outcome TEXT,
+  done_at TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_sa_tasks_agent ON sa_tasks(assigned_to, status, due_at);
+CREATE INDEX IF NOT EXISTS idx_sa_tasks_office ON sa_tasks(office_id, status);
+CREATE TABLE IF NOT EXISTS sa_contacts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL,
+  agent_id INTEGER NOT NULL,
+  task_id INTEGER,
+  channel TEXT NOT NULL DEFAULT 'call',
+  outcome TEXT NOT NULL,
+  note TEXT,
+  next_followup_at TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_sa_contacts_office ON sa_contacts(office_id, id);
+CREATE INDEX IF NOT EXISTS idx_sa_contacts_agent ON sa_contacts(agent_id, created_at);
+INSERT OR IGNORE INTO followup_templates (key, title, segments, min_day, sort, body) VALUES
+('renew_soon', 'تجديد: الاشتراك بيخلص', 'renew_soon', 0, 900,
+'أهلاً أ/ {الاسم} 👋
+اشتراك {المكتب} في مُوكِّل (الباقة {الباقة}) بيخلص يوم {تاريخ_النهاية}.
+تقدر تجدّد من صفحة «الاشتراك» في البرنامج — التجديد بيبدأ من آخر يوم في اشتراكك الحالي، فمش هتخسر ولا يوم.
+شكراً لثقتك 🙏'),
+('renew_lapsed', 'تجديد: الاشتراك خلص', 'renew_lapsed', 0, 910,
+'أهلاً أ/ {الاسم} 👋
+اشتراك {المكتب} في مُوكِّل خلص يوم {تاريخ_النهاية}، وبياناتك كلها محفوظة.
+جدّد من صفحة «الاشتراك» عشان الحساب ما يتقفلش، ولو فيه أي مشكلة في الدفع كلّمني هنا وأنا أساعدك.');
+

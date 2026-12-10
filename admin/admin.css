@@ -30,7 +30,9 @@ body.adm { background: var(--bg, #F5F6F8); min-height: 100vh; margin: 0; }
 .badge.adm-st-ending, .badge.adm-st-expired { background: #FEF3F2; color: #B42318; }
 .badge.adm-st-not_started, .badge.adm-st-stalled { background: #FFFAEB; color: #B54708; }
 .badge.adm-st-active, .badge.adm-st-subscribed { background: #ECFDF3; color: #027A48; }
-.badge.adm-st-lapsed { background: #F4EBFF; color: #6941C6; }
+.badge.adm-st-lapsed { background: #FEF3F2; color: #B42318; }
+.badge.adm-st-renew_soon { background: #F4EBFF; color: #6941C6; }
+.adm-substate { font-size: 12px; }
 .badge.adm-st-cancelled { background: #F2F4F7; color: #475467; }
 .mono { font-family: var(--font-mono, monospace); direction: ltr; unicode-bidi: embed; }
 @media (max-width: 640px) { .adm-bulk { top: 0; } .adm-me { width: 100%; margin: 0; } }
