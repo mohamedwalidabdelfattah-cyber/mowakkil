@@ -10,6 +10,7 @@ import { mountFollowup } from './sa-followup.js';
 import { mountSources } from './sa-sources.js';
 import { mountAlerts } from './sa-alerts.js';
 import { mountLaws } from './sa-laws.js';
+import { mountSubscriptions } from './sa-subscriptions.js';
 import { toExcel } from '../exporter.js';
 import { contactButtons } from '../dial.js';
 
@@ -24,6 +25,7 @@ const SA_TABS = [
   ['crm', '🎯 العملاء والمكالمات'],
   ['team', '👥 الفريق'],
   ['offices', '🏢 المكاتب'],
+  ['subs', '💎 الاشتراكات'],
   ['followup', '📣 متابعة التجربة'],
   ['payments', '💳 طلبات الدفع'],
   ['sources', '📊 مصادر التسجيل'],
@@ -43,7 +45,7 @@ const isOwner = () => ME.role === 'owner';
 // كل تاب ومين يشوفه (null = كل الفريق)
 const TAB_PERM = {
   work: null, crm: null, offices: null,
-  followup: 'followup.send', team: 'team.monitor', payments: 'payments.view',
+  followup: 'followup.send', team: 'team.monitor', payments: 'payments.view', subs: 'payments.view',
   sources: 'sources.view', ai: 'system.manage', laws: 'system.manage', alerts: 'system.manage',
 };
 
@@ -109,6 +111,8 @@ async function renderSABody() {
 
     <!-- 📣 متابعة الفترة التجريبية -->
     <div class="card sa-pane" id="sa-followup" data-pane="followup" hidden></div>
+    <!-- 💎 الاشتراكات -->
+    <div class="card sa-pane" id="sa-subs" data-pane="subs" hidden></div>
 
     <!-- 📊 مصادر التسجيل -->
     <div class="card sa-pane" id="sa-sources" data-pane="sources" hidden></div>
@@ -189,6 +193,7 @@ async function renderSABody() {
     offices: () => loadOffices(),
     followup: () => mountFollowup(host.querySelector('#sa-followup')),
     payments: () => loadPaymentRequests(),
+    subs: () => mountSubscriptions(host.querySelector('#sa-subs'), { canManage: can('offices.manage') }),
     sources: () => mountSources(host.querySelector('#sa-sources')),
     ai: () => {},
     alerts: () => mountAlerts(host.querySelector('#sa-alerts')),
@@ -504,8 +509,8 @@ async function loadOffices() {
         <div class="item" data-office-id="${o.id}" style="cursor:pointer">
           <div class="top">
             <span class="name">${esc(o.name_ar || o.name || 'مكتب #' + o.id)} <span class="sa-country sa-country-${o.country || 'EG'}">${COUNTRY_BADGE[o.country] || COUNTRY_BADGE.EG}</span></span>
-            <span class="badge ${o.sub_status === 'active' ? 'active' : o.sub_status === 'trial' ? 'trial' : 'suspended'}">
-              ${statusLabels[o.sub_status] || o.sub_status || '—'}
+            <span class="badge ${o.status === 'active' ? 'active' : o.status === 'trial' ? 'trial' : 'suspended'}">
+              ${o.status === 'active' ? '✅ مشترك' : o.status === 'trial' ? '🎁 تجربة' : '⛔ موقوف'}
             </span>
           </div>
           <div class="meta">
@@ -517,11 +522,13 @@ async function loadOffices() {
 
             ${o.owner_email ? ` · ✉️ ${esc(o.owner_email)}` : ''}
           </div>
-          ${o.sub_trial_ends_at || o.sub_expires_at ? `
-            <div class="meta" style="font-size:12px">
-              📅 ${o.sub_status === 'trial' ? 'تنتهي التجربة' : 'يتجدد'}: ${esc(fmtDate(o.sub_trial_ends_at || o.sub_expires_at))}
-            </div>
-          ` : ''}
+          ${(() => {
+            // المشترك: نهاية الاشتراك — غير كده: نهاية التجربة (من offices)
+            if (o.status === 'active') return /^lifetime_/.test(o.sub_plan || '') ? '<div class="meta" style="font-size:12px">♾️ مدى الحياة</div>'
+              : o.sub_expires_at ? `<div class="meta" style="font-size:12px">📅 الاشتراك لحد: ${esc(fmtDate(o.sub_expires_at))}</div>` : '';
+            const t = o.trial_ends_at || o.sub_trial_ends_at;
+            return t ? `<div class="meta" style="font-size:12px">📅 ${o.status === 'trial' ? 'تنتهي التجربة' : 'التجربة خلصت'}: ${esc(fmtDate(t))}</div>` : '';
+          })()}
           ${o.owner_phone ? `<div class="adm-actions">${contactButtons({ phone: o.owner_phone, country: o.country, officeId: o.id, officeName: o.name_ar || o.name, name: o.owner_name, waText: `مرحباً ${o.owner_name || ''}، أنا من منصة مُوكِّل. حابب أطمن على تجربتك للمنصة وأجاوب على أي استفسار.` })}</div>` : ''}
         </div>
       `;
@@ -678,12 +685,16 @@ async function openOfficeModal(officeId) {
       <div class="card" style="margin-bottom:12px;background:var(--gray-50)">
         <h4 style="margin:0 0 12px;font-size:14px">💎 الاشتراك الحالي</h4>
         <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13.5px"><span>الباقة:</span><strong>${planLabels[sub?.plan] || sub?.plan || '—'}</strong></div>
-        <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13.5px"><span>الحالة:</span><strong>${statusLabels[sub?.status] || sub?.status || '—'}</strong></div>
-        ${sub?.trial_ends_at || sub?.expires_at ? `
-          <div style="display:flex;justify-content:space-between;font-size:13.5px">
-            <span>التاريخ:</span><strong>${esc(fmtDate(sub.trial_ends_at || sub.expires_at))}</strong>
-          </div>
-        ` : ''}
+        
+        ${(() => {
+          // المكتب المشترك: تاريخ نهاية الاشتراك (مش تاريخ التجربة القديم) — المكتب في التجربة: نهاية التجربة
+          const paid = office.status === 'active' || /الاشتراك/.test(office.suspended_reason || '');
+          const d = paid ? sub?.expires_at : (office.trial_ends_at || sub?.trial_ends_at);
+          if (paid && /^lifetime_/.test(sub?.plan || '')) return '<div style="display:flex;justify-content:space-between;font-size:13.5px"><span>المدة:</span><strong>♾️ مدى الحياة</strong></div>';
+          return d ? `<div style="display:flex;justify-content:space-between;font-size:13.5px"><span>${paid ? 'الاشتراك لحد' : 'التجربة لحد'}:</span><strong>${esc(fmtDate(d))}</strong></div>` : '';
+        })()}
+        <div style="display:flex;justify-content:space-between;font-size:13.5px;margin-top:8px"><span>حالة المكتب:</span><strong>${office.status === 'active' ? '✅ مشترك' : office.status === 'trial' ? '🎁 تجربة' : '⛔ موقوف' + (office.suspended_reason ? ' (' + esc(office.suspended_reason) + ')' : '')}</strong></div>
+        <button class="btn btn-ghost btn-sm" style="margin-top:10px" data-action="goto-subs">🎛️ إدارة الاشتراك (تفعيل · مد · تاريخ · إيقاف)</button>
       </div>
 
       <div class="card" style="margin-bottom:12px;background:var(--gray-50)">
@@ -739,6 +750,11 @@ async function openOfficeModal(officeId) {
 
     loadOfficeUsers(officeId);
     loadOfficeHistory(officeId);
+
+    modal.querySelector('[data-action="goto-subs"]')?.addEventListener('click', () => {
+      modal.remove();
+      document.querySelector('[data-sa-tab="subs"]')?.click();
+    });
 
     modal.querySelector('[data-action="change-plan"]')?.addEventListener('click', async () => {
       const plan = document.getElementById('sa-plan-select').value;

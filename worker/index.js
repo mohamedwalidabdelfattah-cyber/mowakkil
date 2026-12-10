@@ -41,6 +41,7 @@ import * as libraryRoutes         from './routes/library.js';
 import { getAccess, permissionFor, can, canAccessCase } from './lib/permissions.js';
 import { loadSuperAdmin, saCan, saPermFor, denied } from './lib/sa-permissions.js';
 import * as saTeamRoutes          from './routes/sa-team.js';
+import * as saSubscriptionsRoutes from './routes/sa-subscriptions.js';
 import { isAiRequest, checkAiQuota, recordAiUse } from './lib/ai-quota.js';
 import { ensureFinanceRepaired } from './services/finance-repair.js';
 
@@ -59,6 +60,7 @@ const SUPERADMIN_ROUTES = [
   ...lawsAdminRoutes.routes,
   ...paymentRequestsRoutes.superadminRoutes,
   ...followupRoutes.superadminRoutes,
+  ...saSubscriptionsRoutes.routes, // الاشتراكات: حالة كل مكتب + تفعيل/مد/إيقاف
   ...saTeamRoutes.routes,   // فريق المبيعات: الحسابات والصلاحيات وتوزيع الشغل والمتابعة
 ];
 
@@ -146,8 +148,12 @@ async function handleFetch(request, env) {
 
     const officeId = authUser.office_id;
 
-    const subFail = await checkSubscription(env, officeId);
-    if (subFail) return subFail;
+    // المكتب المقفول (تجربة/اشتراك خلص) لازم يقدر يشوف اشتراكه ويبعت طلب دفع عشان يجدّد
+    const RENEWAL_PATHS = /^\/api\/(payment-requests(\/my)?|subscription\/(me|usage)|notifications(\/count)?)$/;
+    if (!RENEWAL_PATHS.test(path)) {
+      const subFail = await checkSubscription(env, officeId);
+      if (subFail) return subFail;
+    }
 
     const hit = matchRoute(OFFICE_ROUTES, method, path);
     if (!hit) return fail(env, 'not found', 404, {}, request);
@@ -222,6 +228,9 @@ export default {
     }
     const { runTrialExpiry } = await import('../cron/trial-expiry.js');
     const { runNotificationJobs } = await import('./services/notification-jobs.js');
+    // الاشتراكات: تذكير العميل قبل نهاية التجربة/الاشتراك + ملخص يومي لصاحب النظام
+    const { runSubscriptionJobs } = await import('./services/subscription-control.js');
+    ctx.waitUntil(runSubscriptionJobs(env).catch(e => console.warn('subscription jobs failed', e.message)));
 
     const { refreshModels } = await import('./services/model-discovery.js');
 

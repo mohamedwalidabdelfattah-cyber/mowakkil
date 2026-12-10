@@ -5,6 +5,8 @@ import { ok, fail } from '../lib/response.js';
 import { audit } from '../lib/audit.js';
 import { toInt, safeJson, isStr } from '../lib/validation.js';
 import { getSubscription } from '../middleware/feature-gate.js';
+import { activatePlan, notifyOffice, PLAN_LABELS } from '../services/subscription-control.js';
+import { alertOwner } from '../lib/monitor.js';
 
 // ============================================================
 // Routes
@@ -112,6 +114,17 @@ async function createRequest({ request, env, authUser, officeId }) {
     entity_id: r.meta.last_row_id, metadata: { plan, method, amount }, request,
   });
 
+  // تنبيه لصاحب النظام (تليجرام + تاب التنبيهات) عشان يراجع التحويل على طول
+  try {
+    const o = await env.DB.prepare('SELECT name, name_ar FROM offices WHERE id = ?').bind(officeId).first();
+    await alertOwner(env, {
+      key: `payreq:${r.meta.last_row_id}`, force: true,
+      title: `💳 طلب دفع جديد — ${o?.name_ar || o?.name || 'مكتب #' + officeId}`,
+      body: `الباقة ${PAYMENT_INFO.plans[plan].name} · ${amount} ج · ${method === 'instapay' ? 'إنستاباي' : 'فودافون كاش'} من ${senderPhone}
+راجعه من لوحة الإدارة ← طلبات الدفع`,
+    });
+  } catch (e) { console.warn('payreq alert failed', e.message); }
+
   return ok(env, { id: r.meta.last_row_id, status: 'pending', amount }, 201);
 }
 
@@ -182,57 +195,35 @@ async function approveRequest({ request, env, params, superAdmin }) {
   const b = await safeJson(request).catch(() => ({}));
   const days = Number(b?.days) || 30;
 
-  // ✅ هل الباقة مدى الحياة؟
-  const planInfo = PAYMENT_INFO.plans[pr.plan];
-  const isLifetime = planInfo?.type === 'lifetime';
-
-  // 1) نحدّث الطلب
-  await env.DB.prepare(
+  // 1) نحجز الطلب (لو اتقبل من تابين في نفس الوقت، واحد بس يعدّي)
+  const claim = await env.DB.prepare(
     `UPDATE payment_requests
      SET status = 'approved', reviewed_by = ?, reviewed_at = datetime('now')
-     WHERE id = ?`
+     WHERE id = ? AND status = 'pending'`
   ).bind(superAdmin.admin_id, id).run();
+  if (!claim?.meta?.changes) return fail(env, 'الطلب اتعالج بالفعل', 409);
 
-  // 2) نحدّث الاشتراك
-  // للباقات مدى الحياة: expires_at = NULL، status = 'active'
-  const expiresAt = isLifetime ? null : new Date(Date.now() + days * 86400000).toISOString();
-  const sub = await getSubscription(env, pr.office_id);
-
-  if (sub) {
-    await env.DB.prepare(
-      `UPDATE subscriptions
-       SET plan = ?, status = 'active', expires_at = ?,
-           amount_paid = amount_paid + ?, payment_method = ?, payment_ref = ?,
-           updated_at = datetime('now')
-       WHERE office_id = ?`
-    ).bind(pr.plan, expiresAt, pr.amount_egp, pr.method, String(pr.id), pr.office_id).run();
-
-    // سجل التغييرات
-    await env.DB.prepare(
-      `INSERT INTO subscription_history
-        (office_id, old_plan, new_plan, old_status, new_status, changed_by, reason)
-       VALUES (?,?,?,?,?,?,?)`
-    ).bind(
-      pr.office_id, sub.plan, pr.plan, sub.status, 'active',
-      superAdmin.admin_id, `دفع يدوي - طلب #${pr.id}${isLifetime ? ' (مدى الحياة)' : ''}`
-    ).run();
-  } else {
-    await env.DB.prepare(
-      `INSERT INTO subscriptions
-        (office_id, plan, status, expires_at, amount_paid, payment_method, payment_ref)
-       VALUES (?,?,?,?,?,?,?)`
-    ).bind(pr.office_id, pr.plan, 'active', expiresAt, pr.amount_egp, pr.method, String(pr.id)).run();
+  // 2) الاشتراك + المكتب + السجل + إشعار العميل (services/subscription-control.js)
+  //    المدة بتبدأ من النهارده، أو من نهاية اشتراكه المدفوع الحالي لو لسه شغال (التجديد مش بيضيّع أيام)
+  let res;
+  try {
+    res = await activatePlan(env, {
+      officeId: pr.office_id, plan: pr.plan, days, by: superAdmin.admin_id,
+      reason: `دفع يدوي - طلب #${pr.id}`,
+      payment: { amount: pr.amount_egp, method: pr.method, ref: String(pr.id) },
+    });
+  } catch (e) {
+    // رجّع الطلب «قيد المراجعة» عشان يتعالج تاني
+    await env.DB.prepare(`UPDATE payment_requests SET status = 'pending', reviewed_by = NULL, reviewed_at = NULL WHERE id = ?`).bind(id).run();
+    return fail(env, e.message, 400);
   }
-
-  // 3) نحدّث المكتب
-  await env.DB.prepare(
-    `UPDATE offices SET status = 'active' WHERE id = ?`
-  ).bind(pr.office_id).run();
+  const expiresAt = res.expires_at;
+  const isLifetime = res.lifetime;
 
   await audit(env, {
     office_id: pr.office_id, action: 'approve_payment',
     entity: 'payment_request', entity_id: id, request,
-    metadata: { by: superAdmin.admin_id, plan: pr.plan, days: isLifetime ? 'lifetime' : days },
+    metadata: { by: superAdmin.admin_id, plan: pr.plan, days: isLifetime ? 'lifetime' : days, expires_at: expiresAt },
   });
 
   return ok(env, { approved: true, expires_at: expiresAt, is_lifetime: isLifetime });
@@ -263,6 +254,13 @@ async function rejectRequest({ request, env, params, superAdmin }) {
     office_id: pr.office_id, action: 'reject_payment',
     entity: 'payment_request', entity_id: id, request,
     metadata: { by: superAdmin.admin_id, reason },
+  });
+
+  // العميل يعرف إن طلبه اترفض وليه (جوه التطبيق + على موبايله)
+  await notifyOffice(env, pr.office_id, {
+    title: '⚠️ طلب الدفع محتاج مراجعة منك',
+    body: `مقدرناش نأكد التحويل (${PLAN_LABELS[pr.plan] || pr.plan}): ${reason}
+راجع البيانات وابعت الطلب تاني من صفحة «الاشتراك»، أو كلّمنا واتساب.`,
   });
 
   return ok(env, { rejected: true });

@@ -50,8 +50,14 @@ async function getMySubscription({ env, officeId }) {
   const features = getFeatures(sub.plan);
   const limits = effectiveLimits(sub);
 
+  // الحالة الحقيقية من المكتب (هي اللي بتقفل/تفتح): بيانات قديمة فيها اشتراك «نشط» لمكتب لسه في التجربة
+  const office = await env.DB.prepare('SELECT status, trial_ends_at, suspended_reason FROM offices WHERE id = ?').bind(officeId).first();
+  const status = office?.status === 'trial' ? 'trial'
+    : office?.status === 'suspended' ? (/التجربة|الاشتراك/.test(office.suspended_reason || '') ? 'expired' : 'suspended')
+    : sub.status;
+  const trialEnds = office?.trial_ends_at || sub.trial_ends_at;
   let daysRemaining = null;
-  const targetDate = sub.status === 'trial' ? sub.trial_ends_at : sub.expires_at;
+  const targetDate = office?.status === 'trial' || /التجربة/.test(office?.suspended_reason || '') ? trialEnds : sub.expires_at;
   if (targetDate) {
     daysRemaining = Math.max(0, Math.ceil(
       (new Date(targetDate) - new Date()) / 86400000
@@ -63,9 +69,10 @@ async function getMySubscription({ env, officeId }) {
 
   return ok(env, {
     plan: sub.plan,
-    status: sub.status,
+    status,
+    office_status: office?.status || null,
     started_at: sub.started_at,
-    trial_ends_at: sub.trial_ends_at,
+    trial_ends_at: status === 'active' ? null : trialEnds,
     expires_at: sub.expires_at,
     days_remaining: daysRemaining,
     features,

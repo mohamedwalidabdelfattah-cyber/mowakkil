@@ -131,8 +131,22 @@ export function onAuthExpired() {
   document.dispatchEvent(new CustomEvent('mowakkil:auth-expired'));
 }
 
-export function onTrialExpired() {
-  document.getElementById('trial-blocker')?.classList.add('show');
+export function onTrialExpired(info = {}) {
+  const el = document.getElementById('trial-blocker');
+  if (!el) return;
+  // وهو في صفحة الاشتراك (بيجدّد) طلبات الخلفية التانية ما ترجعش تغطي الصفحة
+  if (location.hash.includes('subscription') || document.querySelector('[data-view-name="subscription"]:not([hidden])') || window.__mowakkilView === 'subscription') return;
+  const code = info?.code || (info?.trial_expired ? 'TRIAL_EXPIRED' : '');
+  const T = {
+    TRIAL_EXPIRED: ['⏳', 'انتهت فترة التجربة المجانية', 'كل قضاياك وموكلينك وجلساتك محفوظة زي ما هي. اشترك وكمّل شغلك على طول — الدفع فودافون كاش أو إنستاباي، والتفعيل بعد مراجعة التحويل.'],
+    SUBSCRIPTION_EXPIRED: ['💎', 'انتهى اشتراكك', 'بياناتك كلها محفوظة. جدّد اشتراكك عشان تكمّل شغلك من غير ما حاجة تضيع.'],
+    SUSPENDED: ['⛔', 'الحساب موقوف', 'كلّمنا واتساب وهنحل الموضوع معاك في أسرع وقت.'],
+  }[code] || ['⏳', 'انتهت فترة التجربة', 'عشان تكمّل استخدام مُوكِّل، اختار الباقة اللي تناسبك.'];
+  const set = (sel, v) => { const n = el.querySelector(sel); if (n) n.textContent = v; };
+  set('.trial-blocker-icon', T[0]); set('h2', T[1]); set('p', T[2]);
+  const renew = el.querySelector('[data-action="goto-subscription"]');
+  if (renew) renew.hidden = code === 'SUSPENDED';
+  el.classList.add('show');
 }
 
 // ============ Formatters ============

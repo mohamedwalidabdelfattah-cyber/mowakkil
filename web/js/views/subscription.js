@@ -61,11 +61,12 @@ function renderCurrentPlan(sub) {
     active: '✅ نشط',
     expired: '⛔ منتهي',
     cancelled: '❌ ملغي',
+    suspended: '⛔ موقوف',
   };
 
   const isLifetime = sub.plan === 'lifetime_basic' || sub.plan === 'lifetime_pro';
   const daysLeft = sub.days_remaining ?? '—';
-  const targetDate = isLifetime ? null : (sub.status === 'trial' ? sub.trial_ends_at : sub.expires_at);
+  const targetDate = isLifetime ? null : (sub.status === 'active' ? sub.expires_at : (sub.trial_ends_at || sub.expires_at));
 
   return `
     <div class="card current-plan-card">
@@ -85,9 +86,9 @@ function renderCurrentPlan(sub) {
         </div>
       ` : targetDate ? `
         <div class="current-plan-meta">
-          📅 ${sub.status === 'trial' ? 'تنتهي التجربة' : 'يتجدد'}: 
+          📅 ${sub.status === 'trial' ? 'تنتهي التجربة' : sub.status === 'active' ? 'الاشتراك لحد' : 'انتهى'}: 
           <strong>${esc(fmtDate(targetDate))}</strong>
-          ${daysLeft !== null ? ` · باقي <strong>${daysLeft}</strong> يوم` : ''}
+          ${sub.days_remaining > 0 ? ` · باقي <strong>${daysLeft}</strong> يوم` : ''}
         </div>
       ` : ''}
 

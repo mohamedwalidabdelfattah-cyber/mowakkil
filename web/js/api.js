@@ -103,7 +103,12 @@ export function clearCache() {
 // silent: طلبات الخلفية (التحميل المسبق) متطلّعش نوافذ ترقية/حدود في وش المستخدم
 async function handle(res, silent = false) {
   if (res.status === 401) { onAuthExpired(); throw new Error('انتهت الجلسة'); }
-  if (res.status === 402) { onTrialExpired(); throw new Error('انتهت التجربة'); }
+  if (res.status === 402) {
+    // التجربة خلصت / الاشتراك خلص / موقوف من الإدارة → شاشة التجديد بالرسالة المناسبة
+    const body = await res.clone().json().catch(() => ({}));
+    onTrialExpired(body);
+    throw new Error(body?.error || 'انتهت التجربة');
+  }
 
   // أول استخدام للذكاء الاصطناعي على بيانات موكلين → نافذة اختيار الخصوصية والموافقة
   if (res.status === 412) {

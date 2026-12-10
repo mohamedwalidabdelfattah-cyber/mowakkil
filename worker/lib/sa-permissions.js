@@ -44,6 +44,8 @@ const RULES = [
   ['GET',    /^\/api\/superadmin\/offices\/\d+\/history$/, ANY],
   ['PATCH',  /^\/api\/superadmin\/offices\/\d+$/, 'offices.manage'],
   ['POST',   /^\/api\/superadmin\/offices\/\d+\/change-plan$/, 'offices.manage'],
+  ['GET',    `${P}/subscriptions`, 'payments.view'],
+  ['POST',   /^\/api\/superadmin\/offices\/\d+\/subscription$/, 'offices.manage'],
   ['DELETE', /^\/api\/superadmin\/offices\/\d+$/, OWNER],
   ['PATCH',  /^\/api\/superadmin\/users\/\d+\/reset-password$/, 'users.reset_password'],
   ['GET',    `${P}/password-requests`, 'users.reset_password'],

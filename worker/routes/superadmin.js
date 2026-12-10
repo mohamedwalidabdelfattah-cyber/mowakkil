@@ -8,6 +8,7 @@ import { checkRateLimit } from '../lib/rate-limit.js';
 import { audit } from '../lib/audit.js';
 import { isValidEmail, isStr, toInt, safeJson } from '../lib/validation.js';
 import { getSubscription } from '../middleware/feature-gate.js';
+import { activatePlan, extendTrial, setEndDate, suspendOffice, resumeOffice, isLifetime } from '../services/subscription-control.js';
 import { providersHealth } from '../services/llm.js';
 import { alertOwner, recentAlerts, channels, linkTelegram } from '../lib/monitor.js';
 import { loadSuperAdmin, forgetSuperAdmin, officeScope, canSeeOffice, maskContact, SA_PERMISSIONS } from '../lib/sa-permissions.js';
@@ -326,24 +327,35 @@ async function updateOffice({ request, env, params, superAdmin }) {
   const b = await safeJson(request);
   if (!b) return fail(env, 'JSON غلط', 400);
 
-  if (b.status && ['trial', 'active', 'suspended'].includes(b.status)) {
-    await env.DB.prepare(`UPDATE offices SET status = ? WHERE id = ?`).bind(b.status, id).run();
+  // كل التغييرات بتعدّي على services/subscription-control.js (نفس منطق تاب «الاشتراكات»: سجل + إشعار للعميل)
+  try {
+    if (b.status === 'suspended') await suspendOffice(env, { officeId: id, reason: b.reason, by: superAdmin.admin_id });
+    else if (b.status === 'active' || b.status === 'trial') await resumeOffice(env, { officeId: id, by: superAdmin.admin_id });
+
+    if (b.extend_days) {
+      const o = await env.DB.prepare(
+        `SELECT o.status, s.plan, s.expires_at FROM offices o LEFT JOIN subscriptions s ON s.office_id = o.id WHERE o.id = ?`
+      ).bind(id).first();
+      if (o?.status === 'active' && !isLifetime(o.plan)) {
+        // مشترك: المدة تتضاف على نهاية اشتراكه (أو من النهارده لو خلص)
+        const base = Math.max(Date.now(), new Date(o.expires_at || 0).getTime() || 0);
+        await setEndDate(env, { officeId: id, date: new Date(base + Number(b.extend_days) * 86400000).toISOString(), by: superAdmin.admin_id, reason: `مد ${b.extend_days} يوم` });
+      } else {
+        await extendTrial(env, { officeId: id, days: b.extend_days, by: superAdmin.admin_id });
+      }
+      await audit(env, {
+        action: 'trial_extend', entity: 'office', entity_id: id, request, // من غير office_id: علشان ما يتحسبش «نشاط» للمكتب في المتابعة
+        metadata: { days: b.extend_days, by: superAdmin.admin_id },
+      });
+    }
+  } catch (err) {
+    return fail(env, err.message, 400);
+  }
+  if (b.status) {
     await audit(env, {
       office_id: id, user_id: superAdmin.admin_id,
       action: 'status_change', entity: 'office',
       entity_id: id, metadata: { status: b.status }, request,
-    });
-  }
-
-  if (b.extend_days) {
-    const office = await env.DB.prepare(`SELECT trial_ends_at FROM offices WHERE id = ?`).bind(id).first();
-    const base = office?.trial_ends_at ? new Date(office.trial_ends_at) : new Date();
-    const newEnd = new Date(base.getTime() + b.extend_days * 86400000).toISOString();
-    await env.DB.prepare(`UPDATE offices SET trial_ends_at = ? WHERE id = ?`).bind(newEnd, id).run();
-    await env.DB.prepare(`UPDATE subscriptions SET trial_ends_at = ? WHERE office_id = ?`).bind(newEnd, id).run();
-    await audit(env, {
-      action: 'trial_extend', entity: 'office', entity_id: id, request, // من غير office_id: علشان ما يتحسبش «نشاط» للمكتب في المتابعة
-      metadata: { days: b.extend_days, by: superAdmin.admin_id },
     });
   }
 
@@ -423,34 +435,20 @@ async function changePlan({ request, env, params, superAdmin }) {
   const validPlans = ['free', 'starter', 'pro', 'plus', 'lifetime_basic', 'lifetime_pro'];
   if (!validPlans.includes(b.plan)) return fail(env, 'الباقة غلط', 400);
 
+  if (b.plan === 'free') return fail(env, 'الباقة المجانية مش متاحة — استخدم «إيقاف» أو «مد التجربة»', 400);
   const sub = await getSubscription(env, id);
-  if (!sub) return fail(env, 'مفيش اشتراك للمكتب ده', 404);
-
-  const status = b.status || 'active';
-  const days = b.days || 30;
-  const expiresAt = new Date(Date.now() + days * 86400000).toISOString();
-
-  await env.DB.prepare(
-    `UPDATE subscriptions
-     SET plan = ?, status = ?, expires_at = ?, updated_at = datetime('now')
-     WHERE office_id = ?`
-  ).bind(b.plan, status, expiresAt, id).run();
-
-  await env.DB.prepare(
-    `INSERT INTO subscription_history
-      (office_id, old_plan, new_plan, old_status, new_status, changed_by, reason)
-     VALUES (?,?,?,?,?,?,?)`
-  ).bind(
-    id, sub.plan, b.plan, sub.status, status,
-    superAdmin.admin_id, b.reason || 'تغيير من Superadmin'
-  ).run();
+  // تفعيل حقيقي: المكتب يبقى نشط، التجربة تتشال، والمدة من النهارده أو من نهاية اشتراكه الحالي
+  let res;
+  try {
+    res = await activatePlan(env, { officeId: id, plan: b.plan, days: b.days || 30, until: b.until || null, by: superAdmin.admin_id, reason: b.reason || 'تغيير من لوحة الإدارة' });
+  } catch (err) { return fail(env, err.message, 400); }
 
   await audit(env, {
     office_id: id, action: 'plan_change', entity: 'subscription',
-    entity_id: id, metadata: { from: sub.plan, to: b.plan, by: superAdmin.admin_id }, request,
+    entity_id: id, metadata: { from: sub?.plan || null, to: b.plan, by: superAdmin.admin_id, expires_at: res.expires_at }, request,
   });
 
-  return ok(env, { plan: b.plan, status, expires_at: expiresAt });
+  return ok(env, { plan: b.plan, status: 'active', expires_at: res.expires_at });
 }
 
 // ============================================================

@@ -83,6 +83,7 @@ export async function showView(name, opts = {}) {
   if (module.adminOnly && getRole() !== 'admin') return;
 
   currentView = name;
+  window.__mowakkilView = name; // ui.js: شاشة التجديد ما تغطيش صفحة الاشتراك
   rememberInHistory(name, opts);
 
   document.dispatchEvent(new CustomEvent('mowakkil:view-changed', {

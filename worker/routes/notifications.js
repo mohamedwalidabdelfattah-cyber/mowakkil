@@ -46,6 +46,9 @@ export const NOTIF_TYPES = {
   test:             { pref: null, perm: null, cat: 'system' },
   expense_approval: { pref: null, perm: 'settings.manage', cat: 'fee' },
   expense_decision: { pref: null, perm: null, cat: 'fee' },
+  // الاشتراك: تفعيل / رفض طلب دفع / مد التجربة / تذكير قبل النهاية — لصاحب صلاحية الاشتراك (مالك المكتب)
+  subscription_update:   { pref: null, perm: 'subscription.manage', cat: 'system' },
+  subscription_reminder: { pref: null, perm: 'subscription.manage', cat: 'system' },
 };
 
 // إعدادات المكتب (كاش قصير عشان الـ cron بيعمل إشعارات كتير ورا بعض)
