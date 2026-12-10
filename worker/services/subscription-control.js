@@ -218,7 +218,7 @@ const STAGES = {
     { left: 7, title: '💎 اشتراكك بيخلص بعد أسبوع', body: 'جدّد من صفحة «الاشتراك» عشان شغلك يفضل ماشي من غير توقف.' },
     { left: 3, title: '⏳ فاضل 3 أيام على نهاية اشتراكك', body: 'جدّد من صفحة «الاشتراك» — التجديد بيبدأ من آخر يوم في اشتراكك الحالي، مش بتخسر أيام.' },
     { left: 1, title: '⏰ اشتراكك بيخلص بكرة', body: 'جدّد النهارده عشان شغلك ما يقفش.' },
-    { left: 0, title: '🔒 انتهى اشتراكك', body: 'بياناتك محفوظة. جدّد من صفحة «الاشتراك» عشان تكمّل.' },
+    { left: 0, title: '⚠️ انتهى اشتراكك — جدّد خلال 3 أيام', body: 'بياناتك محفوظة. جدّد من صفحة «الاشتراك» خلال 3 أيام عشان الحساب ما يتقفلش.' },
   ],
 };
 
@@ -233,7 +233,7 @@ function stageFor(kind, daysLeft) {
 export async function runSubscriptionJobs(env, { now = Date.now() } = {}) {
   const out = { reminders: 0, suspended: 0 };
   const { results } = await env.DB.prepare(
-    `SELECT o.id, o.name, o.name_ar, o.status AS office_status, o.trial_ends_at, o.suspended_reason, o.last_trial_warning_at,
+    `SELECT o.id, o.name, o.name_ar, o.status AS office_status, o.trial_ends_at, o.suspended_reason, o.last_trial_warning_at, o.last_expired_notice_at,
             s.plan, s.status AS sub_status, s.expires_at
      FROM offices o LEFT JOIN subscriptions s ON s.office_id = o.id`
   ).all();
@@ -257,21 +257,29 @@ export async function runSubscriptionJobs(env, { now = Date.now() } = {}) {
     else (daysLeft <= 0 ? summary.paidEnded.push(name) : summary.paidEnding.push(`${name} (${daysLeft} يوم)`));
 
     const stage = stageFor(kind, daysLeft);
-    if (stage && daysLeft >= -2) {
+    // الاشتراك المدفوع اللي خلص بياخد تنبيه «جدّد خلال 3 أيام» حتى لو خلص من زمان (قبل ما يتقفل لازم يكون اتنبّه)
+    const paidLapsed = kind === 'paid' && r.office_status === 'active' && daysLeft <= 0;
+    if (stage && (daysLeft >= -2 || paidLapsed) && !(kind === 'paid' && r.office_status !== 'active')) {
       // مرة واحدة لكل مرحلة لكل تاريخ نهاية (لو التاريخ اتغيّر، التذكير بيتبعت تاني على التاريخ الجديد)
       // آخر مرحلة اتبعتت محفوظة في offices.last_trial_warning_at (من غير قراءة زيادة)
       const key = `${kind}:${stage.left}:${new Date(end).toISOString().slice(0, 10)}`;
       if (r.last_trial_warning_at !== key) {
         await notifyOffice(env, r.id, { type: 'subscription_reminder', title: stage.title, body: stage.body, priority: stage.left <= 1 ? 'high' : 'normal' });
-        await env.DB.prepare('UPDATE offices SET last_trial_warning_at = ? WHERE id = ?').bind(key, r.id).run();
+        // وقت تنبيه «انتهى» محفوظ في last_expired_notice_at: القفل بيستنى فترة السماح من بعده
+        const noticeAt = stage.left === 0 && kind === 'paid' ? iso(now) : null;
+        await env.DB.prepare('UPDATE offices SET last_trial_warning_at = ?, last_expired_notice_at = COALESCE(?, last_expired_notice_at) WHERE id = ?').bind(key, noticeAt, r.id).run();
+        if (noticeAt) r.last_expired_notice_at = noticeAt;
         out.reminders++;
       }
     }
 
-    // الاشتراك المدفوع خلص من أكتر من فترة السماح → يتقفل (لو صاحب النظام مفعّل القفل)
-    if (kind === 'paid' && enforce && r.office_status === 'active' && end + PAID_GRACE_DAYS * DAY < now) {
+    // الاشتراك المدفوع خلص + اتبعتله تنبيه من 3 أيام أو أكتر ولسه مجدّدش → يتقفل (لو القفل مفعّل)
+    const noticed = ms(r.last_expired_notice_at);
+    if (paidLapsed && enforce && end + PAID_GRACE_DAYS * DAY < now && noticed !== null && now - noticed >= PAID_GRACE_DAYS * DAY - 3600e3) {
       await env.DB.prepare(`UPDATE offices SET status = 'suspended', suspended_reason = 'انتهى الاشتراك' WHERE id = ? AND status = 'active'`).bind(r.id).run();
       await history(env, r.id, r, { status: 'suspended' }, null, 'انتهى الاشتراك (تلقائي)');
+      await notifyOffice(env, r.id, { title: '🔒 الحساب اتقفل لحد التجديد', body: 'اشتراكك خلص ومتجدّدش. بياناتك كلها محفوظة — جدّد من صفحة «الاشتراك» والحساب يفتح على طول بعد مراجعة التحويل.' });
+      summary.locked = (summary.locked || []).concat(name);
       out.suspended++;
     }
   }
@@ -286,6 +294,7 @@ export async function runSubscriptionJobs(env, { now = Date.now() } = {}) {
   add('🔒 تجارب خلصت امبارح/النهارده', summary.trialEnded);
   add('💎 اشتراكات بتخلص خلال أسبوع', summary.paidEnding);
   add('⚠️ اشتراكات خلصت ولسه مجدّدتش', summary.paidEnded);
+  add('🔒 اتقفلت النهارده (خلصت ومجدّدتش بعد التنبيه)', summary.locked || []);
   if (pending) lines.push(`💳 طلبات دفع مستنية مراجعة: ${pending}`);
   if (lines.length) {
     const day = new Date(now).toISOString().slice(0, 10);

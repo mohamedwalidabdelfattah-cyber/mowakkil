@@ -138,8 +138,15 @@ describe('subscription control', () => {
     expect((await row(lapsed.id)).status).toBe('active'); // من غير ENFORCE_PAID_EXPIRY ما يتقفلش
 
     env.ENFORCE_PAID_EXPIRY = '1';
+    // اتبعتله تنبيه «جدّد خلال 3 أيام» النهارده → لسه ما يتقفلش
+    expect((await notes(lapsed.id, 'subscription_reminder'))[0].title).toContain('خلال 3 أيام');
+    await runSubscriptionJobs(env);
+    expect((await row(lapsed.id)).status).toBe('active');
+    // بعد 3 أيام من التنبيه ومجدّدش → يتقفل ويوصله إشعار
+    await env.DB.prepare('UPDATE offices SET last_expired_notice_at = ? WHERE id = ?').bind(iso(Date.now() - 3 * DAY), lapsed.id).run();
     await runSubscriptionJobs(env);
     const r = await row(lapsed.id);
+    expect((await notes(lapsed.id, 'subscription_update')).at(-1).title).toContain('اتقفل');
     expect(r.status).toBe('suspended');
     expect(r.suspended_reason).toBe('انتهى الاشتراك');
     const token = await login(lapsed.email);
