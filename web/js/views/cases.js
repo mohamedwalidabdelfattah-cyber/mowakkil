@@ -268,9 +268,24 @@ export async function render(host) {
   await loadAndRender();
 }
 
+// لون الكارت وشارته حسب قرب الجلسة
+function caseState(c) {
+  if (c.status === 'مؤرشفة') return ['off', 'مؤرشفة'];
+  if (!c.next_session) return ['off', 'مفيش جلسة جاية'];
+  const day = (v) => Date.UTC(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10));
+  const d = new Date();
+  const days = Math.round((day(String(c.next_session)) - Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+  if (days <= 0) return ['hot', 'الجلسة النهارده'];
+  if (days === 1) return ['hot', 'الجلسة بكرة'];
+  if (days <= 7) return ['warm', `جلسة خلال ${days} أيام`];
+  return ['ok', 'جلسة محددة'];
+}
+
 function caseItem(c) {
+  const [tone, label] = caseState(c);
   return `
-    <div class="item">
+    <div class="item rc rc-${tone}">
+      <span class="rc-state">${label}</span>
       <div class="top">
         <span class="name">${esc(c.client_name || '—')}</span>
         <span class="num mono">${esc(c.case_number || '—')}</span>
@@ -281,11 +296,13 @@ function caseItem(c) {
       <div class="acts">
         <button class="ghost" data-case-action="view" data-id="${c.id}" style="color:var(--primary);font-weight:700">👁 تفاصيل</button>
         <button class="ghost" data-case-action="ai" data-id="${c.id}" style="font-weight:700">🤖 تحليل ذكي</button>
+        <details class="more-acts"><summary>⋯ المزيد</summary><div>
         ${can('cases.edit') ? `<button class="ghost" data-case-action="edit" data-id="${c.id}">✏️ تعديل</button>` : ''}
         ${c.status === 'مؤرشفة'
           ? `<button class="ghost" data-case-action="restore" data-id="${c.id}">استرجاع</button>`
           : `<button class="ghost" data-case-action="archive" data-id="${c.id}">أرشفة</button>`}
         <button class="ghost" data-case-action="delete" data-id="${c.id}" style="color:var(--danger)">حذف</button>
+        </div></details>
       </div>
     </div>`;
 }

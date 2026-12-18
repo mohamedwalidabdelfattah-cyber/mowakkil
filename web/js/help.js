@@ -82,6 +82,7 @@ function openMenu(btn) {
     ${hasVideo ? `<button data-h="video"><span>🎬</span><div><b>${t.video}</b><small>${t.videoSub}</small></div></button>`
       : CHANNEL ? `<a data-h="channel" target="_blank" rel="noopener" href="${CHANNEL}"><span>🎬</span><div><b>${t.channel}</b><small>${t.channelSub}</small></div></a>` : ''}
     ${hasTips(current) ? `<button data-h="tips"><span>💡</span><div><b>${t.tips}</b><small>${t.tipsSub}</small></div></button>` : ''}
+    ${matchMedia('(max-width:768px)').matches && document.querySelector('.support-fab') ? `<a data-h="support" target="_blank" rel="noopener" href="${document.querySelector('.support-fab').href}"><span>💬</span><div><b>الدعم الفني</b><small>كلّمنا على واتساب</small></div></a>` : ''}
     `;
   // القايمة بتفتح فوق الزرار
   m.style.bottom = (window.innerHeight - r.top + 10) + 'px';
@@ -140,7 +141,7 @@ function mountFab() {
   btn.setAttribute('data-no-msa', '');
   btn.setAttribute('aria-label', 'شرح الصفحة');
   btn.title = 'شرح الصفحة';
-  btn.innerHTML = `<span class="help-fab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg></span><span class="help-fab-label">شرح</span>`;
+  btn.innerHTML = `<span class="help-fab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg></span><span class="help-fab-label">${matchMedia('(max-width:768px)').matches ? 'مساعدة' : 'شرح'}</span>`;
   document.body.appendChild(btn);
   try {
     if (!sessionStorage.getItem('help_fab_intro')) { btn.classList.add('help-fab-intro'); sessionStorage.setItem('help_fab_intro', '1'); }
@@ -150,6 +151,7 @@ function mountFab() {
     const inApp = !document.getElementById('app-body')?.hidden;
     const cover = isTourRunning() || recording() || document.querySelector('.help-video-backdrop, .search-modal, .install-sheet.show');
     btn.hidden = !inApp || !!cover;
+    document.body.classList.toggle('has-help', inApp);
     if (btn.hidden) { closeMenu(); return; }
     const wa = document.querySelector('.support-fab');
     const wr = wa && wa.style.display !== 'none' ? wa.getBoundingClientRect() : null;

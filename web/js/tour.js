@@ -73,6 +73,7 @@ async function settle(el, maxMs = 900) {
 async function find(spec, timeout = 1800) {
   const t0 = Date.now();
   for (;;) {
+    if (typeof spec === 'string') { try { document.querySelector(spec)?.closest('details.more-acts')?.setAttribute('open', ''); } catch {} }
     const el = findOnce(spec);
     if (el || Date.now() - t0 > timeout) return el;
     await sleep(120);

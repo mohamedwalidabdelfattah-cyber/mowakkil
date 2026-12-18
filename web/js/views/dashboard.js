@@ -71,6 +71,29 @@ export async function render(host) {
   await loadAndRender();
 }
 
+// «يومك»: أهم ٣ حاجات محتاجة المحامي النهارده، قبل أي إحصائيات
+function myDay({ today, openTasks, fees }) {
+  const d = new Date();
+  const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const late = openTasks.filter(t => t.due_date && String(t.due_date).slice(0, 10) < todayStr);
+  const tile = (view, tone, ic, count, label, detail) => `
+    <button type="button" class="md-tile ${count ? tone : 'calm'}" data-goto="${view}">
+      <span class="md-ico">${icon(ic)}</span>
+      <span class="md-body"><b>${count}</b><span>${label}</span><small>${detail}</small></span>
+    </button>`;
+  const tiles = [];
+  if (can('agenda.view')) tiles.push(tile('agenda', 'blue', 'calendar', today.length, 'جلسات النهارده',
+    today.length ? esc([today[0].court, today[0].client_name].filter(Boolean).join(' · ')) : 'مفيش جلسات النهارده'));
+  if (can('tasks.view')) tiles.push(tile('tasks', 'red', 'clock', late.length, 'مهام متأخرة',
+    late.length ? esc(late[0].title) : 'مفيش حاجة متأخرة'));
+  if (fees) {
+    const rest = fees.reduce((s, f) => s + Math.max(0, (f.amount_due || 0) - (f.amount_paid || 0)), 0);
+    tiles.push(tile('fees', 'gold', 'banknote', fees.length >= 20 ? '20+' : fees.length, 'أتعاب فات ميعادها',
+      fees.length ? `${fmtMoney(rest)} ${cur()} لسه ما اتحصلوش` : 'مفيش مستحقات متأخرة'));
+  }
+  return tiles.length ? `<section class="my-day"><h3>${icon('zap')} يومك</h3><div class="md-grid">${tiles.join('')}</div></section>` : '';
+}
+
 function paint(host, data, reload) {
     const { hasFinance, dashboard, sessions, trendData, summary, pl, cash } = data;
     const monthlyData = {
@@ -116,12 +139,10 @@ function paint(host, data, reload) {
               <div class="badge-label">${net >= 0 ? 'اللي فضل معاك' : 'صرفت أكتر من اللي دخل'} · ${PERIODS.find(p => p[0] === currentFilters.period)?.[1]}</div>
               <div class="badge-value">${fmtMoney(Math.abs(net))} <span style="font-size:13px;font-weight:500">${cur()}</span></div>
             </div>` : ''}
-          <div class="welcome-badge">
-            <div class="badge-label">جلسات النهارده</div>
-            <div class="badge-value">${today.length}</div>
-          </div>
         </div>
       </div>
+
+      ${myDay({ today, openTasks, fees: hasFinance ? dashboard.overdue_fees || [] : null })}
 
       <div id="pro-slider-slot"></div>
       <div id="onb-slot"></div>

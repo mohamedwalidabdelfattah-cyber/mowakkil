@@ -253,19 +253,23 @@ function clientItem(c, status) {
   // دعوة اتلغت وما اتعملش باسورد → نسمح بدعوة جديدة (قبل كده كان الموكل بيفضل من غير أي زرار)
   const cancelledInvite = hasAccount && !hasPassword && !pending && isActive;
 
+  const tone = hasAccount && !isActive ? 'hot' : hasAccount && hasPassword ? 'ok' : hasAccount && pending ? 'warm' : 'off';
+  const canInvite = !hasAccount || cancelledInvite;
+
   return `
-    <div class="item">
+    <div class="item rc rc-${tone}">
       <div class="top">
         <span class="name">${esc(c.name)}</span>
         <span class="num mono">${esc(c.phone || '')}</span>
       </div>
       ${accountBadge ? `<div style="margin-top:6px">${accountBadge}</div>` : ''}
       <div class="acts">
-        ${canSeeMoney() ? `<button class="ghost" data-statement="${c.id}">📄 كشف حساب</button>` : ''}
+        <button class="ghost" data-view-client="${c.id}" style="color:var(--primary);font-weight:700">👁 ملف</button>
         ${c.phone ? `<button class="ghost wa-ghost" data-wa-client="${c.id}" data-wa-phone="${esc(c.phone)}" data-wa-name="${esc(c.name)}">💬 واتساب</button>` : ''}
-        ${!hasAccount || cancelledInvite ? `
-          <button class="ghost" data-invite-client="${c.id}" style="color:var(--ok)">📱 إرسال دعوة</button>
-        ` : ''}
+        ${canInvite ? `<button class="ghost" data-invite-client="${c.id}">📱 إرسال دعوة</button>` : ''}
+        <details class="more-acts"><summary>⋯ المزيد</summary><div>
+        ${canSeeMoney() ? `<button class="ghost" data-statement="${c.id}">📄 كشف حساب</button>` : ''}
+        ${canDo('clients.edit') ? `<button class="ghost" data-edit-client="${c.id}">✏️ تعديل</button>` : ''}
         ${hasAccount && isActive && !hasPassword && pending ? `
           <button class="ghost" data-resend-invite="${c.id}" style="color:var(--ok)">🔄 إعادة الدعوة</button>
           <button class="ghost" data-cancel-invite="${c.id}" style="color:var(--bad)">❌ إلغاء الدعوة</button>
@@ -281,9 +285,8 @@ function clientItem(c, status) {
         ${hasAccount && !isActive ? `
           <button class="ghost" data-delete-account="${c.id}" style="color:var(--bad)">🗑 حذف الحساب</button>
         ` : ''}
-        <button class="ghost" data-view-client="${c.id}" style="color:var(--primary);font-weight:700">👁 ملف</button>
-        ${canDo('clients.edit') ? `<button class="ghost" data-edit-client="${c.id}">✏️ تعديل</button>` : ''}
         <button class="ghost" data-del-client="${c.id}" style="color:var(--bad)">🗑 حذف الموكل</button>
+        </div></details>
       </div>
     </div>`;
 }
