@@ -305,3 +305,14 @@ body .ps-slide{background:radial-gradient(ellipse 60% 120% at 0 100%,rgba(246,20
 body .ps-slide:nth-child(2){background:radial-gradient(ellipse 60% 130% at 0 0,rgba(124,92,230,.75),transparent 70%),linear-gradient(120deg,#0B1440,#2A2F86 60%,#4A45B8)}
 body .ps-slide:nth-child(3){background:radial-gradient(ellipse 60% 130% at 0 50%,rgba(70,150,240,.65),transparent 70%),linear-gradient(120deg,#0A1033,#163A86 60%,#2563B8)}
 body .ps-slide:nth-child(4){background:radial-gradient(ellipse 70% 130% at 0 100%,rgba(246,200,90,.55),transparent 70%),linear-gradient(120deg,#160F38,#35286E 60%,#52409A)}
+
+/* ===== السرعة ===== */
+/* الأشرطة بقت ألوانها صماء، فالتغبيش اللي تحتها شغل على الفاضي */
+body .topbar,body .bottom-nav,body .welcome-badge{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* الشريط المتحرك كان أتقل حاجة في السكرول على الموبايل: بقى بيتسحب بالإصبع */
+@media (max-width:768px){
+  body #ftips .ftips-track{animation:none!important;transform:none!important}
+  body #ftips .ftips-view{overflow-x:auto!important;scrollbar-width:none}
+  body #ftips .ftips-view::-webkit-scrollbar{display:none}
+  body #ftips .ftips-run[aria-hidden="true"]{display:none!important}
+}

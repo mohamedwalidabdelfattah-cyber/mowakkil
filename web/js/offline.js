@@ -181,10 +181,18 @@ function allowed(path) {
   return !need || perms.includes(need[1]);
 }
 
+// التحميل في الخلفية بيستنى المستخدم يبطّل لمس/سكرول، عشان ميزاحمش اللي بيعمله
+let touchedAt = 0;
+['pointerdown', 'keydown', 'scroll', 'touchmove'].forEach(e =>
+  window.addEventListener(e, () => { touchedAt = Date.now(); }, { passive: true, capture: true }));
+async function quiet() {
+  while (Date.now() - touchedAt < 2500) await new Promise(r => setTimeout(r, 800));
+}
+
 async function pool(items, size, fn) {
   const queue = [...items];
   await Promise.all(Array.from({ length: size }, async () => {
-    while (queue.length) { const it = queue.shift(); try { await fn(it); } catch {} }
+    while (queue.length) { await quiet(); const it = queue.shift(); if (it === undefined) break; try { await fn(it); } catch {} }
   }));
 }
 
@@ -222,7 +230,7 @@ export async function prefetchAll(fetchJson, { force = false } = {}) {
       const cases = (await listOf('/api/cases')).slice(0, 200 * k).map(c => `/api/cases/${c.id}/profile`);
       const clients = (await listOf('/api/clients')).slice(0, 300 * k).map(c => `/api/clients/${c.id}/profile`);
       const tasks = (await listOf('/api/tasks')).filter(t => t.status !== 'منجزة').slice(0, 150 * k).map(t => `/api/tasks/${t.id}/profile`);
-      await pool([...cases, ...clients, ...tasks].filter(allowed), lightDevice() ? 1 : 3, p => fetchJson(p, { skipCache: true, silent: true }));
+      await pool([...cases, ...clients, ...tasks].filter(allowed), lightDevice() || matchMedia('(pointer: coarse)').matches ? 1 : 3, p => fetchJson(p, { skipCache: true, silent: true }));
       await meta.set('profiles_at', Date.now());
     }
     await meta.set('last_sync', Date.now());

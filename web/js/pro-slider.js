@@ -61,8 +61,13 @@ export function mountProSlider(slot) {
     showView(b.dataset.ps);
   }));
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || items.length < 2) return;
+  // يتحرك لوحده بس وهو ظاهر على الشاشة ومفيش حد بيقلّب الصفحة
+  let seen = false, scrolledAt = 0;
+  new IntersectionObserver(([e]) => { seen = e.intersectionRatio > 0.6; }, { threshold: [0, 0.6, 1] }).observe(slot);
+  const onScroll = () => { scrolledAt = Date.now(); };
+  window.addEventListener('scroll', onScroll, { passive: true });
   const timer = setInterval(() => {
-    if (!track.isConnected) return clearInterval(timer);
-    if (!held && !document.hidden) go((cur + 1) % slides.length);
+    if (!track.isConnected) { window.removeEventListener('scroll', onScroll); return clearInterval(timer); }
+    if (seen && !held && !document.hidden && Date.now() - scrolledAt > 3000) go((cur + 1) % slides.length);
   }, 6000);
 }
