@@ -1,0 +1,115 @@
+/* ==========================================================================
+   مُوكِّل — طبقة الشكل الاحترافي (كحلي + ذهبي). شكل بس، من غير أي تغيير في الوظائف.
+   بتتحمّل بعد theme.css و dark.css.
+   ========================================================================== */
+:root{
+  --pro-navy:linear-gradient(135deg,#0B1222 0%,#16223F 55%,#243763 100%);
+  --pro-gold:linear-gradient(135deg,#F6E3A1 0%,#D9B341 45%,#B38B1D 100%);
+  --pro-card:linear-gradient(180deg,#FFFFFF 0%,#FDFDFE 100%);
+  --pro-line:#E3E7EF;
+  --pro-shadow:0 1px 2px rgba(16,24,40,.05),0 10px 28px -16px rgba(16,32,72,.28);
+  --pro-radius:16px;
+}
+
+/* خلفية الصفحة */
+#app-body{background:
+  radial-gradient(ellipse 60% 380px at 100% 0,rgba(212,175,55,.13),transparent 70%),
+  radial-gradient(ellipse 55% 420px at 0 0,rgba(36,55,99,.10),transparent 70%),
+  var(--bg);}
+#view-host,.view-page{background:transparent}
+
+/* رأس كل صفحة: شريط كحلي بلمسة ذهبية */
+.view-page .app-top,.view-page .ms-top{
+  position:relative;overflow:hidden;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;
+  padding:20px 22px!important;margin-bottom:18px!important;border-radius:20px;
+  background:radial-gradient(ellipse 55% 140% at 0 0,rgba(212,175,55,.30),transparent 70%),var(--pro-navy)!important;
+  box-shadow:0 18px 36px -22px rgba(11,18,34,.75)!important;border:0!important}
+.view-page .app-top::after,.view-page .ms-top::after{content:"";position:absolute;inset-inline:0;bottom:0;height:3px;background:var(--pro-gold)}
+.view-page .app-top>*,.view-page .ms-top>*{position:relative;z-index:1}
+.view-page .app-top h2,.view-page .ms-top h2{color:#fff!important;margin:0!important;font-size:1.35rem!important;display:flex;align-items:center;gap:10px}
+.view-page .app-top h2 svg,.view-page .ms-top h2 svg{color:#E8CC72!important;stroke:currentColor}
+.view-page .app-top .meta{color:#C6CEE0!important;margin-top:2px}
+.view-page .app-top .btn-primary{background:var(--pro-gold)!important;color:#171204!important;border-color:transparent!important}
+.view-page .app-top .btn-primary svg{stroke:currentColor;color:inherit}
+.view-page .app-top .btn-ghost,.view-page .ms-top .btn-ghost{background:rgba(255,255,255,.09)!important;color:#fff!important;border-color:rgba(255,255,255,.28)!important}
+.view-page .app-top .btn-ghost svg,.view-page .ms-top .btn-ghost svg{stroke:currentColor;color:#fff}
+.view-page .ms-top .ms-month strong{color:#F2DA8B!important}
+.view-page .ms-top .ms-acc{background:rgba(255,255,255,.09)!important;border-color:rgba(255,255,255,.28)!important;color:#fff!important}
+.view-page .ms-top .ms-acc *{color:#fff!important}
+
+/* بانر الترحيب والتحصيل */
+.welcome-hero{position:relative;overflow:hidden;border-radius:22px!important;border:1px solid rgba(232,204,114,.28)!important;
+  background:radial-gradient(ellipse 60% 120% at 0 0,rgba(212,175,55,.34),transparent 68%),radial-gradient(ellipse 60% 100% at 100% 100%,rgba(62,98,176,.45),transparent 70%),var(--pro-navy)!important;
+  box-shadow:0 24px 44px -26px rgba(11,18,34,.85)!important}
+.welcome-hero::before{content:"";position:absolute;inset-inline-end:-90px;top:-110px;width:300px;height:300px;border-radius:50%;border:1px solid rgba(232,204,114,.20);box-shadow:0 0 0 34px rgba(232,204,114,.06),0 0 0 74px rgba(232,204,114,.035);pointer-events:none}
+.welcome-hero>*{position:relative}
+.welcome-badge{background:rgba(255,255,255,.07)!important;border:1px solid rgba(232,204,114,.35)!important;border-radius:14px!important}
+
+/* الكروت */
+.view-page .card,.view-page .chart-card,.view-page .ms-card{
+  background:var(--pro-card)!important;border:1px solid var(--pro-line)!important;border-radius:var(--pro-radius)!important;box-shadow:var(--pro-shadow)!important}
+.view-page .card>h3:first-child,.view-page .chart-card>h3:first-child,.view-page .card .section-header h3{
+  display:flex;align-items:center;gap:10px;position:relative}
+.view-page .card>h3:first-child svg,.view-page .chart-card>h3:first-child svg{
+  box-sizing:content-box;width:18px!important;height:18px!important;padding:7px;border-radius:10px;background:var(--pro-navy);color:#E8CC72!important;stroke:currentColor}
+.section-header h3{display:flex;align-items:center;gap:10px}
+.section-header h3::before{content:"";width:4px;height:1.1em;border-radius:4px;background:var(--pro-gold)}
+.section-header h3 svg{color:#B38B1D!important}
+
+/* كروت الأرقام */
+.view-page .stat{position:relative;overflow:hidden;background:var(--pro-card)!important;border:1px solid var(--pro-line)!important;border-radius:var(--pro-radius)!important;box-shadow:var(--pro-shadow)!important}
+.view-page .stat::before{content:"";position:absolute;inset-inline:0;top:0;height:3px;background:var(--pro-gold)}
+.view-page .stat:nth-child(even)::before{background:linear-gradient(90deg,#243763,#3E62B0)}
+.view-page .stat-icon{background:var(--pro-navy)!important;color:#E8CC72!important;border-radius:12px!important}
+.view-page .stat-icon svg{stroke:currentColor;color:inherit}
+.view-page .stat:nth-child(odd) .stat-icon{background:var(--pro-gold)!important;color:#171204!important}
+.view-page .ms-card{border-top-width:3px!important}
+.view-page .ms-card.in{border-top-color:#12B76A!important;background:linear-gradient(180deg,#F0FDF6,#fff)!important}
+.view-page .ms-card.out{border-top-color:#F79009!important;background:linear-gradient(180deg,#FFF8ED,#fff)!important}
+.view-page .ms-card.net{border-top-color:#D4AF37!important;background:linear-gradient(180deg,#FDF8E6,#fff)!important}
+
+/* الأزرار */
+.view-page .btn,.view-page button.primary,.modal .btn,.modal button.primary{border-radius:11px!important;font-weight:600!important;transition:transform .15s,box-shadow .2s,filter .2s}
+.btn-primary,button.primary{background:var(--pro-navy)!important;border-color:transparent!important;color:#fff!important;box-shadow:0 8px 18px -10px rgba(11,18,34,.8)!important}
+.btn-primary:hover,button.primary:hover{filter:brightness(1.18)}
+.btn-primary:active,button.primary:active{transform:translateY(1px)}
+.btn-ghost:hover{border-color:#D4AF37!important}
+
+/* التبويبات والفلاتر */
+.filter-tabs button.active,.case-tabs button.active,.settings-tab.active,.view-page [role="tab"][aria-selected="true"]{
+  background:var(--pro-navy)!important;color:#F2DA8B!important;border-color:transparent!important;box-shadow:0 8px 18px -12px rgba(11,18,34,.9)!important}
+.settings-tab.active *,.case-tabs button.active *{color:#F2DA8B!important;stroke:currentColor}
+.view-page .filter-bar{background:var(--pro-card);border:1px solid var(--pro-line);border-radius:var(--pro-radius);box-shadow:var(--pro-shadow);padding:12px!important}
+input:focus,select:focus,textarea:focus{border-color:#D4AF37!important;box-shadow:0 0 0 4px rgba(212,175,55,.18)!important}
+
+/* النوافذ */
+.modal,.modal-card{border-radius:20px!important;border-top:3px solid #D4AF37!important}
+
+/* القائمة الجانبية وشريط الموبايل */
+.drawer{background:linear-gradient(180deg,#0B1222 0%,#121C36 70%,#1A2747 100%)!important}
+.drawer-item.active{background:linear-gradient(90deg,rgba(212,175,55,.04),rgba(212,175,55,.22))!important;box-shadow:inset 0 0 0 1px rgba(232,204,114,.28)}
+.drawer-item.active .icon{background:var(--pro-gold)!important;color:#171204!important}
+.drawer-item.active .icon *{color:#171204!important}
+.bottom-nav-item.active .bottom-nav-icon{background:var(--pro-gold)!important;color:#171204!important}
+.topbar{background:linear-gradient(90deg,#0B1222,#16223F)!important}
+
+/* ---------- الوضع الليلي ---------- */
+html[data-theme="dark"]{--pro-card:linear-gradient(180deg,#131D35 0%,#10192E 100%);--pro-line:#26334F;--pro-shadow:0 14px 30px -18px rgba(0,0,0,.8)}
+html[data-theme="dark"] #app-body{background:radial-gradient(ellipse 60% 380px at 100% 0,rgba(212,175,55,.10),transparent 70%),radial-gradient(ellipse 55% 420px at 0 0,rgba(62,98,176,.14),transparent 70%),var(--bg)}
+html[data-theme="dark"] .view-page .ms-card.in{background:linear-gradient(180deg,#0F2A24,#10192E)!important}
+html[data-theme="dark"] .view-page .ms-card.out{background:linear-gradient(180deg,#2E2113,#10192E)!important}
+html[data-theme="dark"] .view-page .ms-card.net{background:linear-gradient(180deg,#2A2612,#10192E)!important}
+html[data-theme="dark"] .btn-primary,html[data-theme="dark"] button.primary{background:var(--pro-gold)!important;color:#171204!important}
+html[data-theme="dark"] .btn-primary svg{color:#171204}
+
+@media (max-width:700px){.view-page .app-top,.view-page .ms-top{padding:16px!important;border-radius:18px}.view-page .app-top h2,.view-page .ms-top h2{font-size:1.18rem!important}}
+@media print{.view-page .app-top,.view-page .ms-top,.welcome-hero{background:none!important;box-shadow:none!important}.view-page .app-top h2,.view-page .ms-top h2{color:#000!important}}
+
+/* رأس الأجندة بنفس شكل باقي الصفحات */
+.view-page .ag-title{position:relative;overflow:hidden;padding:18px 22px;margin-bottom:14px;border-radius:20px;background:radial-gradient(ellipse 55% 140% at 0 0,rgba(212,175,55,.30),transparent 70%),var(--pro-navy);border-bottom:3px solid #D4AF37}
+.view-page .ag-title h2{color:#fff!important;margin:0!important}
+.view-page .ag-title h2 svg{color:#E8CC72!important;stroke:currentColor}
+.view-page .ag-title .ag-range{color:#F2DA8B!important}
+.view-page .ag-view.active{background:var(--pro-navy)!important;color:#F2DA8B!important}
+html[data-theme="dark"] .welcome-hero{background:radial-gradient(ellipse 60% 120% at 0 0,rgba(212,175,55,.34),transparent 68%),radial-gradient(ellipse 60% 100% at 100% 100%,rgba(62,98,176,.45),transparent 70%),var(--pro-navy)!important}
+.view-page .ag-top{flex-wrap:wrap}.view-page .ag-title{flex:1 1 100%;width:100%;align-self:stretch;box-sizing:border-box}

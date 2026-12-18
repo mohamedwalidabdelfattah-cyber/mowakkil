@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 
 // نفس مجموعة الأيقونات الخطية في كل التطبيق (web/js/icons.js)
 const ICONS = Object.fromEntries(
-  ['home', 'briefcase', 'users', 'calendar', 'banknote', 'check', 'gavel', 'wallet', 'chart', 'calculator', 'scale', 'shield', 'settings', 'gem', 'user']
+  ['home', 'briefcase', 'users', 'calendar', 'banknote', 'check', 'gavel', 'wallet', 'chart', 'calculator', 'scale', 'shield', 'settings', 'gem', 'user', 'book']
     .map(n => [n, icon(n)]));
 
 // نفس المجموعات والترتيب بتوع قائمة «المزيد» في الموبايل (web/js/main.js)
