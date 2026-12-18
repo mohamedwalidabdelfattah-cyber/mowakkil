@@ -7,28 +7,28 @@ const SLIDES = [
   "title": "المساعد القانوني الذكي",
   "text": "اسأل بالعامية، وحلّل عقد أو قضية وطلّع المخاطر والدفوع.",
   "cta": "جرّب المساعد",
-  "art": "<svg class=\"ps-art\" viewBox=\"0 0 112 112\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"56\" cy=\"56\" r=\"54\" stroke=\"#E8CC72\" stroke-opacity=\".3\" stroke-dasharray=\"2 7\"/><circle cx=\"56\" cy=\"56\" r=\"40\" fill=\"#fff\" fill-opacity=\".07\" stroke=\"#E8CC72\" stroke-opacity=\".45\"/><g transform=\"translate(32 32) scale(2)\" stroke=\"#F6E3A1\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z\"/><path d=\"M5 3v4\"/><path d=\"M3 5h4\"/></g><circle cx=\"96\" cy=\"30\" r=\"4\" fill=\"#E8CC72\"/><circle cx=\"16\" cy=\"84\" r=\"3\" fill=\"#8FA8FF\"/></svg>"
+  "art": "<img class=\"ps-art\" src=\"/assets/art/ai.svg\" alt=\"\" width=\"150\" height=\"113\">"
  },
  {
   "view": "agenda",
   "title": "جلساتك ومواعيدك في أجندة واحدة",
   "text": "جلسة، مهمة، موعد طعن — كل نوع بلونه وتذكير قبل ميعاده.",
   "cta": "افتح الأجندة",
-  "art": "<svg class=\"ps-art\" viewBox=\"0 0 112 112\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"56\" cy=\"56\" r=\"54\" stroke=\"#E8CC72\" stroke-opacity=\".3\" stroke-dasharray=\"2 7\"/><circle cx=\"56\" cy=\"56\" r=\"40\" fill=\"#fff\" fill-opacity=\".07\" stroke=\"#E8CC72\" stroke-opacity=\".45\"/><g transform=\"translate(32 32) scale(2)\" stroke=\"#F6E3A1\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M16 2v4\"/><path d=\"M8 2v4\"/><path d=\"M3 10h18\"/></g><circle cx=\"96\" cy=\"30\" r=\"4\" fill=\"#E8CC72\"/><circle cx=\"16\" cy=\"84\" r=\"3\" fill=\"#8FA8FF\"/></svg>"
+  "art": "<img class=\"ps-art\" src=\"/assets/art/calendar.svg\" alt=\"\" width=\"150\" height=\"113\">"
  },
  {
   "view": "fees",
   "title": "تابع أتعابك من غير ورق",
   "text": "المستحق والمتحصّل والمتبقي على كل موكل في شاشة واحدة.",
   "cta": "التحصيل",
-  "art": "<svg class=\"ps-art\" viewBox=\"0 0 112 112\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"56\" cy=\"56\" r=\"54\" stroke=\"#E8CC72\" stroke-opacity=\".3\" stroke-dasharray=\"2 7\"/><circle cx=\"56\" cy=\"56\" r=\"40\" fill=\"#fff\" fill-opacity=\".07\" stroke=\"#E8CC72\" stroke-opacity=\".45\"/><g transform=\"translate(32 32) scale(2)\" stroke=\"#F6E3A1\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M6 12h.01M18 12h.01\"/></g><circle cx=\"96\" cy=\"30\" r=\"4\" fill=\"#E8CC72\"/><circle cx=\"16\" cy=\"84\" r=\"3\" fill=\"#8FA8FF\"/></svg>"
+  "art": "<img class=\"ps-art\" src=\"/assets/art/money.svg\" alt=\"\" width=\"150\" height=\"113\">"
  },
  {
   "view": "library",
   "title": "المكتبة القانونية",
   "text": "القوانين مادة مادة، ومبادئ النقض، وبحث بالمعنى.",
   "cta": "افتح المكتبة",
-  "art": "<svg class=\"ps-art\" viewBox=\"0 0 112 112\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"56\" cy=\"56\" r=\"54\" stroke=\"#E8CC72\" stroke-opacity=\".3\" stroke-dasharray=\"2 7\"/><circle cx=\"56\" cy=\"56\" r=\"40\" fill=\"#fff\" fill-opacity=\".07\" stroke=\"#E8CC72\" stroke-opacity=\".45\"/><g transform=\"translate(32 32) scale(2)\" stroke=\"#F6E3A1\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20\"/></g><circle cx=\"96\" cy=\"30\" r=\"4\" fill=\"#E8CC72\"/><circle cx=\"16\" cy=\"84\" r=\"3\" fill=\"#8FA8FF\"/></svg>"
+  "art": "<img class=\"ps-art\" src=\"/assets/art/books.svg\" alt=\"\" width=\"150\" height=\"113\">"
  }
 ];
 
