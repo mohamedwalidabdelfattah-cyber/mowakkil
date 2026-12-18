@@ -21,7 +21,7 @@ let panelState = { filter: 'all', items: [], more: false, loading: false };
 const CAT = {
   session: { label: 'جلسة',   color: '#0F172A', icon: 'landmark' },
   event:   { label: 'موعد',   color: '#2E90FA', icon: 'calendar' },
-  task:    { label: 'مهمة',   color: '#12B76A', icon: 'check' },
+  task:    { label: 'مهمة',   color: '#2F6BD8', icon: 'check' },
   fee:     { label: 'أتعاب',  color: '#D4AF37', icon: 'money' },
   payment: { label: 'تحصيل',  color: '#039855', icon: 'money' },
   case:    { label: 'قضية',   color: '#6172F3', icon: 'file' },

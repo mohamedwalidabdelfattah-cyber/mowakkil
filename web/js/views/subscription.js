@@ -147,7 +147,7 @@ function renderPlanCard(plan, currentPlan) {
         <span class="plan-price-num">${planPrice(plan) == null ? '—' : Number(planPrice(plan)).toLocaleString('en-US')}</span>
         <span class="plan-price-cur">${isSaudi() ? 'ر.س' : 'ج'} / ${isLifetime ? 'مرة واحدة' : 'شهر'}</span>
       </div>
-      ${!isLifetime && planYear(plan) ? `<div style="font-size:12.5px;color:#15803d;font-weight:700;margin:-4px 0 10px">أو ${Number(planYear(plan)).toLocaleString('en-US')} ${isSaudi() ? 'ر.س' : 'ج'} سنوياً (وفّر شهرين)</div>` : ''}
+      ${!isLifetime && planYear(plan) ? `<div style="font-size:12.5px;color:#1F54C7;font-weight:700;margin:-4px 0 10px">أو ${Number(planYear(plan)).toLocaleString('en-US')} ${isSaudi() ? 'ر.س' : 'ج'} سنوياً (وفّر شهرين)</div>` : ''}
 
       <ul class="plan-features-list">
         ${includedFeatures.map(f => `<li>✅ ${esc(f)}</li>`).join('')}

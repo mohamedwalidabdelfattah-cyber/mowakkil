@@ -284,7 +284,7 @@ function drawFeesStatusChart(paid, pending, late) {
       labels: ['مدفوع', 'مستحق', 'متأخر'],
       datasets: [{
         data: [paid, pending - late, late],
-        backgroundColor: ['#12B76A', '#D4AF37', '#F04438'],
+        backgroundColor: ['#2F6BD8', '#D4AF37', '#F04438'],
         hoverOffset: 8,
       }],
     },

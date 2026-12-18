@@ -113,3 +113,73 @@ html[data-theme="dark"] .btn-primary svg{color:#171204}
 .view-page .ag-view.active{background:var(--pro-navy)!important;color:#F2DA8B!important}
 html[data-theme="dark"] .welcome-hero{background:radial-gradient(ellipse 60% 120% at 0 0,rgba(212,175,55,.34),transparent 68%),radial-gradient(ellipse 60% 100% at 100% 100%,rgba(62,98,176,.45),transparent 70%),var(--pro-navy)!important}
 .view-page .ag-top{flex-wrap:wrap}.view-page .ag-title{flex:1 1 100%;width:100%;align-self:stretch;box-sizing:border-box}
+
+/* ===== المرحلة التانية: تدرج أغنى، رسومات، أزرار ملونة، من غير أخضر ===== */
+:root{--c-success:#1F54C7;--c-success-bg:#EEF3FF;--c-success-bd:#C6D5FA;
+  --pro-navy:linear-gradient(125deg,#070D1F 0%,#142455 48%,#2A3F8F 100%);
+  --pro-blue:linear-gradient(135deg,#132350 0%,#24439B 100%);
+  --pro-soft:linear-gradient(180deg,#F7F9FF 0%,#E4EBFB 100%)}
+html[data-theme="dark"]{--c-success:#8FB0FF;--c-success-bg:#172449;--c-success-bd:#2C4383;--pro-soft:linear-gradient(180deg,#1E2C50 0%,#162140 100%)}
+
+/* رسومات في البانرات */
+.view-page .app-top,.view-page .ms-top,.view-page .ag-title{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27240%27%20height%3D%27160%27%20viewBox%3D%270%200%20240%20160%27%20fill%3D%27none%27%20stroke%3D%27%23E8CC72%27%20stroke-opacity%3D%270.22%27%20stroke-width%3D%271.3%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M10%20150H230M22%20140H218M34%2066H206L120%2022zM34%2076H206%27/%3E%3Cpath%20d%3D%27M44%2084V132M58%2084V132M40%2084H62M40%20132H62%27/%3E%3Cpath%20d%3D%27M82%2084V132M96%2084V132M78%2084H100M78%20132H100%27/%3E%3Cpath%20d%3D%27M144%2084V132M158%2084V132M140%2084H162M140%20132H162%27/%3E%3Cpath%20d%3D%27M182%2084V132M196%2084V132M178%2084H200M178%20132H200%27/%3E%3Ccircle%20cx%3D%27120%27%20cy%3D%2750%27%20r%3D%279%27/%3E%3Cpath%20d%3D%27M120%2092v40M104%20100h32M104%20100l-10%2020h20zM136%20100l-10%2020h20z%27/%3E%3C/svg%3E") left 14px bottom -34px/190px no-repeat,radial-gradient(ellipse 55% 140% at 0 0,rgba(212,175,55,.34),transparent 70%),radial-gradient(ellipse 45% 120% at 100% 100%,rgba(99,102,241,.45),transparent 70%),var(--pro-navy)!important}
+.welcome-hero,html[data-theme="dark"] .welcome-hero{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27160%27%20height%3D%27160%27%20viewBox%3D%270%200%20160%20160%27%20fill%3D%27none%27%20stroke%3D%27%23E8CC72%27%20stroke-opacity%3D%270.22%27%20stroke-width%3D%271.4%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M80%2018v126M50%20150h60M24%2040h112M80%2030a8%208%200%201%200%20.1%200M24%2040L4%2092h40zM136%2040l-20%2052h40z%27/%3E%3Cpath%20d%3D%27M4%2092a20%2014%200%200%200%2040%200M116%2092a20%2014%200%200%200%2040%200%27/%3E%3Ccircle%20cx%3D%2780%27%20cy%3D%2782%27%20r%3D%2774%27%20stroke-dasharray%3D%272%208%27/%3E%3C/svg%3E") left 16px center/170px no-repeat,radial-gradient(ellipse 60% 120% at 0 0,rgba(212,175,55,.40),transparent 66%),radial-gradient(ellipse 60% 100% at 100% 100%,rgba(99,102,241,.55),transparent 70%),var(--pro-navy)!important}
+
+/* رسومات في خلفيات الكروت */
+.view-page .card{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27104%27%20height%3D%27104%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%231E3A8A%27%20stroke-opacity%3D%270.055%27%20stroke-width%3D%271%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27m16%2016%203-8%203%208c-.87.65-1.92%201-3%201s-2.13-.35-3-1Z%27/%3E%3Cpath%20d%3D%27m2%2016%203-8%203%208c-.87.65-1.92%201-3%201s-2.13-.35-3-1Z%27/%3E%3Cpath%20d%3D%27M7%2021h10%27/%3E%3Cpath%20d%3D%27M12%203v18%27/%3E%3Cpath%20d%3D%27M3%207h2c2%200%205-1%207-2%202%201%205%202%207%202h2%27/%3E%3C/svg%3E") left -18px bottom -18px no-repeat,linear-gradient(160deg,#FFFFFF 55%,#F1F5FF 100%)!important}
+.view-page .chart-card{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27104%27%20height%3D%27104%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%231E3A8A%27%20stroke-opacity%3D%270.09%27%20stroke-width%3D%271%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M3%203v18h18%27/%3E%3Cpath%20d%3D%27M18%2017V9%27/%3E%3Cpath%20d%3D%27M13%2017V5%27/%3E%3Cpath%20d%3D%27M8%2017v-3%27/%3E%3C/svg%3E") left -14px bottom -14px no-repeat,linear-gradient(160deg,#FFFFFF 50%,#EEF3FF 100%)!important}
+.view-page .stat{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27104%27%20height%3D%27104%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%231E3A8A%27%20stroke-opacity%3D%270.11%27%20stroke-width%3D%271%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27m16%2016%203-8%203%208c-.87.65-1.92%201-3%201s-2.13-.35-3-1Z%27/%3E%3Cpath%20d%3D%27m2%2016%203-8%203%208c-.87.65-1.92%201-3%201s-2.13-.35-3-1Z%27/%3E%3Cpath%20d%3D%27M7%2021h10%27/%3E%3Cpath%20d%3D%27M12%203v18%27/%3E%3Cpath%20d%3D%27M3%207h2c2%200%205-1%207-2%202%201%205%202%207%202h2%27/%3E%3C/svg%3E") left -20px bottom -22px no-repeat,linear-gradient(155deg,#FFFFFF 40%,#E9EFFF 100%)!important}
+.view-page .stat:nth-child(even){background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27104%27%20height%3D%27104%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23A8841F%27%20stroke-opacity%3D%270.14%27%20stroke-width%3D%271%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M16%2021v-2a4%204%200%200%200-4-4H6a4%204%200%200%200-4%204v2%27/%3E%3Ccircle%20cx%3D%279%27%20cy%3D%277%27%20r%3D%274%27/%3E%3Cpath%20d%3D%27M22%2021v-2a4%204%200%200%200-3-3.87%27/%3E%3Cpath%20d%3D%27M16%203.13a4%204%200%200%201%200%207.75%27/%3E%3C/svg%3E") left -20px bottom -22px no-repeat,linear-gradient(155deg,#FFFFFF 40%,#FBF2D6 100%)!important}
+.view-page .stat:nth-child(3){background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27104%27%20height%3D%27104%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%231E3A8A%27%20stroke-opacity%3D%270.11%27%20stroke-width%3D%271%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20width%3D%2718%27%20height%3D%2718%27%20x%3D%273%27%20y%3D%274%27%20rx%3D%272%27/%3E%3Cpath%20d%3D%27M16%202v4%27/%3E%3Cpath%20d%3D%27M8%202v4%27/%3E%3Cpath%20d%3D%27M3%2010h18%27/%3E%3C/svg%3E") left -20px bottom -22px no-repeat,linear-gradient(155deg,#FFFFFF 40%,#ECEBFF 100%)!important}
+.view-page .ms-card.in{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27104%27%20height%3D%27104%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%231E3A8A%27%20stroke-opacity%3D%270.13%27%20stroke-width%3D%271%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20width%3D%2720%27%20height%3D%2712%27%20x%3D%272%27%20y%3D%276%27%20rx%3D%272%27/%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%272%27/%3E%3Cpath%20d%3D%27M6%2012h.01M18%2012h.01%27/%3E%3C/svg%3E") left -14px bottom -20px no-repeat,linear-gradient(155deg,#FFFFFF 30%,#E4ECFF)!important;border-top-color:#2F5FD0!important}
+.view-page .ms-card.out{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27104%27%20height%3D%27104%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23B54708%27%20stroke-opacity%3D%270.13%27%20stroke-width%3D%271%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%202v20l2-1%202%201%202-1%202%201%202-1%202%201%202-1%202%201V2l-2%201-2-1-2%201-2-1-2%201-2-1-2%201Z%27/%3E%3Cpath%20d%3D%27M16%208h-6a2%202%200%201%200%200%204h4a2%202%200%201%201%200%204H8%27/%3E%3Cpath%20d%3D%27M12%2017.5v-11%27/%3E%3C/svg%3E") left -14px bottom -20px no-repeat,linear-gradient(155deg,#FFFFFF 30%,#FFF0E0)!important}
+.view-page .ms-card.net{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27104%27%20height%3D%27104%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23A8841F%27%20stroke-opacity%3D%270.16%27%20stroke-width%3D%271%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M19%207V4a1%201%200%200%200-1-1H5a2%202%200%200%200%200%204h15a1%201%200%200%201%201%201v4h-3a2%202%200%200%200%200%204h3a1%201%200%200%200%201-1v-2a1%201%200%200%200-1-1%27/%3E%3Cpath%20d%3D%27M3%205v14a2%202%200%200%200%202%202h15a1%201%200%200%200%201-1v-4%27/%3E%3C/svg%3E") left -14px bottom -20px no-repeat,linear-gradient(155deg,#FFFFFF 30%,#FBF0CE)!important}
+html[data-theme="dark"] .view-page :is(.card,.chart-card,.stat,.ms-card){background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27104%27%20height%3D%27104%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23E8CC72%27%20stroke-opacity%3D%270.08%27%20stroke-width%3D%271%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27m16%2016%203-8%203%208c-.87.65-1.92%201-3%201s-2.13-.35-3-1Z%27/%3E%3Cpath%20d%3D%27m2%2016%203-8%203%208c-.87.65-1.92%201-3%201s-2.13-.35-3-1Z%27/%3E%3Cpath%20d%3D%27M7%2021h10%27/%3E%3Cpath%20d%3D%27M12%203v18%27/%3E%3Cpath%20d%3D%27M3%207h2c2%200%205-1%207-2%202%201%205%202%207%202h2%27/%3E%3C/svg%3E") left -18px bottom -18px no-repeat,linear-gradient(160deg,#152140 0%,#0F172B 100%)!important}
+
+/* الأزرار: مفيش أزرار بيضا */
+.btn-ghost,.view-page .export-menu>button,.view-page .filter-reset,.view-page .ag-nav button,.view-page .filter-tabs button:not(.active),.view-page .case-tabs button:not(.active),.view-page .settings-tab:not(.active),.modal .btn-ghost{
+  background:var(--pro-soft)!important;border:1px solid #C9D6F4!important;color:#14255A!important;border-radius:11px!important}
+.btn-ghost svg,.view-page .export-menu>button svg{color:#24439B}
+.btn-ghost:hover{background:linear-gradient(180deg,#FFF7DA,#F6E3A1)!important;border-color:#D4AF37!important}
+.btn-ghost[style*="danger"],.btn-ghost.danger,.btn-danger,.view-page button[data-action^="delete"],.view-page [data-del]{background:linear-gradient(180deg,#FFF3F2,#FFE1DE)!important;border-color:#F9C0BB!important;color:#B42318!important}
+.btn-ghost[style*="danger"] svg,.view-page button[data-action^="delete"] svg{color:#B42318}
+.btn-primary,button.primary{background:var(--pro-blue)!important}
+.view-page .app-top .btn-ghost,.view-page .ms-top .btn-ghost{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.07))!important;border-color:rgba(232,204,114,.55)!important;color:#FBEFC4!important}
+.view-page .app-top .btn-ghost svg{color:#FBEFC4}
+html[data-theme="dark"] :is(.btn-ghost,.view-page .filter-tabs button:not(.active),.view-page .case-tabs button:not(.active),.view-page .settings-tab:not(.active),.view-page .export-menu>button){border-color:#31456F!important;color:#DCE5FF!important}
+html[data-theme="dark"] .btn-ghost svg{color:#E8CC72}
+html[data-theme="dark"] :is(.btn-ghost[style*="danger"],.btn-danger){background:linear-gradient(180deg,#3A1C22,#2B151B)!important;border-color:#6E2B30!important;color:#FDA29B!important}
+
+/* بدل الأخضر */
+.support-fab{background:linear-gradient(135deg,#142455,#2A3F8F)!important;box-shadow:0 0 0 2px #D4AF37,0 12px 24px -8px rgba(11,18,34,.7)!important}
+.support-fab::after{display:none}
+.support-fab svg{color:#F6E3A1}
+.onb-step.done .onb-check{background:var(--pro-gold)!important;color:#171204!important;border-color:transparent!important}
+[class*="whatsapp" i].btn,.btn-whatsapp,.btn-wa{background:var(--pro-blue)!important;color:#fff!important;border-color:transparent!important}
+
+/* سلايدر الرئيسية */
+.pro-slider{margin:0 0 18px}
+.ps-track{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:20px}
+.ps-track::-webkit-scrollbar{display:none}
+.ps-slide{flex:0 0 100%;scroll-snap-align:start;box-sizing:border-box;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:156px;padding:18px 20px;border-radius:20px;color:#fff;background:radial-gradient(ellipse 60% 120% at 0 100%,rgba(212,175,55,.42),transparent 68%),var(--pro-navy)}
+.ps-slide:nth-child(2){background:radial-gradient(ellipse 60% 130% at 0 0,rgba(99,102,241,.65),transparent 70%),linear-gradient(120deg,#0B1430,#2B2A72)}
+.ps-slide:nth-child(3){background:radial-gradient(ellipse 60% 130% at 0 50%,rgba(56,120,230,.6),transparent 70%),linear-gradient(120deg,#0A1630,#163A7A)}
+.ps-slide:nth-child(4){background:radial-gradient(ellipse 70% 130% at 0 100%,rgba(212,175,55,.5),transparent 70%),linear-gradient(120deg,#1A1330,#3A2A5E)}
+.ps-text{display:grid;gap:6px;justify-items:start;min-width:0}
+.ps-text h4{margin:0;font-size:1.08rem;color:#fff!important}
+.ps-text p{margin:0;font-size:.84rem;line-height:1.7;color:#D5DCF0!important}
+.ps-text button{margin-top:6px;border:0;cursor:pointer;font:700 .84rem var(--font);padding:8px 16px;border-radius:10px;background:var(--pro-gold);color:#171204}
+.ps-art{flex:none;width:112px;height:112px}
+.ps-dots{display:flex;justify-content:center;gap:6px;margin-top:10px}
+.ps-dots button{width:8px;height:8px;padding:0;border:0;border-radius:8px;background:#C4CCE0;cursor:pointer;transition:width .25s}
+.ps-dots button.on{width:26px;background:var(--pro-gold)}
+@media (max-width:420px){.ps-art{width:84px;height:84px}}
+@media print{.pro-slider{display:none}}
+/* أزرار واتساب بألوان الهوية بدل الأخضر */
+.wa-ghost,button.ghost.wa-ghost,html[data-theme="dark"] .wa-ghost,html[data-theme="dark"] button.ghost.wa-ghost{background:var(--pro-soft)!important;border:1px solid #C9D6F4!important;color:#14255A!important}
+html[data-theme="dark"] .wa-ghost,html[data-theme="dark"] button.ghost.wa-ghost{border-color:#31456F!important;color:#DCE5FF!important}
+.wa-text:focus{border-color:#D4AF37!important}
+.wa-card button[class*="send"],.wa-card .btn-primary{background:var(--pro-blue)!important;color:#fff!important}
+/* باقي الأزرار البيضا */
+.view-page button.ghost,.modal button.ghost{background:var(--pro-soft)!important;border:1px solid #C9D6F4!important;color:#14255A!important;border-radius:11px!important}
+html[data-theme="dark"] .view-page button.ghost,html[data-theme="dark"] .modal button.ghost{border-color:#31456F!important;color:#DCE5FF!important}

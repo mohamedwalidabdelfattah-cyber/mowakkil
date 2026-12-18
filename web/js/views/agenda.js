@@ -15,7 +15,7 @@ import { dateLocale, fmtDay, hijriDate, isSaudi, dateMode, showsHijri } from '..
 // cal = calendarId في التقويم، create = الصلاحية المطلوبة للإضافة
 export const AGENDA_KINDS = [
   { key: 'session',      cal: 'sessions',         label: 'جلسة',                 icon: '⚖️', bg: '#0F172A', fg: '#ffffff', create: 'agenda.create' },
-  { key: 'task',         cal: 'tasks',            label: 'مهمة',                 icon: '✅', bg: '#12B76A', fg: '#ffffff', create: 'tasks.create' },
+  { key: 'task',         cal: 'tasks',            label: 'مهمة',                 icon: '☑️', bg: '#4F5BD5', fg: '#ffffff', create: 'tasks.create' },
   { key: 'meeting',      cal: 'ev-meeting',       label: 'اجتماع / مقابلة موكل', icon: '🤝', bg: '#2E90FA', fg: '#ffffff', create: 'agenda.create', ev: true },
   { key: 'consultation', cal: 'ev-consultation',  label: 'استشارة',              icon: '💬', bg: '#7A5AF8', fg: '#ffffff', create: 'agenda.create', ev: true },
   { key: 'deadline',     cal: 'ev-deadline',      label: 'موعد نهائي / طعن',     icon: '⏰', bg: '#D92D20', fg: '#ffffff', create: 'agenda.create', ev: true },

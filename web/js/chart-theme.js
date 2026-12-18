@@ -7,7 +7,7 @@ export const PALETTE = {
   gold: '#D4AF37',
   gold2: '#E8CC72',
   slate: '#98A2B3',
-  success: '#12B76A',
+  success: '#2F6BD8',
   danger: '#F04438',
   warning: '#F79009',
   info: '#2E90FA',

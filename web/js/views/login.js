@@ -120,7 +120,7 @@ export function openForgot() {
           <p style="font-size:14px;color:var(--text-soft);line-height:1.8;margin:0 0 14px">
             هنبعتلك كلمة سر جديدة على الواتساب في أقرب وقت.<br>بعد ما تدخل بيها، غيّرها من «حسابي».
           </p>
-          <a class="btn btn-block" href="${wa}" target="_blank" rel="noopener" style="background:#25D366;border-color:#25D366;color:#fff;text-decoration:none">💬 مستعجل؟ كلّمنا واتساب</a>
+          <a class="btn btn-block" href="${wa}" target="_blank" rel="noopener" style="background:#1F3A8A;border-color:#1F3A8A;color:#fff;text-decoration:none">💬 مستعجل؟ كلّمنا واتساب</a>
           <button class="btn btn-ghost btn-block" data-close style="margin-top:8px">رجوع لتسجيل الدخول</button>
         </div>`;
     } catch {

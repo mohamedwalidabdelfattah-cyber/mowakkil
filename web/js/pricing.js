@@ -195,7 +195,7 @@ function renderPlans() {
     let ctaUrl = isFree ? '/signup' : (isLoggedIn ? `/pay?${q}` : `/signup?${q}`);
     if (isSA() && !isFree && !isLoggedIn) ctaUrl = `/signup?${q}&country=SA`;
     const yNote = isYearly() && !isFree && monthlyRaw(p)
-      ? `<div class="plan-vat-note" style="color:var(--success,#15803d);font-weight:700">${t.yearNote(fmtN(Math.round(yearlyRaw(p) / 12)), fmtN(monthlyRaw(p) * 12 - yearlyRaw(p)), curLabel())}</div>`
+      ? `<div class="plan-vat-note" style="color:var(--success,#1F54C7);font-weight:700">${t.yearNote(fmtN(Math.round(yearlyRaw(p) / 12)), fmtN(monthlyRaw(p) * 12 - yearlyRaw(p)), curLabel())}</div>`
       : '';
     const ctaText = isFree ? t.subscribeFree : t.subscribe;
 

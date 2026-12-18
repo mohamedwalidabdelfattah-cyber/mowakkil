@@ -8,6 +8,7 @@ import { openWhatsAppComposer, openTomorrowReminders } from '../whatsapp.js';
 import { PALETTE, SERIES, areaGradient } from '../chart-theme.js';
 import { dateLocale, fmtDay, hijriDate, isSaudi, dateMode } from '../country.js';
 import { can } from '../access.js';
+import { mountProSlider } from '../pro-slider.js';
 
 let charts = {};
 
@@ -122,6 +123,7 @@ function paint(host, data, reload) {
         </div>
       </div>
 
+      <div id="pro-slider-slot"></div>
       <div id="onb-slot"></div>
 
       <div class="section-header" style="margin-bottom:12px">
@@ -227,6 +229,7 @@ function paint(host, data, reload) {
     `;
 
     mountOnboarding(host.querySelector('#onb-slot'));
+    mountProSlider(host.querySelector('#pro-slider-slot'));
     host.querySelector('#wa-tomorrow-btn')?.addEventListener('click', () => openTomorrowReminders(sessions));
     host.querySelectorAll('[data-wa-session]').forEach(b => b.addEventListener('click', () => {
       const s = sessions.find(x => String(x.id) === b.dataset.waSession);
