@@ -183,3 +183,4 @@ html[data-theme="dark"] .wa-ghost,html[data-theme="dark"] button.ghost.wa-ghost{
 /* باقي الأزرار البيضا */
 .view-page button.ghost,.modal button.ghost{background:var(--pro-soft)!important;border:1px solid #C9D6F4!important;color:#14255A!important;border-radius:11px!important}
 html[data-theme="dark"] .view-page button.ghost,html[data-theme="dark"] .modal button.ghost{border-color:#31456F!important;color:#DCE5FF!important}
+.btn.wa-send,button.wa-send,.btn.wa-send:hover,button.wa-send:hover{background:var(--pro-blue)!important;border-color:transparent!important;color:#fff!important}
