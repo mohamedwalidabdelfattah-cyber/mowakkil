@@ -12,10 +12,21 @@ export function notePushOffice(officeId) {
   if (store && officeId) store.offices.add(Number(officeId));
 }
 
+/** شغل يتعمل بعد ما الرد يرجع للمستخدم (زي بعت الموكل الجديد لـ Target) — برّه طلب بيتشغّل على طول */
+export function afterResponse(fn) {
+  const store = als.getStore();
+  if (store) store.tasks.push(fn);
+  else Promise.resolve().then(fn).catch(e => console.warn('background task failed', e.message));
+}
+
 /** بيشغّل الطلب، وبعده يبعت push لمكاتب اللي اتعملها إشعارات (لو فيه) */
 export async function withPushQueue(env, ctx, fn) {
-  const store = { offices: new Set() };
+  const store = { offices: new Set(), tasks: [] };
   const res = await als.run(store, fn);
+  for (const t of store.tasks) {
+    const p = Promise.resolve().then(t).catch(e => console.warn('background task failed', e.message));
+    if (ctx?.waitUntil) ctx.waitUntil(p);
+  }
   if (store.offices.size && ctx?.waitUntil) {
     ctx.waitUntil((async () => {
       const { pushDigest } = await import('../services/push-digest.js');

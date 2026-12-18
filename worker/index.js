@@ -29,6 +29,7 @@ import * as invoicesRoutes        from './routes/invoices.js';
 import * as clientPortalRoutes    from './routes/client-portal.js';
 import * as subscriptionRoutes    from './routes/subscription.js';
 import * as paymentRequestsRoutes from './routes/payment-requests.js';
+import * as paddleRoutes          from './routes/paddle.js'; // الدفع الأونلاين (كارت / Apple Pay) عن طريق Paddle
 import * as notificationsRoutes   from './routes/notifications.js';
 import * as calendarRoutes        from './routes/calendar.js';
 import * as settingsRoutes        from './routes/settings.js';
@@ -38,6 +39,7 @@ import * as teamRoutes            from './routes/team.js';
 import * as followupRoutes        from './routes/followup.js';
 import * as devEvalRoutes         from './routes/dev-eval.js';
 import * as libraryRoutes         from './routes/library.js';
+import * as integrationsRoutes    from './routes/integrations.js'; // الربط مع Target / أنظمة تانية
 import { getAccess, permissionFor, can, canAccessCase } from './lib/permissions.js';
 import { loadSuperAdmin, saCan, saPermFor, denied } from './lib/sa-permissions.js';
 import * as saTeamRoutes          from './routes/sa-team.js';
@@ -52,6 +54,8 @@ const PUBLIC_ROUTES = [
   ...clientPortalRoutes.publicRoutes,
   ...subscriptionRoutes.publicRoutes,
   ...paymentRequestsRoutes.publicRoutes,
+  ...paddleRoutes.publicRoutes,       // إعدادات الدفع + استقبال إشعارات Paddle (موقّعة)
+  ...integrationsRoutes.publicRoutes,  // رابط تصدير الموكلين السري + استقبال إشعارات Target (موقّعة)
   ...devEvalRoutes.publicRoutes,      // اختبار جودة الذكاء الاصطناعي — 404 في الإنتاج (محتاج AI_EVAL_KEY)
 ];
 
@@ -89,6 +93,7 @@ const OFFICE_ROUTES = [
   ...invoicesRoutes.routes,
   ...subscriptionRoutes.routes,
   ...paymentRequestsRoutes.officeRoutes,
+  ...paddleRoutes.officeRoutes,
   ...notificationsRoutes.routes,
   ...calendarRoutes.routes,
   ...settingsRoutes.routes,
@@ -96,6 +101,7 @@ const OFFICE_ROUTES = [
   ...chatRoutes.routes,  // ✅ جديد
   ...teamRoutes.routes,
   ...libraryRoutes.routes,  // المكتبة القانونية
+  ...integrationsRoutes.routes,
 ];
 
 async function handleFetch(request, env) {
@@ -149,7 +155,7 @@ async function handleFetch(request, env) {
     const officeId = authUser.office_id;
 
     // المكتب المقفول (تجربة/اشتراك خلص) لازم يقدر يشوف اشتراكه ويبعت طلب دفع عشان يجدّد
-    const RENEWAL_PATHS = /^\/api\/(payment-requests(\/my)?|subscription\/(me|usage)|notifications(\/count)?)$/;
+    const RENEWAL_PATHS = /^\/api\/(payment-requests(\/my)?|paddle\/checkout|subscription\/(me|usage)|notifications(\/count)?)$/;
     if (!RENEWAL_PATHS.test(path)) {
       const subFail = await checkSubscription(env, officeId);
       if (subFail) return subFail;
@@ -236,6 +242,8 @@ export default {
 
     ctx.waitUntil(runTrialExpiry(env));
     ctx.waitUntil(runNotificationJobs(env));
+    // سجل إشعارات Target اللي وصلت (لمنع التكرار) — أكتر من 30 يوم مالوش لازمة
+    ctx.waitUntil(env.DB.prepare(`DELETE FROM integration_deliveries WHERE created_at < datetime('now', '-30 days')`).run().catch(() => {}));
     // المصاريف المتكررة (إيجار، اشتراكات…) بتتسجل لوحدها في ميعادها
     const { generateRecurring } = await import('./services/finance-advanced.js');
     ctx.waitUntil(generateRecurring(env).catch(e => console.warn('recurring expenses failed', e.message)));

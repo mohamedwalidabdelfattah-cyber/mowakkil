@@ -204,8 +204,11 @@ const RULES = [
   [/^\/api\/office$/, m => (m === 'GET' ? null : 'settings.manage')],
   [/^\/api\/settings\/ai-privacy$/, m => (m === 'GET' ? null : 'settings.manage')],
   [/^\/api\/settings$/, m => (m === 'GET' ? null : 'settings.manage')],
+  // الربط مع Target والأنظمة التانية: رابط التصدير ومفتاح الربط بيكشفوا بيانات الموكلين → المالك بس حتى في القراية
+  [/^\/api\/integrations(\/|$)/, () => 'settings.manage'],
   [/^\/api\/subscription\/change$/, () => 'subscription.manage'],
   [/^\/api\/payment-requests$/, m => (m === 'POST' ? 'subscription.manage' : null)],
+  [/^\/api\/paddle\/checkout$/, () => 'subscription.manage'],
 ];
 
 /** الصلاحية المطلوبة لطلب، أو null لو متاح لأي مستخدم مسجّل (لوحة التحكم، الإشعارات، حسابي...). */

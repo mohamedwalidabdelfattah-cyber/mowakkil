@@ -95,6 +95,183 @@ function renderWhatsAppTab(content, settings, isAdmin, reload) {
 }
 
 // ============================================================
+// الربط مع Target (سيستم المبيعات) أو أي سيستم تاني — من غير برمجة
+// ============================================================
+async function renderIntegrationsTab(content, isAdmin, reload) {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  if (!isAdmin) {
+    content.innerHTML = `<div class="card"><h3>🔗 الربط مع Target / أنظمة تانية</h3>
+      <div class="meta">الإعدادات دي فيها بيانات الموكلين، فمالك المكتب بس اللي يقدر يفتحها.</div></div>`;
+    return;
+  }
+  let st;
+  try { st = await apiJson('/api/integrations', { skipCache: true }); }
+  catch (e) { content.innerHTML = `<div class="card" style="color:var(--danger)">${esc(e.message)}</div>`; return; }
+  const when = t => t ? new Date(t.replace(' ', 'T') + (t.includes('Z') ? '' : 'Z')).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+  const copyRow = (id, val) => `
+    <div style="display:flex;gap:6px;align-items:center;margin-top:6px">
+      <input id="${id}" value="${esc(val)}" readonly dir="ltr" style="flex:1;font-family:monospace;font-size:12px">
+      <button class="btn btn-ghost btn-sm" data-copy="${id}">📋 نسخ</button>
+    </div>`;
+  const ex = st.export, tg = st.target, wh = st.webhook;
+
+  content.innerHTML = `
+    <div class="card">
+      <h3>🔗 الربط مع Target / أنظمة تانية</h3>
+      <p class="meta" style="line-height:1.9;margin:0">
+        لو عندك <strong>Target</strong> (سيستم المبيعات والتيلي سيلز) أو أي سيستم تاني فيه عملاء، تقدر تربطه بمُوكِّل من غير أي برمجة:
+        الموكلين يروحوا لـ Target، والصفقة اللي تتقفل في Target ترجع هنا موكل جديد لوحدها. اختار اللي يناسبك من التلاتة تحت — كل واحد لوحده.
+      </p>
+    </div>
+
+    <div class="card">
+      <h3>١) رابط قايمة الموكلين ${ex.enabled ? '<span class="badge">شغال</span>' : ''}</h3>
+      <p class="meta" style="line-height:1.8;margin:0 0 10px">
+        رابط سري للقراية بس فيه موكلينك (الاسم والموبايل والإيميل والعنوان). انسخه وحطه في Target ←
+        «الربط مع أنظمة تانية» ← «اسحب عملاء من سيستم تاني أو شيت»، وTarget هيجيب الموكلين الجداد كل نص ساعة من غير تكرار.
+        <br>⚠️ أي حد معاه الرابط يقدر يشوف القايمة — ماتبعتوش لحد مش محتاجه، ولو اتسرّب دوس «رابط جديد».
+      </p>
+      ${ex.enabled ? `
+        <label>رابط CSV (الأنسب لـ Target وإكسل)</label>${copyRow('ix-csv', ex.csv_url)}
+        <label style="margin-top:8px;display:block">رابط JSON (للمبرمجين)</label>${copyRow('ix-json', ex.json_url)}
+        <div class="meta" style="margin-top:8px">آخر مرة اتسحب: ${when(ex.last_pulled_at)}</div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn btn-ghost" data-export="rotate">🔄 رابط جديد (القديم يبطل)</button>
+          <button class="btn btn-ghost" data-export="disable" style="color:var(--danger)">⛔ اقفل الرابط</button>
+        </div>`
+      : `<button class="btn btn-primary" data-export="enable">✨ اعمل الرابط</button>`}
+    </div>
+
+    <div class="card">
+      <h3>٢) ابعت الموكلين الجداد لـ Target ${tg.connected ? '<span class="badge">متربط</span>' : ''}</h3>
+      <p class="meta" style="line-height:1.8;margin:0 0 10px">
+        في Target: «الربط مع أنظمة تانية» ← «مفتاح ربط جديد» (اختار <strong>قراية وكتابة</strong>) ← انسخ المفتاح اللي بيبدأ بـ <code>tgt_</code> وحطه هنا.
+        بعد كده أي موكل تضيفه في مُوكِّل بيروح Target لوحده (ولو رقمه موجود هناك بيتحدّث بدل ما يتكرر).
+      </p>
+      ${tg.connected ? `
+        <div>المفتاح: <code dir="ltr">tgt_••••${esc(tg.key_last4)}</code>${tg.org_name ? ` — شركة <strong>${esc(tg.org_name)}</strong>` : ''}</div>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer">
+          <input type="checkbox" id="ix-push" ${tg.push_clients ? 'checked' : ''}> ابعت كل موكل جديد لـ Target أوتوماتيك
+        </label>
+        <div class="meta" style="margin-top:8px">آخر إرسال: ${when(tg.last_push_at)}</div>
+        ${tg.last_push_error ? `<div class="warn" style="margin-top:8px">آخر مشكلة: ${esc(tg.last_push_error)}</div>` : ''}
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn btn-primary" id="ix-test">🔌 جرّب الربط</button>
+          <button class="btn btn-ghost" id="ix-push-all">⬆️ ابعت الموكلين الموجودين كلهم</button>
+          <button class="btn btn-ghost" id="ix-remove" style="color:var(--danger)">فك الربط</button>
+        </div>
+        <div id="ix-push-progress" class="meta" style="margin-top:8px"></div>
+        <details style="margin-top:10px"><summary class="meta" style="cursor:pointer">تغيير المفتاح</summary>
+          <div style="display:flex;gap:6px;margin-top:6px"><input id="ix-key" dir="ltr" placeholder="tgt_..." autocomplete="off" style="flex:1">
+          <button class="btn btn-ghost" id="ix-key-save">حفظ</button></div></details>`
+      : `
+        <div style="display:flex;gap:6px"><input id="ix-key" dir="ltr" placeholder="tgt_..." autocomplete="off" style="flex:1">
+        <button class="btn btn-primary" id="ix-key-save">🔌 اربط وجرّب</button></div>`}
+      ${tg.is_default_base ? '' : `<div class="meta" style="margin-top:6px" dir="ltr">${esc(tg.api_base)}</div>`}
+    </div>
+
+    <div class="card">
+      <h3>٣) لما صفقة تتقفل في Target ← موكل جديد هنا ${wh.enabled ? '<span class="badge">شغال</span>' : ''}</h3>
+      <p class="meta" style="line-height:1.8;margin:0 0 10px">
+        في Target: «الربط مع أنظمة تانية» ← «إشعارات لسيستم تاني (Webhook)» ← حط الرابط ده واختار حدث <strong>lead.won</strong>.
+        Target هيديك <strong>مفتاح توقيع</strong> (بيبدأ بـ <code>whsec_</code>) — انسخه وحطه هنا عشان نتأكد إن الطلبات جاية من Target فعلاً.
+        لو الموكل موجود بنفس الموبايل مش هيتكرر.
+      </p>
+      ${wh.url ? `<label>الرابط اللي هتحطه في Target</label>${copyRow('ix-wh-url', wh.url)}` : ''}
+      <div style="display:flex;gap:6px;margin-top:10px">
+        <input id="ix-wh-secret" dir="ltr" placeholder="${wh.has_secret ? 'المفتاح محفوظ ✓ — حط واحد جديد لو اتغيّر' : 'whsec_...'}" autocomplete="off" style="flex:1">
+        <button class="btn btn-primary" id="ix-wh-save">${wh.url ? 'حفظ المفتاح' : '✨ اعمل الرابط'}</button>
+      </div>
+      ${wh.url ? `
+        <div style="margin-top:10px">
+          <label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" class="ix-ev" value="lead.won" ${wh.events.includes('lead.won') ? 'checked' : ''}> لما صفقة تتقفل (lead.won)</label>
+          <label style="display:flex;gap:8px;align-items:center;cursor:pointer;margin-top:4px"><input type="checkbox" class="ix-ev" value="lead.created" ${wh.events.includes('lead.created') ? 'checked' : ''}> كمان أي عميل جديد يدخل Target (lead.created)</label>
+        </div>
+        <div class="meta" style="margin-top:8px">آخر إشعار وصل: ${when(wh.last_received_at)}</div>
+        ${wh.last_error ? `<div class="warn" style="margin-top:8px">${esc(wh.last_error)}</div>` : ''}
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          ${wh.has_secret ? `<button class="btn btn-ghost" id="ix-wh-toggle">${wh.enabled ? '⏸️ وقّف الاستقبال' : '▶️ شغّل الاستقبال'}</button>` : ''}
+          <button class="btn btn-ghost" id="ix-wh-rotate">🔄 رابط جديد</button>
+        </div>` : ''}
+    </div>
+
+    <div class="card"><p class="meta" style="margin:0;line-height:1.8">
+      مبرمج عندك عايز يربط سيستم تاني؟ ابعتله رابط التصدير (١) أو صفحة مطوّري Target — كل حاجة هنا بتشتغل من غير ما حد يلمس كود مُوكِّل.
+    </p></div>`;
+
+  const post = (path, body, method = 'POST') => apiJson(path, { method, body: body ? JSON.stringify(body) : undefined });
+  const run = async (btn, fn, okMsg) => {
+    if (btn) btn.disabled = true;
+    try { await fn(); if (okMsg) toast(okMsg, 'ok'); reload(); }
+    catch (e) { toast(e.message, 'bad'); if (btn) btn.disabled = false; }
+  };
+
+  content.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    const inp = content.querySelector('#' + b.dataset.copy);
+    try { await navigator.clipboard.writeText(inp.value); } catch { inp.select(); document.execCommand('copy'); }
+    toast('اتنسخ ✓', 'ok');
+  }));
+  content.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => {
+    const a = b.dataset.export;
+    if (a === 'rotate' && !confirm('الرابط القديم هيبطل يشتغل فوراً، ولازم تحط الجديد في Target. تكمّل؟')) return;
+    if (a === 'disable' && !confirm('تقفل الرابط؟ Target مش هيقدر يسحب موكلين تاني.')) return;
+    run(b, () => post('/api/integrations/export', { action: a }), a === 'disable' ? 'الرابط اتقفل' : 'الرابط جاهز — انسخه وحطه في Target');
+  }));
+  content.querySelector('#ix-key-save')?.addEventListener('click', e => {
+    const key = content.querySelector('#ix-key').value.trim();
+    if (!key) return toast('حط المفتاح الأول', 'bad');
+    run(e.target, () => post('/api/integrations/target', { api_key: key }), 'اتربط مع Target ✓');
+  });
+  content.querySelector('#ix-push')?.addEventListener('change', e =>
+    run(null, () => post('/api/integrations/target', { push_clients: e.target.checked }), 'اتحفظ ✓'));
+  content.querySelector('#ix-test')?.addEventListener('click', async e => {
+    e.target.disabled = true;
+    try {
+      const r = await post('/api/integrations/target/test');
+      toast(`الربط شغال ✓${r.org_name ? ' — ' + r.org_name : ''}${r.scope === 'read' ? ' (بس المفتاح قراية بس — مش هيقدر يبعت موكلين)' : ''}`, r.scope === 'read' ? 'bad' : 'ok');
+    } catch (err) { toast(err.message, 'bad'); }
+    e.target.disabled = false;
+  });
+  content.querySelector('#ix-remove')?.addEventListener('click', e => {
+    if (!confirm('تفك الربط مع Target؟ الموكلين الجداد مش هيتبعتوا هناك تاني.')) return;
+    run(e.target, () => post('/api/integrations/target', null, 'DELETE'), 'اتفك الربط');
+  });
+  content.querySelector('#ix-push-all')?.addEventListener('click', async e => {
+    if (!confirm('هنبعت كل الموكلين الموجودين لـ Target (اللي رقمه موجود هناك هيتحدّث مش هيتكرر). تكمّل؟')) return;
+    const btn = e.target, prog = content.querySelector('#ix-push-progress');
+    btn.disabled = true;
+    let after = 0, pushed = 0, failed = 0, lastErr = null;
+    try {
+      for (let i = 0; i < 1000; i++) {
+        const r = await post('/api/integrations/target/push-all', { after_id: after });
+        pushed += r.pushed; failed += r.failed; after = r.next_after_id; if (r.error) lastErr = r.error;
+        prog.textContent = `اتبعت ${pushed}${failed ? ` — فشل ${failed}` : ''}…`;
+        if (r.done) break;
+      }
+      prog.textContent = `خلصنا: اتبعت ${pushed} موكل${failed ? ` — فشل ${failed} (${lastErr})` : ''}`;
+      toast(failed ? 'خلص مع شوية مشاكل' : 'كل الموكلين اتبعتوا لـ Target ✓', failed ? 'bad' : 'ok');
+    } catch (err) { prog.textContent = ''; toast(err.message, 'bad'); }
+    btn.disabled = false;
+  });
+  content.querySelector('#ix-wh-save')?.addEventListener('click', e => {
+    const secret = content.querySelector('#ix-wh-secret').value.trim();
+    run(e.target, () => post('/api/integrations/webhook', secret ? { secret } : {}),
+      secret ? 'اتحفظ مفتاح التوقيع — الاستقبال شغال' : 'الرابط جاهز — حطه في Target وهات مفتاح التوقيع');
+  });
+  content.querySelector('#ix-wh-toggle')?.addEventListener('click', e =>
+    run(e.target, () => post('/api/integrations/webhook', { enabled: !wh.enabled }), wh.enabled ? 'الاستقبال وقف' : 'الاستقبال شغال'));
+  content.querySelector('#ix-wh-rotate')?.addEventListener('click', e => {
+    if (!confirm('الرابط القديم هيبطل، ولازم تحط الجديد في Target. تكمّل؟')) return;
+    run(e.target, () => post('/api/integrations/webhook', { rotate_url: true }), 'الرابط اتغيّر — حط الجديد في Target');
+  });
+  content.querySelectorAll('.ix-ev').forEach(cb => cb.addEventListener('change', () => {
+    const events = [...content.querySelectorAll('.ix-ev:checked')].map(x => x.value);
+    if (!events.length) { cb.checked = true; return toast('اختار حدث واحد على الأقل', 'bad'); }
+    run(null, () => post('/api/integrations/webhook', { events }), 'اتحفظ ✓');
+  }));
+}
+
+// ============================================================
 // التخزين: مكان حفظ المستندات (سحابة / كمبيوتر المكتب) + إعداد الجهاز ده
 // ============================================================
 async function renderStorageTab(content, settings, isAdmin, reload) {
@@ -196,6 +373,9 @@ export async function render(host) {
         <button class="settings-tab ${currentTab === 'whatsapp' ? 'active' : ''}" data-tab="whatsapp">
           <span>💬</span> رسايل واتساب
         </button>
+        <button class="settings-tab ${currentTab === 'integrations' ? 'active' : ''}" data-tab="integrations">
+          <span>🔗</span> الربط مع Target
+        </button>
         <button class="settings-tab ${currentTab === 'privacy' ? 'active' : ''}" data-tab="privacy">
           <span>🔒</span> الخصوصية
         </button>
@@ -248,6 +428,10 @@ async function loadTab(host, tab, isAdmin) {
     }
     else if (tab === 'whatsapp') {
       renderWhatsAppTab(content, settings, isAdmin, () => loadTab(host, 'whatsapp', isAdmin));
+      return;
+    }
+    else if (tab === 'integrations') {
+      await renderIntegrationsTab(content, isAdmin, () => loadTab(host, 'integrations', isAdmin));
       return;
     }
     else if (tab === 'privacy') {

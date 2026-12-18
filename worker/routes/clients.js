@@ -13,6 +13,8 @@ import {
 } from './client-portal.js';
 import { createNotification } from './notifications.js';
 import { requireLimit } from '../middleware/feature-gate.js';
+import { afterResponse } from '../lib/push-queue.js';
+import { pushNewClient } from '../services/target-sync.js';
 
 export const routes = [
   { method: 'GET',    path: '/api/clients',                     handler: list },
@@ -122,6 +124,10 @@ async function create({ request, env, authUser, officeId }) {
     referenceType: 'client',
     referenceId: r.meta.last_row_id,
   });
+
+  // الربط مع Target: الموكل الجديد بيتبعت هناك بعد ما الرد يرجع (لو المالك مفعّل الربط)
+  const newId = r.meta.last_row_id;
+  afterResponse(() => pushNewClient(env, officeId, newId));
 
   return ok(env, { id: r.meta.last_row_id }, 201);
 }
