@@ -45,6 +45,7 @@ export const routes = [
   { method: 'GET',   path: `${P}/team`,                               handler: listTeam },
   { method: 'POST',  path: `${P}/team`,                               handler: createMember },
   { method: 'PATCH', path: /^\/api\/superadmin\/team\/(\d+)$/,        handler: updateMember },
+  { method: 'POST',  path: /^\/api\/superadmin\/team\/(\d+)\/reassign$/, handler: reassignAll },
   { method: 'GET',   path: `${P}/team/agents`,                        handler: listAgents },
   { method: 'GET',   path: `${P}/team/performance`,                   handler: performance },
   { method: 'GET',   path: `${P}/crm`,                                handler: crmList },
@@ -159,6 +160,32 @@ async function updateMember({ request, env, params, superAdmin }) {
 }
 
 // أسماء الفريق (لقوايم التوزيع والفلاتر) — من غير صلاحيات ولا إيميلات
+// نقل كل عملاء ومهام موظف (غايب/سايب الشغل) لموظف تاني، أو تحريرهم من غير مسؤول
+async function reassignAll({ request, env, params, superAdmin }) {
+  const from = toInt(params[0]);
+  const b = await safeJson(request);
+  if (!from || !b) return fail(env, 'بيانات ناقصة', 400);
+  const to = b.to === null || b.to === undefined || b.to === '' ? null : toInt(b.to);
+  if (to !== null) {
+    if (to === from) return fail(env, 'اختار موظف تاني', 400);
+    const ag = await env.DB.prepare('SELECT id FROM super_admins WHERE id = ? AND (active = 1 OR active IS NULL)').bind(to).first();
+    if (!ag) return fail(env, 'الموظف مش موجود أو موقوف', 400);
+  }
+  const offices = await env.DB.prepare('SELECT COUNT(*) AS c FROM office_followup WHERE assigned_to = ?').bind(from).first();
+  const tasks = await env.DB.prepare(`SELECT COUNT(*) AS c FROM sa_tasks WHERE assigned_to = ? AND status = 'open'`).bind(from).first();
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE office_followup SET assigned_to = ?, updated_at = datetime('now') WHERE assigned_to = ?`).bind(to, from),
+    to === null
+      ? env.DB.prepare(`UPDATE sa_tasks SET status = 'cancelled', done_at = datetime('now') WHERE assigned_to = ? AND status = 'open'`).bind(from)
+      : env.DB.prepare(`UPDATE sa_tasks SET assigned_to = ? WHERE assigned_to = ? AND status = 'open'`).bind(to, from),
+  ]);
+  await audit(env, {
+    action: 'sa_reassign', entity: 'super_admin', entity_id: from, request,
+    metadata: { by: superAdmin.admin_id, from, to, offices: offices?.c || 0, tasks: tasks?.c || 0 },
+  });
+  return ok(env, { offices: offices?.c || 0, tasks: tasks?.c || 0 });
+}
+
 async function listAgents({ env }) {
   const { results } = await env.DB.prepare(
     `SELECT id, full_name, job_title, role FROM super_admins WHERE active = 1 OR active IS NULL ORDER BY (role = 'owner') DESC, full_name`

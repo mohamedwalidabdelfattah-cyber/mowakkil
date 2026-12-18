@@ -150,6 +150,15 @@ const LISTS = [
 ];
 const PROFILE_TTL = 24 * 60 * 60 * 1000;
 
+// الأجهزة الضعيفة أو النت البطيء/وضع توفير البيانات: التحميل المسبق بيبقى أخف بكتير
+// (كان بيحمّل لحد 650 ملف قضية وموكل ومهمة مرة في اليوم، وده اللي كان بيعلّق الموبايلات الضعيفة)
+function lightDevice() {
+  const c = navigator.connection;
+  return !!(c?.saveData || /(^|-)2g$/.test(c?.effectiveType || '') || (navigator.deviceMemory && navigator.deviceMemory <= 2)
+    || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4));
+}
+const whenIdle = (fn) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 10000 }) : setTimeout(fn, 200));
+
 // صلاحيات المستخدم (من access.js — بنقراها من التخزين مباشرة عشان منعملش import دايري مع api.js)
 // عشان منطلبش قوايم الدور ده ممنوع منها (السيرفر كان بيرفضها بـ 403 على الفاضي)
 // (نفس قواعد السيرفر في worker/lib/permissions.js لطلبات العرض)
@@ -209,10 +218,11 @@ export async function prefetchAll(fetchJson, { force = false } = {}) {
     // ملفات القضايا والموكلين والمهام — مرة في اليوم عشان منتقلش على السيرفر
     const last = await meta.get('profiles_at');
     if (force || !last || now - last > PROFILE_TTL) {
-      const cases = (await listOf('/api/cases')).slice(0, 200).map(c => `/api/cases/${c.id}/profile`);
-      const clients = (await listOf('/api/clients')).slice(0, 300).map(c => `/api/clients/${c.id}/profile`);
-      const tasks = (await listOf('/api/tasks')).filter(t => t.status !== 'منجزة').slice(0, 150).map(t => `/api/tasks/${t.id}/profile`);
-      await pool([...cases, ...clients, ...tasks].filter(allowed), 3, p => fetchJson(p, { skipCache: true, silent: true }));
+      const k = lightDevice() ? 0.2 : 1; // الجهاز الضعيف: أحدث 40 قضية و60 موكل و30 مهمة بس
+      const cases = (await listOf('/api/cases')).slice(0, 200 * k).map(c => `/api/cases/${c.id}/profile`);
+      const clients = (await listOf('/api/clients')).slice(0, 300 * k).map(c => `/api/clients/${c.id}/profile`);
+      const tasks = (await listOf('/api/tasks')).filter(t => t.status !== 'منجزة').slice(0, 150 * k).map(t => `/api/tasks/${t.id}/profile`);
+      await pool([...cases, ...clients, ...tasks].filter(allowed), lightDevice() ? 1 : 3, p => fetchJson(p, { skipCache: true, silent: true }));
       await meta.set('profiles_at', Date.now());
     }
     await meta.set('last_sync', Date.now());
@@ -534,6 +544,7 @@ export function startOffline(fetchJson) {
     const later = () => prefetchAll(fetchJson);
     setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(later, { timeout: 10000 }) : later()), 8000);
   });
-  setInterval(() => { if (navigator.onLine) prefetchAll(fetchJson); }, 15 * 60 * 1000);
+  // كل 15 دقيقة، بس لما الأبلكيشن قدام المستخدم والجهاز فاضي (مش وهو بيكتب أو بيقلّب)
+  setInterval(() => { if (navigator.onLine && !document.hidden) whenIdle(() => prefetchAll(fetchJson)); }, 15 * 60 * 1000);
   updateBanner();
 }

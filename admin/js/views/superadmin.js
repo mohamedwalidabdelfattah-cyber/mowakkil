@@ -11,6 +11,13 @@ import { mountSources } from './sa-sources.js';
 import { mountAlerts } from './sa-alerts.js';
 import { mountLaws } from './sa-laws.js';
 import { mountSubscriptions } from './sa-subscriptions.js';
+import { mountNotify } from './sa-notify.js';
+import { mountLeads } from './sa-leads.js';
+import { mountChat, startChatBadgePolling } from './sa-chat.js';
+import { mountPlans } from './sa-plans.js';
+import { mountBroadcast } from './sa-broadcast.js';
+import { mountRevenue } from './sa-revenue.js';
+import { mountOverviewExtras, mountUsers, mountAudit, mountSettings, installPalette } from './sa-insights.js';
 import { toExcel } from '../exporter.js';
 import { contactButtons } from '../dial.js';
 
@@ -20,19 +27,41 @@ const COUNTRY_BADGE = { SA: '🇸🇦 السعودية', EG: '🇪🇬 مصر' }
 let currentOfficeId = null;
 let currentPRStatus = 'pending';
 
-const SA_TABS = [
-  ['work', '📞 شغلي'],
-  ['crm', '🎯 العملاء والمكالمات'],
-  ['team', '👥 الفريق'],
-  ['offices', '🏢 المكاتب'],
-  ['subs', '💎 الاشتراكات'],
-  ['followup', '📣 متابعة التجربة'],
-  ['payments', '💳 طلبات الدفع'],
-  ['sources', '📊 مصادر التسجيل'],
-  ['ai', '🤖 الذكاء الاصطناعي'],
-  ['laws', '📚 القوانين'],
-  ['alerts', '🚨 التنبيهات'],
+// القايمة الجانبية: مجموعات، وكل قسم له رابط خاص (#/offices …) وعنوان ووصف
+const SA_NAV = [
+  ['الرئيسية', [
+    ['overview', '🏠', 'نظرة عامة', 'أرقام المنصة وأهم اللي محتاج تدخّل'],
+    ['work', '📞', 'شغلي', 'مهامك ومتابعاتك النهارده'],
+    ['chat', '💬', 'شات الفريق', 'محادثات جماعية وخاصة مع زمايلك'],
+    ['leads', '📥', 'عملاء محتملين', 'استورد من Excel ووزّع على الفريق'],
+    ['notify', '🔔', 'الإشعارات', 'إشعارات جهازك وإعدادات التنبيهات'],
+  ]],
+  ['المبيعات والعملاء', [
+    ['crm', '🎯', 'العملاء والمكالمات', 'عملاء محتملين، مكالمات ونتايجها'],
+    ['followup', '📣', 'متابعة التجربة', 'المكاتب في الفترة التجريبية ورسايل المتابعة'],
+    ['sources', '📊', 'مصادر التسجيل', 'العملاء بييجوا منين'],
+    ['broadcast', '📣', 'رسالة جماعية', 'إشعار لكل المكاتب أو فئة منهم'],
+    ['team', '👥', 'الفريق', 'موظفين المبيعات وصلاحياتهم ونشاطهم'],
+  ]],
+  ['المكاتب والإيرادات', [
+    ['offices', '🏢', 'المكاتب', 'كل المكاتب المسجلة: بحث، فلاتر، وتحكم كامل'],
+    ['users', '👤', 'المستخدمين', 'ابحث في مستخدمين كل المكاتب وغيّر كلمات السر'],
+    ['subs', '💎', 'الاشتراكات', 'الباقات والتجديدات والمنتهية'],
+    ['plans', '💲', 'الباقات والأسعار', 'تعديل أسعار الباقات (شهري/سنوي، مصر/السعودية)'],
+    ['revenue', '💰', 'الإيرادات', 'إيرادات بالشهر والباقة وطريقة الدفع + تصدير'],
+    ['payments', '💳', 'طلبات الدفع', 'مراجعة التحويلات وتفعيل الاشتراكات'],
+  ]],
+  ['النظام', [
+    ['ai', '🤖', 'الذكاء الاصطناعي', 'فحص النماذج وفهرسة القوانين'],
+    ['laws', '📚', 'القوانين', 'مكتبة المواد والمصادر القانونية'],
+    ['alerts', '🚨', 'التنبيهات', 'أعطال وتنبيهات آخر 24 ساعة'],
+    ['audit', '🧾', 'سجل العمليات', 'مين عمل إيه من اللوحة، وإمتى'],
+    ['settings', '⚙️', 'الإعدادات', 'التحويل البنكي وروابط وإعدادات المنصة'],
+  ]],
 ];
+const SA_TABS = SA_NAV.flatMap(([, items]) => items.map(([k, ic, label]) => [k, `${ic} ${label}`]));
+const SA_META = Object.fromEntries(SA_NAV.flatMap(([g, items]) => items.map(([k, ic, label, desc]) => [k, { ic, label, desc, group: g }])));
+SA_META.office = { ic: '🏢', label: 'تفاصيل المكتب', desc: 'بيانات المكتب والاشتراك والمستخدمين والمتابعة', group: 'المكاتب والإيرادات', nav: 'offices' };
 const SA_TAB_KEY = 'mowakkil_sa_tab';
 
 // ============================================================
@@ -44,9 +73,10 @@ const isOwner = () => ME.role === 'owner';
 
 // كل تاب ومين يشوفه (null = كل الفريق)
 const TAB_PERM = {
-  work: null, crm: null, offices: null,
+  overview: null, chat: null, leads: null, notify: null, work: null, crm: null, offices: null,
   followup: 'followup.send', team: 'team.monitor', payments: 'payments.view', subs: 'payments.view',
   sources: 'sources.view', ai: 'system.manage', laws: 'system.manage', alerts: 'system.manage',
+  users: 'users.reset_password', revenue: 'payments.approve', audit: 'owner', broadcast: 'owner', plans: 'owner', settings: 'system.manage',
 };
 
 export async function start(me) {
@@ -59,23 +89,39 @@ export async function start(me) {
 // ============================================================
 async function renderSABody() {
   const host = document.getElementById('sa-body');
+  const navItems = SA_NAV.map(([g, items]) => [g, items.filter(([k]) => !TAB_PERM[k] || can(TAB_PERM[k]))]).filter(([, items]) => items.length);
   host.innerHTML = `
-    <div class="app-top adm-top">
-      <h2>🎛️ إدارة مُوكِّل</h2>
-      <span class="adm-me">${esc(ME.name || '')} · ${isOwner() ? '👑 المالك' : '🧑‍💼 ' + esc(ME.job_title || 'فريق المبيعات')}</span>
-      <button class="btn btn-ghost adm-install-app" data-adm-install title="ثبّت لوحة الإدارة على موبايلك أو الكمبيوتر كتطبيق" hidden>📲 تنزيل التطبيق</button>
-      <button class="btn btn-ghost" data-action="sa-logout">خروج</button>
+    <div class="adm-shell">
+    <aside class="adm-side" id="adm-side" aria-label="القايمة الرئيسية">
+      <div class="adm-brand"><img src="/icons/icon-192.png" alt="" width="36" height="36"><div><b>مُوكِّل</b><span>لوحة الإدارة</span></div></div>
+      <nav class="adm-nav" role="navigation">
+        ${navItems.map(([g, items]) => `<div class="adm-nav-group">${g}</div>` + items.map(([k, ic, label]) => `<a class="adm-nav-link" href="#/${k}" data-sa-tab="${k}"><span class="adm-nav-ic">${ic}</span><span class="adm-nav-lb">${label}</span><span class="sa-tab-badge" data-badge="${k}" hidden></span></a>`).join('')).join('')}
+      </nav>
+      <div class="adm-side-foot">
+        <div class="adm-user"><span class="adm-avatar">${esc((ME.name || 'م').trim().charAt(0))}</span><div><b>${esc(ME.name || '')}</b><span>${isOwner() ? '👑 المالك' : '🧑‍💼 ' + esc(ME.job_title || 'فريق المبيعات')}</span></div></div>
+        <button class="btn btn-ghost btn-sm adm-install-app" data-adm-install title="ثبّت لوحة الإدارة على موبايلك أو الكمبيوتر كتطبيق" hidden>📲 تنزيل التطبيق</button>
+        <button class="btn btn-ghost btn-sm" data-action="sa-logout">🚪 خروج</button>
+      </div>
+    </aside>
+    <div class="adm-scrim" id="adm-scrim" hidden></div>
+    <div class="adm-main">
+      <header class="adm-topbar">
+        <button class="adm-burger" id="adm-burger" aria-label="فتح القايمة" aria-controls="adm-side" aria-expanded="false">☰</button>
+        <div class="adm-crumb"><span id="adm-crumb-group"></span><h2 id="adm-title"></h2><p id="adm-desc"></p></div>
+        <button class="adm-search-btn" id="adm-search" type="button" aria-label="بحث سريع">🔎 <span>بحث سريع</span><kbd>Ctrl K</kbd></button>
+      </header>
+      <div class="adm-content">
+
+    <!-- 🏠 نظرة عامة -->
+    <div class="sa-pane" data-pane="overview" hidden>
+      <div id="sa-stats" class="stats"></div>
+      <div id="sa-overview-extra" style="margin-top:14px"></div>
+      <div id="sa-pw-requests"></div>
+      <h3 class="adm-h3">اختصارات</h3>
+      <div class="adm-shortcuts">
+        ${navItems.flatMap(([, items]) => items).filter(([k]) => k !== 'overview').map(([k, ic, label, desc]) => `<a class="adm-shortcut" href="#/${k}"><span class="adm-nav-ic">${ic}</span><div><b>${label}</b><span>${desc}</span></div><span class="sa-tab-badge" data-badge="${k}" hidden></span></a>`).join('')}
+      </div>
     </div>
-
-    <div id="sa-stats" class="stats"></div>
-
-    <!-- 🔑 طلبات «نسيت كلمة السر» (بتظهر بس لو فيه طلبات) -->
-    <div id="sa-pw-requests"></div>
-
-    <!-- التابات: كل قسم لوحده بدل صفحة واحدة طويلة -->
-    <nav class="sa-tabs" role="tablist" aria-label="أقسام لوحة المسؤول">
-      ${SA_TABS.filter(([k]) => !TAB_PERM[k] || can(TAB_PERM[k])).map(([k, label]) => `<button class="sa-tab" role="tab" data-sa-tab="${k}" aria-selected="false">${label}<span class="sa-tab-badge" data-badge="${k}" hidden></span></button>`).join('')}
-    </nav>
 
     <!-- 🤖 أدوات الذكاء الاصطناعي -->
     <div class="card sa-pane" data-pane="ai" hidden>
@@ -95,10 +141,12 @@ async function renderSABody() {
     <div class="card sa-pane" data-pane="payments" hidden>
       <div class="section-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
         <h3 style="margin:0">💳 طلبات الدفع</h3>
+        ${isOwner() ? '<button type="button" class="btn btn-ghost btn-sm" id="sa-bank-settings">🏦 إعدادات التحويل البنكي (السعودية)</button>' : ''}
         <select id="sa-pr-status" class="select" style="max-width:180px">
           <option value="pending" selected>⏳ قيد المراجعة</option>
           <option value="approved">✅ مقبولة</option>
           <option value="rejected">❌ مرفوضة</option>
+          <option value="cancelled">↩️ العميل لغاها</option>
           <option value="all">الكل</option>
         </select>
       </div>
@@ -120,6 +168,19 @@ async function renderSABody() {
     <div class="card sa-pane" id="sa-alerts" data-pane="alerts" hidden></div>
     <div class="card sa-pane" id="sa-laws" data-pane="laws" hidden></div>
 
+    <div class="card sa-pane" id="sa-notify" data-pane="notify" hidden></div>
+    <div class="card sa-pane" id="sa-leads" data-pane="leads" hidden></div>
+    <div class="sa-pane adm-chat-pane" id="sa-chat" data-pane="chat" hidden></div>
+    <div class="card sa-pane" id="sa-plans" data-pane="plans" hidden></div>
+    <div class="card sa-pane" id="sa-broadcast" data-pane="broadcast" hidden></div>
+    <div class="card sa-pane" id="sa-revenue" data-pane="revenue" hidden></div>
+    <div class="card sa-pane" id="sa-users" data-pane="users" hidden></div>
+    <div class="card sa-pane" id="sa-audit" data-pane="audit" hidden></div>
+    <div class="card sa-pane" id="sa-settings" data-pane="settings" hidden></div>
+
+    <!-- 🏢 تفاصيل مكتب (صفحة كاملة) -->
+    <div class="sa-pane" data-pane="office" hidden><div id="sa-office-page"></div></div>
+
     <!-- 🏢 المكاتب -->
     <div class="card sa-pane" data-pane="offices" hidden>
       <div class="section-header" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
@@ -130,8 +191,8 @@ async function renderSABody() {
           <option value="starter">أساسية</option>
           <option value="pro">احترافية</option>
           <option value="plus">متقدمة</option>
-          <option value="lifetime_basic">تأسيس (مدى الحياة)</option>
-          <option value="lifetime_pro">متكامل (مدى الحياة)</option>
+          <option value="lifetime_basic">تأسيس (مدى الحياة · قديم)</option>
+          <option value="lifetime_pro">متكامل (مدى الحياة · قديم)</option>
         </select>
         <select id="sa-filter-country" class="select" style="max-width:150px" aria-label="الدولة">
           <option value="">كل الدول</option>
@@ -148,6 +209,9 @@ async function renderSABody() {
         <button class="btn btn-ghost" data-action="sa-export" ${can('offices.export') ? '' : 'hidden'} style="margin-inline-start:auto" title="بيصدّر المكاتب اللي ظاهرة بالفلاتر الحالية">⬇️ تصدير للتليسيلز (Excel)</button>
       </div>
       <div id="sa-offices-list"></div>
+    </div>
+      </div>
+    </div>
     </div>
   `;
 
@@ -181,6 +245,8 @@ async function renderSABody() {
     loadOffices();
   });
 
+  host.querySelector('#sa-bank-settings')?.addEventListener('click', openBankSettings);
+
   host.querySelector('#sa-pr-status').addEventListener('change', (e) => {
     currentPRStatus = e.target.value;
     loadPaymentRequests();
@@ -188,6 +254,17 @@ async function renderSABody() {
 
   // كل تاب بيتحمّل أول مرة يتفتح بس
   const loaders = {
+    overview: () => mountOverviewExtras(host.querySelector('#sa-overview-extra'), { can }),
+    chat: () => mountChat(host.querySelector('#sa-chat')),
+    notify: () => mountNotify(host.querySelector('#sa-notify'), ME),
+    leads: () => mountLeads(host.querySelector('#sa-leads'), ME),
+    plans: () => mountPlans(host.querySelector('#sa-plans')),
+    broadcast: () => mountBroadcast(host.querySelector('#sa-broadcast')),
+    revenue: () => mountRevenue(host.querySelector('#sa-revenue')),
+    users: () => mountUsers(host.querySelector('#sa-users'), { resetAndShow }),
+    audit: () => mountAudit(host.querySelector('#sa-audit')),
+    settings: () => mountSettings(host.querySelector('#sa-settings'), { openBank: openBankSettings, isOwner: isOwner(), go: (k) => { location.hash = '#/' + k; } }),
+    office: () => { const id = Number((location.hash.match(/^#\/office\/(\d+)/) || [])[1]); if (id) renderOfficePage(id); else location.hash = '#/offices'; },
     work: () => mountWork(host.querySelector('#sa-work'), ME),
     crm: () => mountCrm(host.querySelector('#sa-crm'), ME),
     team: () => mountTeam(host.querySelector('#sa-team'), ME),
@@ -203,30 +280,55 @@ async function renderSABody() {
   const loaded = new Set();
   const allowed = (k) => loaders[k] && (!TAB_PERM[k] || can(TAB_PERM[k]));
   const openTab = (k) => {
-    if (!allowed(k)) k = 'work';
+    if (k !== 'overview' && !allowed(k)) k = 'overview';
+    const m = SA_META[k] || SA_META.overview;
+    host.querySelector('#adm-title').textContent = `${m.ic} ${m.label}`;
+    host.querySelector('#adm-desc').textContent = m.desc;
+    host.querySelector('#adm-crumb-group').textContent = m.group;
+    document.title = `${m.label} · إدارة مُوكِّل`;
+    window.__admCloseDrawer?.();
+    window.scrollTo({ top: 0 });
     host.querySelectorAll('[data-sa-tab]').forEach(b => {
-      const on = b.dataset.saTab === k;
+      const on = b.dataset.saTab === (SA_META[k]?.nav || k);
       b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on));
     });
     host.querySelectorAll('.sa-pane').forEach(p => { p.hidden = p.dataset.pane !== k; });
     try { localStorage.setItem(SA_TAB_KEY, k); } catch {}
-    if (!loaded.has(k)) { loaded.add(k); loaders[k](); }
+    if (k === 'office') loaders.office();
+    else if (!loaded.has(k)) { loaded.add(k); loaders[k](); }
   };
-  host.querySelectorAll('[data-sa-tab]').forEach(b => b.addEventListener('click', () => openTab(b.dataset.saTab)));
-  let last = 'work';
-  try { last = localStorage.getItem(SA_TAB_KEY) || 'work'; } catch {}
-  openTab(last);
+  // كل قسم ليه رابط (#/offices): زرار الرجوع بيشتغل، والرابط ينفع يتبعت ويتفتح على طول
+  const keyFromHash = () => (location.hash.match(/^#\/([a-z]+)/) || [])[1];
+  window.addEventListener('hashchange', () => openTab(keyFromHash() || 'overview'));
+  const side = host.querySelector('#adm-side'), scrim = host.querySelector('#adm-scrim'), burger = host.querySelector('#adm-burger');
+  const setDrawer = (open) => { side.classList.toggle('open', open); scrim.hidden = !open; burger.setAttribute('aria-expanded', String(open)); document.body.classList.toggle('adm-lock', open); };
+  burger.addEventListener('click', () => setDrawer(!side.classList.contains('open')));
+  scrim.addEventListener('click', () => setDrawer(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setDrawer(false); });
+  window.__admCloseDrawer = () => setDrawer(false);
+  const openPalette = installPalette({
+    sections: navItems.flatMap(([, items]) => items).map(([key, ic, label]) => ({ key, ic, label })),
+    go: (k) => { location.hash = '#/' + k; },
+    openOffice: (id) => { location.hash = '#/office/' + id; },
+  });
+  host.querySelector('#adm-search').addEventListener('click', openPalette);
+  let first = keyFromHash();
+  if (!first) { try { first = localStorage.getItem(SA_TAB_KEY); } catch {} }
+  if (!first || !allowed(first) && first !== 'overview') first = 'overview';
+  if (!location.hash.startsWith('#/' + first)) history.replaceState(null, '', '#/' + first);
+  openTab(first);
   // أي تاب تاني ممكن يطلب فتح المكتب
   document.addEventListener('adm-open-office', (e) => openOfficeModal(Number(e.detail)));
 
   if (can('sources.view')) loadStats(); else document.getElementById('sa-stats').remove();
   loadTabBadges(host);
+  startChatBadgePolling();
   if (can('users.reset_password')) loadPasswordRequests();
 }
 
 // أرقام صغيرة على التابات: كام مكتب مستني رسالة النهارده، وكام طلب دفع مستني مراجعة
 async function loadTabBadges(host) {
-  const set = (k, n) => { const el = host.querySelector(`[data-badge="${k}"]`); if (el) { el.textContent = n; el.hidden = !n; } };
+  const set = (k, n) => host.querySelectorAll(`[data-badge="${k}"]`).forEach(el => { el.textContent = n; el.hidden = !n; });
   saApiJson('/api/superadmin/work/tasks?due=today').then(d => set('work', (d.rows || []).length)).catch(() => {});
   if (can('followup.send')) saApiJson('/api/superadmin/followups').then(d => set('followup', d.due_today || 0)).catch(() => {});
   if (can('payments.view')) saApiJson('/api/superadmin/payment-requests?status=pending').then(l => set('payments', (l || []).length)).catch(() => {});
@@ -300,9 +402,9 @@ async function loadStats() {
     el.innerHTML = `
       <div class="stat"><div class="l">🏢 المكاتب</div><div class="n primary">${s.total_offices}</div></div>
       <div class="stat"><div class="l">👥 المستخدمين</div><div class="n">${s.total_users}</div></div>
-      <div class="stat"><div class="l">✅ اشتراكات نشطة</div><div class="n success">${s.by_status.active || 0}</div></div>
+      <div class="stat"><div class="l">✅ اشتراكات نشطة</div><div class="n success">${s.by_status.active || 0}</div>${s.by_period ? `<div class="meta" style="font-size:11.5px">📅 ${s.by_period.monthly || 0} شهري · 🗓️ ${s.by_period.yearly || 0} سنوي · ♾️ ${s.by_period.lifetime || 0} مدى الحياة</div>` : ''}</div>
       <div class="stat"><div class="l">🎁 تجارب</div><div class="n warning">${s.by_status.trial || 0}</div></div>
-      <div class="stat"><div class="l">💰 MRR (شهري)</div><div class="n">${fmtMoney(s.mrr_egp)} ج</div></div>
+      <div class="stat" title="الشهري بسعره، والسنوي بسعر السنة ÷ 12، ومدى الحياة مش محسوب"><div class="l">💰 MRR (شهري)</div><div class="n">${fmtMoney(s.mrr_egp)} ج</div></div>
       <div class="stat"><div class="l">📈 ARR (سنوي)</div><div class="n success">${fmtMoney(s.arr_egp)} ج</div></div>
     `;
   } catch (e) {
@@ -329,11 +431,12 @@ async function loadPaymentRequests() {
       starter: 'الأساسية', pro: 'الاحترافية', plus: 'المتقدمة',
       lifetime_basic: 'تأسيس (مدى الحياة)', lifetime_pro: 'متكامل (مدى الحياة)'
     };
-    const methodNames = { vodafone_cash: '📱 فودافون كاش', instapay: '⚡ إنستاباي' };
+    const methodNames = { vodafone_cash: '📱 فودافون كاش', instapay: '⚡ إنستاباي', bank_transfer: '🏦 تحويل بنكي دولي' };
     const statusLabels = {
       pending:  { label: '⏳ قيد المراجعة', cls: 'trial' },
       approved: { label: '✅ مقبول',       cls: 'active' },
       rejected: { label: '❌ مرفوض',       cls: 'suspended' },
+      cancelled: { label: '↩️ العميل لغاه', cls: 'expired' },
     };
 
     el.innerHTML = list.map(r => {
@@ -344,7 +447,7 @@ async function loadPaymentRequests() {
             <span class="name">${esc(r.office_name_ar || r.office_name || 'مكتب #' + r.office_id)}</span>
             <span class="badge ${st.cls}">${st.label}</span>
           </div>
-          <div class="meta">💎 ${planNames[r.plan] || r.plan} · 💰 ${fmtMoney(r.amount_egp)} ج</div>
+          <div class="meta">💎 ${planNames[r.plan] || r.plan}${r.period === 'yearly' ? ' (سنوي)' : ''} · 💰 ${fmtMoney(r.amount_egp)} ${r.currency === 'SAR' ? 'ر.س' : 'ج'}</div>
           <div class="meta" style="font-size:12.5px">
             ${methodNames[r.method] || r.method} · 📱 ${esc(r.sender_phone || '—')} · 📅 ${esc(fmtDate(r.created_at))}
           </div>
@@ -358,6 +461,71 @@ async function loadPaymentRequests() {
 
   } catch (e) {
     el.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+  }
+}
+
+// ============================================================
+// إعدادات التحويل البنكي الدولي (للمالك): بيانات الحساب اللي بتظهر للمكاتب السعودية في صفحة الدفع
+// ============================================================
+async function openBankSettings() {
+  document.getElementById('sa-bank-modal')?.remove();
+  const modal = document.createElement('div');
+  modal.id = 'sa-bank-modal';
+  modal.className = 'modal-overlay show';
+  modal.innerHTML = `
+    <div class="modal-card" style="max-width:480px">
+      <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <h3 style="margin:0">🏦 التحويل البنكي الدولي</h3>
+        <button class="icon-btn" data-action="close">✕</button>
+      </div>
+      <div id="sa-bank-content"><div class="skeleton"></div><div class="skeleton"></div></div>
+    </div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal || e.target.closest('[data-action="close"]')) modal.remove();
+  });
+
+  const field = (id, label, value, ph, ltr = true) => `
+    <div class="form-row" style="margin-bottom:12px">
+      <label class="label" for="${id}">${label}</label>
+      <input id="${id}" class="input" type="text" value="${esc(value || '')}" placeholder="${ph}" ${ltr ? 'dir="ltr"' : ''}>
+    </div>`;
+
+  try {
+    const d = await saApiJson('/api/superadmin/payment-settings');
+    const t = d.bank_transfer || {};
+    document.getElementById('sa-bank-content').innerHTML = `
+      <p class="meta" style="margin:0 0 14px;font-size:13px">البيانات دي بتظهر للمكاتب السعودية في صفحة الدفع. العميل بيحوّل بالريال ويكتب رقم العملية، وإنت بتوافق من «طلبات الدفع».</p>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:14px;font-weight:700">
+        <input type="checkbox" id="bt-enabled" ${t.enabled ? 'checked' : ''}> تشغيل التحويل البنكي للمكاتب السعودية
+      </label>
+      ${field('bt-beneficiary', 'اسم المستفيد (زي ما هو في البنك) *', t.beneficiary, 'Mohamed ...')}
+      ${field('bt-bank', 'اسم البنك', t.bank_name, 'Mashreq Bank - Egypt')}
+      ${field('bt-iban', 'رقم IBAN *', t.iban, 'EG..')}
+      ${field('bt-swift', 'كود SWIFT', t.swift, 'XXXXEGCX')}
+      <div class="meta" id="bt-live" style="margin:6px 0 14px;font-size:12.5px">الحالة دلوقتي: ${d.live?.enabled ? '🟢 شغال وظاهر للعملاء' : '⚪ مقفول (العميل السعودي بيشوف الواتساب)'}</div>
+      <button type="button" class="btn btn-primary btn-block" id="bt-save">💾 حفظ</button>`;
+
+    document.getElementById('bt-save').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        const r = await saApiJson('/api/superadmin/payment-settings', {
+          method: 'PUT',
+          body: JSON.stringify({ bank_transfer: {
+            enabled: document.getElementById('bt-enabled').checked,
+            beneficiary: document.getElementById('bt-beneficiary').value,
+            bank_name: document.getElementById('bt-bank').value,
+            iban: document.getElementById('bt-iban').value,
+            swift: document.getElementById('bt-swift').value,
+          } }),
+        });
+        toast(r.live?.enabled ? '✅ اتحفظ — التحويل البنكي شغال للمكاتب السعودية' : '✅ اتحفظ — التحويل البنكي مقفول', 'ok');
+        modal.remove();
+      } catch (err) { toast(err.message, 'bad'); btn.disabled = false; }
+    });
+  } catch (e) {
+    document.getElementById('sa-bank-content').innerHTML = `<div class="empty">${esc(e.message)}</div>`;
   }
 }
 
@@ -393,8 +561,8 @@ async function openPRModal(prId) {
       starter: 'الأساسية', pro: 'الاحترافية', plus: 'المتقدمة',
       lifetime_basic: 'تأسيس (مدى الحياة)', lifetime_pro: 'متكامل (مدى الحياة)'
     };
-    const methodNames = { vodafone_cash: '📱 فودافون كاش', instapay: '⚡ إنستاباي' };
-    const statusLabels = { pending: '⏳ قيد المراجعة', approved: '✅ مقبول', rejected: '❌ مرفوض' };
+    const methodNames = { vodafone_cash: '📱 فودافون كاش', instapay: '⚡ إنستاباي', bank_transfer: '🏦 تحويل بنكي دولي' };
+    const statusLabels = { pending: '⏳ قيد المراجعة', approved: '✅ مقبول', rejected: '❌ مرفوض', cancelled: '↩️ العميل لغاه' };
     const isPending = r.status === 'pending';
 
     document.getElementById('sa-pr-content').innerHTML = `
@@ -405,10 +573,10 @@ async function openPRModal(prId) {
 
       <div class="card" style="margin-bottom:16px;background:var(--gray-50)">
         <div style="display:flex;justify-content:space-between;margin-bottom:10px;font-size:14px">
-          <span>الباقة:</span><strong>${planNames[r.plan] || r.plan}</strong>
+          <span>الباقة:</span><strong>${planNames[r.plan] || r.plan} · ${r.period === 'yearly' ? '🗓️ سنوي' : '📅 شهري'}</strong>
         </div>
         <div style="display:flex;justify-content:space-between;margin-bottom:10px;font-size:14px">
-          <span>المبلغ:</span><strong style="color:var(--primary)">${fmtMoney(r.amount_egp)} ج</strong>
+          <span>المبلغ:</span><strong style="color:var(--primary)">${fmtMoney(r.amount_egp)} ${r.currency === 'SAR' ? 'ر.س' : 'ج'}</strong>
         </div>
         <div style="display:flex;justify-content:space-between;margin-bottom:10px;font-size:14px">
           <span>طريقة الدفع:</span><strong>${methodNames[r.method] || r.method}</strong>
@@ -428,7 +596,7 @@ async function openPRModal(prId) {
       ${isPending && can('payments.approve') ? `
         <div style="display:flex;flex-direction:column;gap:8px">
           <label class="label">مدة الاشتراك بعد الموافقة (يوم)</label>
-          <input id="sa-pr-days" class="input" type="number" value="30" min="1" max="365">
+          <input id="sa-pr-days" class="input" type="number" value="${r.period === 'yearly' ? 365 : 30}" min="1" max="400">
           <button class="btn btn-primary btn-block" data-action="approve" style="margin-top:8px">✅ موافقة وتفعيل الاشتراك</button>
           <label class="label" style="margin-top:8px">سبب الرفض (لو هترفض)</label>
           <input id="sa-pr-reason" class="input" type="text" placeholder="مثلاً: لم يصل المبلغ">
@@ -445,7 +613,7 @@ async function openPRModal(prId) {
 
     if (isPending && can('payments.approve')) {
       modal.querySelector('[data-action="approve"]').addEventListener('click', async () => {
-        const days = Number(document.getElementById('sa-pr-days').value) || 30;
+        const days = Number(document.getElementById('sa-pr-days').value) || (r.period === 'yearly' ? 365 : 30);
         if (!confirm(`متأكد من الموافقة؟\nهيتم تفعيل الاشتراك لمدة ${days} يوم.`)) return;
         try {
           await saApiJson(`/api/superadmin/payment-requests/${prId}/approve`, {
@@ -626,29 +794,15 @@ async function exportOfficesXlsx(btn) {
 // ============================================================
 // Office Modal
 // ============================================================
-async function openOfficeModal(officeId) {
+// تفاصيل المكتب بقت صفحة كاملة ليها رابط (#/office/123) بدل نافذة صغيرة
+function openOfficeModal(officeId) { location.hash = '#/office/' + officeId; }
+
+async function renderOfficePage(officeId) {
   currentOfficeId = officeId;
-  document.getElementById('sa-office-modal')?.remove();
-
-  const modal = document.createElement('div');
-  modal.id = 'sa-office-modal';
-  modal.className = 'modal-overlay show';
-  modal.innerHTML = `
-    <div class="modal-card" style="max-width:520px">
-      <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-        <h3 style="margin:0">🏢 تفاصيل المكتب</h3>
-        <button class="icon-btn" data-action="close">✕</button>
-      </div>
-      <div id="sa-office-content"><div class="skeleton"></div><div class="skeleton"></div></div>
-    </div>
-  `;
-  document.body.appendChild(modal);
-
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal || e.target.closest('[data-action="close"]')) {
-      modal.remove();
-    }
-  });
+  const modal = document.getElementById('sa-office-page');
+  modal.innerHTML = '<div id="sa-office-content"><div class="skeleton"></div><div class="skeleton"></div></div>';
+  const leave = () => { location.hash = '#/offices'; };
+  const refreshLists = () => Promise.all([can('sources.view') && loadStats(), loadOffices()]);
 
   try {
     const data = await saApiJson(`/api/superadmin/offices/${officeId}`);
@@ -662,9 +816,13 @@ async function openOfficeModal(officeId) {
 
 
     document.getElementById('sa-office-content').innerHTML = `
-      <div style="text-align:center;padding:8px 0 16px;border-bottom:1px solid var(--border-soft);margin-bottom:16px">
-        <div style="font-size:20px;font-weight:800">${esc(office.name_ar || office.name)}</div>
-        <div style="font-size:12.5px;color:var(--text-soft);margin-top:4px">ID: ${office.id} · اتعمل: ${esc(fmtDate(office.created_at))}</div>
+      <a class="adm-back" href="#/offices">← كل المكاتب</a>
+      <div class="adm-office-head">
+        <div>
+          <h3>${esc(office.name_ar || office.name)}</h3>
+          <div class="adm-office-sub">رقم ${office.id} · اتسجّل ${esc(fmtDate(office.created_at))}${office.country ? ' · ' + esc(COUNTRY_BADGE[office.country] || office.country) : ''}</div>
+        </div>
+        <span class="badge">${esc(statusLabels[sub?.status] || '')}</span>
       </div>
 
       <div class="stats" style="margin-bottom:16px">
@@ -672,6 +830,8 @@ async function openOfficeModal(officeId) {
         <div class="stat"><div class="l">📁 قضايا</div><div class="n">${office.cases_count}</div></div>
         <div class="stat"><div class="l">👤 موكلين</div><div class="n">${office.clients_count}</div></div>
       </div>
+
+      <div class="adm-office-grid"><div class="adm-col">
 
       ${office.owner_name || office.owner_phone || office.owner_email ? `
         <div class="card" style="margin-bottom:12px;background:var(--gray-50)">
@@ -708,14 +868,20 @@ async function openOfficeModal(officeId) {
         <div id="sa-office-history" style="font-size:13px;color:var(--text-soft)">جاري التحميل…</div>
       </div>
 
+      </div><div class="adm-col">
       ${can('offices.manage') ? `
+      <div class="card" style="margin-bottom:12px"><h4 style="margin:0 0 12px;font-size:14px">🎛️ التحكم في الاشتراك</h4>
       <label class="label">🎛️ تغيير الباقة</label>
       <select id="sa-plan-select" class="select">
-        <option value="starter" ${sub?.plan === 'starter' ? 'selected' : ''}>الأساسية (199 ج/شهر)</option>
-        <option value="pro" ${sub?.plan === 'pro' ? 'selected' : ''}>الاحترافية (399 ج/شهر)</option>
-        <option value="plus" ${sub?.plan === 'plus' ? 'selected' : ''}>المتقدمة (799 ج/شهر)</option>
-        <option value="lifetime_basic" ${sub?.plan === 'lifetime_basic' ? 'selected' : ''}>التأسيس (مدى الحياة - 4999 ج)</option>
-        <option value="lifetime_pro" ${sub?.plan === 'lifetime_pro' ? 'selected' : ''}>المكتب المتكامل (مدى الحياة - 9999 ج)</option>
+        <option value="starter" ${sub?.plan === 'starter' ? 'selected' : ''}>الأساسية</option>
+        <option value="pro" ${sub?.plan === 'pro' ? 'selected' : ''}>الاحترافية</option>
+        <option value="plus" ${sub?.plan === 'plus' ? 'selected' : ''}>المتقدمة</option>
+        ${/^lifetime_/.test(sub?.plan || '') ? `<option value="${sub.plan}" selected>${sub.plan === 'lifetime_pro' ? 'المكتب المتكامل' : 'التأسيس'} (مدى الحياة · مشترك قديم)</option>` : ''}
+      </select>
+      <label class="label" style="margin-top:8px">🗓️ مدة الاشتراك</label>
+      <select id="sa-plan-days" class="select">
+        <option value="30">شهري (30 يوم)</option>
+        <option value="365">سنوي (365 يوم)</option>
       </select>
 
       <button class="btn btn-primary btn-block" style="margin-top:12px" data-action="change-plan">
@@ -727,7 +893,7 @@ async function openOfficeModal(officeId) {
         <button class="btn btn-ghost" data-action="extend" data-days="30">+30 يوم</button>
         <button class="btn btn-ghost" data-action="suspend" style="color:var(--danger)">⛔ إيقاف</button>
         <button class="btn btn-ghost" data-action="activate" style="color:var(--success)">✅ تفعيل</button>
-      </div>` : ''}
+      </div></div>` : ''}
 
       ${isOwner() ? `
       <button class="btn btn-ghost btn-block" data-action="delete-office" style="color:var(--danger);margin-top:8px;border-color:var(--danger)">
@@ -747,26 +913,24 @@ async function openOfficeModal(officeId) {
           </div>
         </details>
       ` : ''}
+      </div></div>
     `;
 
     loadOfficeUsers(officeId);
     loadOfficeHistory(officeId);
 
-    modal.querySelector('[data-action="goto-subs"]')?.addEventListener('click', () => {
-      modal.remove();
-      document.querySelector('[data-sa-tab="subs"]')?.click();
-    });
+    modal.querySelector('[data-action="goto-subs"]')?.addEventListener('click', () => { location.hash = '#/subs'; });
 
     modal.querySelector('[data-action="change-plan"]')?.addEventListener('click', async () => {
       const plan = document.getElementById('sa-plan-select').value;
       try {
         await saApiJson(`/api/superadmin/offices/${officeId}/change-plan`, {
           method: 'POST',
-          body: JSON.stringify({ plan, status: 'active', days: 30 }),
+          body: JSON.stringify({ plan, status: 'active', days: Number(document.getElementById('sa-plan-days')?.value) || 30 }),
         });
         toast('✅ تم تحديث الباقة', 'ok');
-        modal.remove();
-        await Promise.all([can('sources.view') && loadStats(), loadOffices()]);
+        await refreshLists();
+        renderOfficePage(officeId);
       } catch (e) { toast(e.message, 'bad'); }
     });
 
@@ -778,8 +942,7 @@ async function openOfficeModal(officeId) {
             body: JSON.stringify({ extend_days: Number(b.dataset.days) }),
           });
           toast(`✅ اتمدّد ${b.dataset.days} يوم`, 'ok');
-          modal.remove();
-          openOfficeModal(officeId);
+          renderOfficePage(officeId);
         } catch (e) { toast(e.message, 'bad'); }
       });
     });
@@ -791,8 +954,8 @@ async function openOfficeModal(officeId) {
           body: JSON.stringify({ status: 'suspended' }),
         });
         toast('⛔ تم الإيقاف', 'ok');
-        modal.remove();
-        await Promise.all([can('sources.view') && loadStats(), loadOffices()]);
+        await refreshLists();
+        renderOfficePage(officeId);
       } catch (e) { toast(e.message, 'bad'); }
     });
 
@@ -803,8 +966,8 @@ async function openOfficeModal(officeId) {
           body: JSON.stringify({ status: 'active' }),
         });
         toast('✅ تم التفعيل', 'ok');
-        modal.remove();
-        await Promise.all([can('sources.view') && loadStats(), loadOffices()]);
+        await refreshLists();
+        renderOfficePage(officeId);
       } catch (e) { toast(e.message, 'bad'); }
     });
 
@@ -815,8 +978,8 @@ async function openOfficeModal(officeId) {
       try {
         await saApiJson(`/api/superadmin/offices/${officeId}`, { method: 'DELETE' });
         toast('🗑️ تم حذف المكتب', 'ok');
-        modal.remove();
-        await Promise.all([can('sources.view') && loadStats(), loadOffices()]);
+        leave();
+        await refreshLists();
       } catch (e) {
         toast(e.message, 'bad');
       }
@@ -845,8 +1008,21 @@ async function loadOfficeHistory(officeId) {
     box.innerHTML = `
       <div style="margin-bottom:6px">👤 المسؤول: <strong>${esc(fu.assigned_name || 'مش متوزّع')}</strong>
         ${fu.next_followup_at ? ` · 📅 المتابعة الجاية: <strong>${esc(fmtDate(fu.next_followup_at))}</strong>` : ''}</div>
+      <div class="adm-note">
+        <label class="label" for="sa-off-note">📝 ملاحظات داخلية (مش بتظهر للعميل)</label>
+        <textarea id="sa-off-note" class="input" rows="3" maxlength="1000" placeholder="مثلاً: طلب يكلمه بعد الظهر، مهتم بالباقة السنوية…">${esc(fu.note || '')}</textarea>
+        <button class="btn btn-ghost btn-sm" id="sa-off-note-save" type="button" style="margin-top:6px">💾 حفظ الملاحظة</button>
+      </div>
       ${open.length ? `<div style="margin-bottom:6px">📌 مهام مفتوحة: ${open.map(t => `${esc(d.kinds[t.kind] || t.kind)} (${esc(t.agent_name || '')} · ${esc(fmtDate(t.due_at))})`).join('، ')}</div>` : ''}
       ${items.length ? items.map(i => `<div style="padding:6px 0;border-top:1px solid var(--border-soft)">${i.html}<div style="font-size:11.5px">${esc(fmtDate(i.at))}</div></div>`).join('') : '<div>لسه مفيش تواصل متسجّل</div>'}`;
+    box.querySelector('#sa-off-note-save')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget; btn.disabled = true;
+      try {
+        await saApiJson(`/api/superadmin/followups/${officeId}`, { method: 'PATCH', body: JSON.stringify({ note: box.querySelector('#sa-off-note').value.trim() }) });
+        toast('✅ اتحفظت الملاحظة', 'ok');
+      } catch (e) { toast(e.message, 'bad'); }
+      btn.disabled = false;
+    });
   } catch (e) { box.textContent = e.message; }
 }
 // ============================================================

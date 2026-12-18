@@ -12,14 +12,12 @@ let plansData = [];
 
 // ✅ بيانات تجريبية للاختبار المحلي
 const MOCK_PLANS = [
-  { plan: 'starter', display_name: 'الأساسية', display_name_en: 'Starter', price_egp: 199, billing_type: 'monthly', features: { cases: true, clients: true, agenda: true, portal: true, finance: true, invoices: true, accounting: false }, limits: { max_users: 3, max_cases: -1, max_clients: -1, max_storage_mb: 500 } },
-  { plan: 'pro', display_name: 'الاحترافية', display_name_en: 'Pro', price_egp: 399, billing_type: 'monthly', features: { cases: true, clients: true, agenda: true, portal: true, finance: true, invoices: true, accounting: true, ai: true, advanced_reports: true }, limits: { max_users: 5, max_cases: -1, max_clients: -1, max_storage_mb: 2000, ai_monthly: 300 } },
-  { plan: 'plus', display_name: 'المتقدمة', display_name_en: 'Plus', price_egp: 799, billing_type: 'monthly', features: { cases: true, clients: true, agenda: true, portal: true, finance: true, invoices: true, accounting: true, finance_advanced: true, ai: true, advanced_reports: true, whatsapp: true, multi_office: true, api: true }, limits: { max_users: 20, max_cases: -1, max_clients: -1, max_storage_mb: 5000, ai_monthly: 1000 } },
-  { plan: 'lifetime_basic', display_name: 'التأسيس (مدى الحياة)', display_name_en: 'Lifetime Basic', price_egp: 4999, billing_type: 'lifetime', features: { cases: true, clients: true, agenda: true, portal: true, finance: true }, limits: { max_users: 3, max_cases: -1, max_clients: -1, max_storage_mb: 500 } },
-  { plan: 'lifetime_pro', display_name: 'المكتب المتكامل (مدى الحياة)', display_name_en: 'Lifetime Pro', price_egp: 9999, billing_type: 'lifetime', features: { cases: true, clients: true, agenda: true, portal: true, finance: true, invoices: true, accounting: true, finance_advanced: true, ai: true, advanced_reports: true, whatsapp: true, api: true }, limits: { max_users: 10, max_cases: -1, max_clients: -1, max_storage_mb: 2000, ai_monthly: 300 } },
+  { plan: 'starter', display_name: 'الأساسية', display_name_en: 'Starter', price_egp: 199, price_egp_year: 1990, price_sar_year: 1490, billing_type: 'monthly', features: { cases: true, clients: true, agenda: true, portal: true, finance: true, invoices: true, accounting: false }, limits: { max_users: 3, max_cases: -1, max_clients: -1, max_storage_mb: 500 } },
+  { plan: 'pro', display_name: 'الاحترافية', display_name_en: 'Pro', price_egp: 399, price_egp_year: 3990, price_sar_year: 2990, billing_type: 'monthly', features: { cases: true, clients: true, agenda: true, portal: true, finance: true, invoices: true, accounting: true, ai: true, advanced_reports: true }, limits: { max_users: 5, max_cases: -1, max_clients: -1, max_storage_mb: 2000, ai_monthly: 300 } },
+  { plan: 'plus', display_name: 'المتقدمة', display_name_en: 'Plus', price_egp: 799, price_egp_year: 7990, price_sar_year: 5990, billing_type: 'monthly', features: { cases: true, clients: true, agenda: true, portal: true, finance: true, invoices: true, accounting: true, finance_advanced: true, ai: true, advanced_reports: true, whatsapp: true, multi_office: true, api: true }, limits: { max_users: 20, max_cases: -1, max_clients: -1, max_storage_mb: 5000, ai_monthly: 1000 } },
 ];
 // السعر بالريال للتجربة المحلية (زي قاعدة البيانات الحية: migration 045)
-const MOCK_SAR = { free: 0, starter: 149, pro: 299, plus: 599, lifetime_basic: 3999, lifetime_pro: 7999 };
+const MOCK_SAR = { free: 0, starter: 149, pro: 299, plus: 599 };
 MOCK_PLANS.forEach(p => { p.price_sar = MOCK_SAR[p.plan] ?? null; });
 
 const I18N = {
@@ -43,15 +41,17 @@ const I18N = {
     },
     login: 'دخول',
     popular: 'الأكثر شعبية', subscribe: '🚀 اشترك الآن', subscribeFree: '🎁 ابدأ مجانًا',
-    perMonth: '/ شهر', forever: 'للأبد', once: 'مرة واحدة',
+    perMonth: '/ شهر', perYear: '/ سنة', forever: 'للأبد', once: 'مرة واحدة',
+    yearNote: (m, saved, cur) => `يعني ${m} ${cur} في الشهر · وفّرت ${saved} ${cur}`,
     featureLabels: { cases: 'إدارة القضايا', clients: 'إدارة الموكلين', agenda: 'الأجندة والجلسات', portal: 'بوابة الموكل', finance: 'الأتعاب والتحصيل والمصروفات وكشف الحساب', invoices: 'الفواتير والضرائب', accounting: 'المحاسبة الكاملة (قيود وقوائم مالية)', finance_advanced: 'أدوات المكاتب الكبيرة (فروع، موافقات، مرتبات، قفل الفترات)', ai: 'الذكاء الاصطناعي', advanced_reports: 'التقارير المتقدمة', whatsapp: 'تكامل واتساب', multi_office: 'مكاتب متعددة', api: 'API Access' },
     limitLabels: { max_users: 'المستخدمين', max_cases: 'القضايا', max_clients: 'الموكلين', max_storage_mb: 'التخزين', ai_monthly: 'طلبات الذكاء الاصطناعي / شهر' },
     faqs: [
       { q: 'إيه الفرق بين الباقات؟', a: 'الأساسية للمكاتب الصغيرة وفيها المحاسبة والفواتير، الاحترافية تضيف الذكاء الاصطناعي والتقارير المتقدمة، والمتقدمة للمكاتب الكبيرة.' },
       { q: 'أقدر أرقّي الباقة في أي وقت؟', a: 'أيوه، من صفحة "اشتراكي" جوه النظام، وهتتفعّل فورًا.' },
       { q: 'في تجربة مجانية؟', a: 'أيوه، 15 يوم تجربة كاملة على الباقة الاحترافية، بدون بطاقة بنكية.' },
-      { q: 'إيه طرق الدفع المتاحة؟', a: 'فودافون كاش وإنستاباي. تواصل معانا وبنساعدك.' },
-      { q: 'أقدر ألغي في أي وقت؟', a: 'أيوه، الاشتراك شهري وتقدر تلغيه في أي وقت.' },
+      { q: 'إيه طرق الدفع المتاحة؟', a: 'فودافون كاش وإنستاباي. تواصل معانا وبنساعدك.', sa: { q: 'ما طرق الدفع المتاحة؟', a: 'تحويل بنكي دولي بالريال من تطبيق أي بنك سعودي (الراجحي، الأهلي، الرياض، الإنماء وغيرها)، ونفعّل باقتك فور وصول التحويل.' } },
+      { q: 'الشهري ولا السنوي؟', a: 'السنوي بسعر 10 شهور بس، يعني بتوفّر شهرين كاملين. والشهري مناسب لو حابب تجرّب الأول.', sa: { q: 'شهري أم سنوي؟', a: 'الاشتراك السنوي بسعر 10 أشهر فقط، أي توفّر شهرين كاملين. والشهري مناسب إن أردت التجربة أولاً.' } },
+      { q: 'أقدر ألغي في أي وقت؟', a: 'أيوه، الاشتراك مش بيتجدد لوحده، فلو مش عايز تكمّل ما تجدّدش.' },
       { q: 'البيانات آمنة؟', a: 'أيوه، مشفّرة ومحفوظة على Cloudflare. محدش يقدر يوصل لبيانات مكتبك إلا إنت.' },
     ],
   },
@@ -75,15 +75,17 @@ const I18N = {
     },
     login: 'Login',
     popular: 'Most Popular', subscribe: '🚀 Subscribe', subscribeFree: '🎁 Start Free',
-    perMonth: '/ month', forever: 'forever', once: 'once',
+    perMonth: '/ month', perYear: '/ year', forever: 'forever', once: 'once',
+    yearNote: (m, saved, cur) => `${m} ${cur}/month · you save ${saved} ${cur}`,
     featureLabels: { cases: 'Case Management', clients: 'Client Management', agenda: 'Agenda & Sessions', portal: 'Client Portal', finance: 'Fees, collections & expenses', invoices: 'Invoices & Tax', accounting: 'Full accounting (journal & statements)', finance_advanced: 'Large-firm tools (branches, approvals, payroll, period lock)', ai: 'AI', advanced_reports: 'Advanced Reports', whatsapp: 'WhatsApp', multi_office: 'Multi Offices', api: 'API Access' },
     limitLabels: { max_users: 'Users', max_cases: 'Cases', max_clients: 'Clients', max_storage_mb: 'Storage', ai_monthly: 'AI requests / month' },
     faqs: [
       { q: 'What is the difference between plans?', a: 'Starter for small firms (with finance & invoices), Pro adds AI and advanced reports, Plus for large firms.' },
       { q: 'Can I upgrade anytime?', a: 'Yes, from the "My Subscription" page.' },
       { q: 'Is there a free trial?', a: 'Yes, 15 days free on Pro plan, no credit card.' },
-      { q: 'What payment methods?', a: 'Vodafone Cash and InstaPay.' },
-      { q: 'Can I cancel anytime?', a: 'Yes, subscriptions are monthly.' },
+      { q: 'What payment methods?', a: 'Vodafone Cash and InstaPay.', sa: { q: 'What payment methods?', a: 'International bank transfer in SAR from any Saudi bank app. We activate your plan as soon as the transfer arrives.' } },
+      { q: 'Monthly or yearly?', a: 'Yearly costs 10 months — you get 2 months free.' },
+      { q: 'Can I cancel anytime?', a: 'Yes. Plans never renew automatically.' },
       { q: 'Is our data safe?', a: 'Yes, encrypted on Cloudflare. Only you can access it.' },
     ],
   },
@@ -124,10 +126,16 @@ function applyLang(lang) {
 const SUPPORT_WA = '201013917789';
 let currentCountry = 'EG';
 const isSA = () => currentCountry === 'SA';
-function planPrice(p) {
-  const v = isSA() ? (p.price_sar ?? MOCK_SAR[p.plan]) : p.price_egp;
-  return v == null ? '—' : Number(v).toLocaleString('en-US');
-}
+const fmtN = (v) => (v == null ? '—' : Number(v).toLocaleString('en-US'));
+const monthlyRaw = (p) => (isSA() ? (p.price_sar ?? MOCK_SAR[p.plan]) : p.price_egp);
+// السنوي = 10 شهور (لو مش متسجّل في الجدول، نحسبه من الشهري)
+const yearlyRaw = (p) => {
+  const y = isSA() ? p.price_sar_year : p.price_egp_year;
+  const m = monthlyRaw(p);
+  return y ?? (m ? m * 10 : null);
+};
+const isYearly = () => currentBilling === 'yearly';
+function planPrice(p) { return fmtN(isYearly() ? yearlyRaw(p) : monthlyRaw(p)); }
 const curLabel = () => (isSA() ? (currentLang === 'ar' ? 'ر.س' : 'SAR') : 'EGP');
 
 function setupBillingToggle() {
@@ -165,7 +173,8 @@ function fmtStorage(mb) {
 function renderPlans() {
   const t = I18N[currentLang];
   const grid = document.getElementById('plans-grid');
-  const filteredPlans = plansData.filter(p => (p.billing_type || 'monthly') === currentBilling);
+  // السنوي: نفس الباقات الشهرية بسعر السنة
+  const filteredPlans = plansData.filter(p => (p.billing_type || 'monthly') === 'monthly' && !(isYearly() && p.plan === 'free'));
 
   if (!filteredPlans.length) {
     grid.innerHTML = '<div class="pricing-loading">الباقات دي مش متاحة حالياً</div>';
@@ -181,14 +190,13 @@ function renderPlans() {
     const features = Object.entries(p.features || {}).filter(([_, v]) => v === true).map(([k]) => t.featureLabels[k] || k);
     const limits = p.limits || {};
     const limitText = `👥 ${limits.max_users === -1 ? '∞' : limits.max_users} · 📁 ${limits.max_cases === -1 ? '∞' : limits.max_cases} · 👤 ${limits.max_clients === -1 ? '∞' : limits.max_clients} · 💾 ${fmtStorage(limits.max_storage_mb)}`;
-    let ctaUrl = isFree ? '/signup' : (isLoggedIn ? `/pay?plan=${p.plan}` : `/signup?plan=${p.plan}`);
-    // السعودية: التسجيل بالسعودية مختارة، والاشتراك (للمسجّل) من خلال واتساب الدعم لحد ما يتفعّل الدفع السعودي
-    if (isSA() && !isFree) {
-      const name = currentLang === 'ar' ? p.display_name : (p.display_name_en || p.display_name);
-      ctaUrl = isLoggedIn
-        ? `https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent(`مرحباً، حابب أشترك في باقة ${name} (${planPrice(p)} ر.س شامل الضريبة) لمكتبي في السعودية.`)}`
-        : `/signup?plan=${p.plan}&country=SA`;
-    }
+    const q = `plan=${p.plan}${isYearly() ? '&period=yearly' : ''}`;
+    // صفحة الدفع بتعرض الطريقة المناسبة لدولة المكتب (السعودية: تحويل بنكي بالريال، أو واتساب لو مقفول)
+    let ctaUrl = isFree ? '/signup' : (isLoggedIn ? `/pay?${q}` : `/signup?${q}`);
+    if (isSA() && !isFree && !isLoggedIn) ctaUrl = `/signup?${q}&country=SA`;
+    const yNote = isYearly() && !isFree && monthlyRaw(p)
+      ? `<div class="plan-vat-note" style="color:var(--success,#15803d);font-weight:700">${t.yearNote(fmtN(Math.round(yearlyRaw(p) / 12)), fmtN(monthlyRaw(p) * 12 - yearlyRaw(p)), curLabel())}</div>`
+      : '';
     const ctaText = isFree ? t.subscribeFree : t.subscribe;
 
     return `
@@ -206,8 +214,9 @@ function renderPlans() {
         }</div>
         <div class="plan-price-lg">
           <span class="plan-price-num-lg">${planPrice(p)}</span>
-          <span class="plan-price-cur-lg">${curLabel()}<br>${isFree ? t.forever : (isLifetime ? t.once : t.perMonth)}</span>
+          <span class="plan-price-cur-lg">${curLabel()}<br>${isFree ? t.forever : (isLifetime ? t.once : (isYearly() ? t.perYear : t.perMonth))}</span>
         </div>
+        ${yNote}
         ${isSA() && !isFree ? `<div class="plan-vat-note">${currentLang === 'ar' ? 'شامل ضريبة القيمة المضافة 15%' : 'Incl. 15% VAT'}</div>` : ''}
         <ul class="plan-features-lg">
           ${features.slice(0, 6).map(f => `<li>${f}</li>`).join('')}
@@ -222,7 +231,7 @@ function renderPlans() {
 function renderComparison() {
   const t = I18N[currentLang];
   const table = document.getElementById('comparison-table');
-  const plans = plansData.filter(p => (p.billing_type || 'monthly') === currentBilling);
+  const plans = plansData.filter(p => (p.billing_type || 'monthly') === 'monthly');
   if (!plans.length) return;
 
   const allFeatures = new Set();
@@ -241,5 +250,5 @@ function renderComparison() {
 function renderFaq() {
   const t = I18N[currentLang];
   const grid = document.getElementById('faq-grid');
-  grid.innerHTML = t.faqs.map(f => `<div class="faq-item"><h3 class="faq-q">${f.q}</h3><p class="faq-a">${f.a}</p></div>`).join('');
+  grid.innerHTML = t.faqs.map(f => (isSA() && f.sa) || f).map(f => `<div class="faq-item"><h3 class="faq-q">${f.q}</h3><p class="faq-a">${f.a}</p></div>`).join('');
 }

@@ -76,6 +76,12 @@ export function guardActions(root) {
     }
   };
   apply();
-  new MutationObserver(apply).observe(root, { childList: true, subtree: true });
+  if (root.dataset.guarded) return; // مراقب واحد بس لكل عنصر
+  root.dataset.guarded = '1';
+  // كان بيلف على كل الصفحة مع كل تغيير صغير في الشاشة (عشرات المرات في الثانية في الجداول الكبيرة)
+  // دلوقتي مرة واحدة لكل فريم مهما كان عدد التغييرات
+  let queued = false;
+  const schedule = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; apply(); }); };
+  new MutationObserver(schedule).observe(root, { childList: true, subtree: true });
   document.addEventListener('mowakkil:access-changed', apply);
 }

@@ -46,6 +46,8 @@ export function digestMessage(items) {
  */
 export async function pushDigest(env, { officeIds = null, now = new Date() } = {}) {
   if (!pushConfigured(env)) return { sent: 0, skipped: 'not-configured' };
+  // ملخص مهام الفريق على أجهزتهم (مرة في اليوم لكل موظف) — بس من الفحص الدوري مش من طلب عادي
+  if (!officeIds) { try { const { pushTeamDigest } = await import('./team-push.js'); await pushTeamDigest(env, { now }); } catch (e) { console.warn('team push failed', e.message); } }
   try {
     const top = await env.DB.prepare('SELECT MAX(id) AS m FROM notifications').first();
     const maxId = Number(top?.m || 0);

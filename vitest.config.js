@@ -22,6 +22,16 @@ export default defineWorkersConfig({
             JWT_SECRET: 'test-jwt-secret',
             SETUP_KEY: 'test-setup-key',
             ALLOWED_ORIGINS: 'https://x',
+            // Paddle (وضع تجربة وهمي — مش مفاتيح حقيقية) — tests/paddle.test.js
+            PADDLE_ENV: 'sandbox',
+            PADDLE_CLIENT_TOKEN: 'test_clienttoken123',
+            PADDLE_PRICES: JSON.stringify({ starter: 'pri_starter01', pro: 'pri_pro01', lifetime_pro: 'pri_lifepro01' }),
+            PADDLE_WEBHOOK_SECRET: 'pdl_ntfset_test_secret',
+            // تحويل بنكي دولي — بيانات وهمية للاختبار بس (tests/bank-transfer.test.js)
+            BANK_TRANSFER_NAME: 'Test Beneficiary',
+            BANK_TRANSFER_BANK: 'Test Bank',
+            BANK_TRANSFER_IBAN: 'EG00 0000 0000 0000 0000 0000 0000 0',
+            BANK_TRANSFER_SWIFT: 'testegcx',
             // مفاتيح VAPID للاختبارات بس (مولّدة عشوائي، مش مفاتيح الحقيقي) — tests/web-push.test.js
             VAPID_PUBLIC_KEY: 'BLPUa1uGRgaQaVsq3Sh7DiwPGLbkcdlgSzA0cmFY6LD57BcNYRRLNeCUYSCr-0krF2fvLRFmxMUK7ORisJxC4h8',
             VAPID_PRIVATE_KEY: 'hk_0nur7cS1ZJUdgstD903uEERY9ohX9hOolwfssYYk',

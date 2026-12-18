@@ -14,3 +14,22 @@ self.addEventListener('fetch', (e) => {
     return r;
   }).catch(() => caches.match(e.request)));
 });
+
+// إشعارات الجهاز (مهام الفريق وتنبيهات التجديد) — بتتعرض دايماً (الآيفون بيلغي الاشتراك لو الإشعار ماظهرش)
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { title: 'مُوكِّل', body: event.data?.text() || '' }; }
+  event.waitUntil(self.registration.showNotification(data.title || 'مُوكِّل', {
+    body: data.body || '', tag: data.tag || 'mowakkil-admin', renotify: true,
+    icon: '/icons/icon-192.png', lang: 'ar', dir: 'rtl', data: { link: data.link || '' },
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const link = event.notification.data?.link || '';
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) { try { await w.focus(); if (link) w.postMessage({ type: 'mowakkil-admin:go', link }); return; } catch {} }
+    await self.clients.openWindow('/' + link);
+  })());
+});

@@ -5,9 +5,9 @@ import { fetchSubscription, fetchPlans, apiJson } from '../api.js';
 import { esc, fmtMoney, fmtDate, toast, skeleton, empty } from '../ui.js';
 import { isSaudi } from '../country.js';
 
-// المكتب السعودي: السعر بالريال، والاشتراك من خلال واتساب الدعم لحد ما الدفع السعودي يتفعّل
-const SUPPORT_WA = '201013917789';
+// المكتب السعودي: السعر بالريال، وصفحة الدفع بتعرض له التحويل البنكي (أو واتساب لو مقفول)
 const planPrice = (plan) => (isSaudi() ? plan.price_sar : plan.price_egp);
+const planYear = (plan) => (isSaudi() ? plan.price_sar_year : plan.price_egp_year);
 
 function fmtStorage(mb) {
   if (mb === -1) return '∞';
@@ -35,7 +35,7 @@ export async function render(host) {
       </div>
 
       ${renderCurrentPlan(sub)}
-      ${renderPlansGrid(plans, sub.plan)}
+      ${renderPlansGrid(plans, sub.status === 'active' ? sub.plan : null)}
       ${renderUsage(sub)}
     `;
 
@@ -94,7 +94,7 @@ function renderCurrentPlan(sub) {
 
       ${sub.plan !== 'free' && !isLifetime ? `
         <div class="current-plan-actions">
-          <a href="/pay" class="btn btn-primary">💳 تجديد الاشتراك</a>
+          <a href="/pay?plan=${encodeURIComponent(sub.plan)}${sub.billing_period === 'yearly' ? '&period=yearly' : ''}" class="btn btn-primary">💳 تجديد الاشتراك</a>
         </div>
       ` : ''}
     </div>
@@ -147,6 +147,7 @@ function renderPlanCard(plan, currentPlan) {
         <span class="plan-price-num">${planPrice(plan) == null ? '—' : Number(planPrice(plan)).toLocaleString('en-US')}</span>
         <span class="plan-price-cur">${isSaudi() ? 'ر.س' : 'ج'} / ${isLifetime ? 'مرة واحدة' : 'شهر'}</span>
       </div>
+      ${!isLifetime && planYear(plan) ? `<div style="font-size:12.5px;color:#15803d;font-weight:700;margin:-4px 0 10px">أو ${Number(planYear(plan)).toLocaleString('en-US')} ${isSaudi() ? 'ر.س' : 'ج'} سنوياً (وفّر شهرين)</div>` : ''}
 
       <ul class="plan-features-list">
         ${includedFeatures.map(f => `<li>✅ ${esc(f)}</li>`).join('')}
@@ -165,10 +166,8 @@ function renderPlanCard(plan, currentPlan) {
       ` : planPrice(plan) === 0 ? `
         <button class="btn btn-ghost btn-block" disabled>الباقة المجانية</button>
       ` : `
-        <a href="${isSaudi()
-          ? `https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent(`مرحباً، حابب أشترك في باقة ${plan.display_name} (${planPrice(plan)} ر.س) لمكتبي في السعودية.`)}`
-          : `/pay?plan=${plan.plan}`}" ${isSaudi() ? 'target="_blank" rel="noopener"' : ''} class="btn btn-primary btn-block" style="text-decoration:none;display:block;text-align:center">
-          ${isSaudi() ? '💬 اشترك عبر واتساب' : `💳 ${isLifetime ? 'اشترِ الآن' : 'ترقية الآن'}`}
+        <a href="/pay?plan=${plan.plan}" class="btn btn-primary btn-block" style="text-decoration:none;display:block;text-align:center">
+          💳 اشترك الآن
         </a>
       `}
     </div>

@@ -428,7 +428,9 @@ CREATE TABLE payment_requests (
   user_id INTEGER NOT NULL,
   plan TEXT NOT NULL,
   amount_egp REAL NOT NULL,
-  method TEXT NOT NULL,              -- 'vodafone_cash', 'instapay'
+  currency TEXT NOT NULL DEFAULT 'EGP', -- 'EGP' أو 'SAR' (التحويل البنكي الدولي)
+  period TEXT NOT NULL DEFAULT 'monthly', -- 'monthly' أو 'yearly'
+  method TEXT NOT NULL,              -- 'vodafone_cash', 'instapay', 'bank_transfer'
   sender_phone TEXT,                 -- رقم اللي حوّل
   sender_name TEXT,                  -- اسم اللي حوّل
   transfer_ref TEXT,                 -- رقم العملية (اختياري)
@@ -466,7 +468,7 @@ CREATE TABLE plan_features (
   limits TEXT NOT NULL,
   sort_order INTEGER DEFAULT 0,
   is_active INTEGER DEFAULT 1
-, billing_type TEXT DEFAULT 'monthly', price_sar REAL);
+, billing_type TEXT DEFAULT 'monthly', price_sar REAL, price_egp_year REAL, price_sar_year REAL);
 
 CREATE TABLE push_subscriptions (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -527,6 +529,7 @@ CREATE TABLE subscriptions (
   notes TEXT,
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now')),
+  billing_period TEXT, -- 'monthly' / 'yearly' / 'lifetime'
   FOREIGN KEY (office_id) REFERENCES offices(id) ON DELETE CASCADE
 );
 
@@ -834,3 +837,158 @@ INSERT OR IGNORE INTO followup_templates (key, title, segments, min_day, sort, b
 اشتراك {المكتب} في مُوكِّل خلص يوم {تاريخ_النهاية}، وبياناتك كلها محفوظة.
 جدّد من صفحة «الاشتراك» عشان الحساب ما يتقفلش، ولو فيه أي مشكلة في الدفع كلّمني هنا وأنا أساعدك.');
 
+
+
+CREATE TABLE IF NOT EXISTS office_integrations (
+  office_id INTEGER PRIMARY KEY,
+  export_token TEXT,
+  export_enabled INTEGER NOT NULL DEFAULT 0,
+  export_last_at TEXT,
+  target_key_enc TEXT,
+  target_key_last4 TEXT,
+  target_org_name TEXT,
+  push_clients INTEGER NOT NULL DEFAULT 0,
+  last_push_at TEXT,
+  last_push_error TEXT,
+  webhook_token TEXT,
+  webhook_secret_enc TEXT,
+  webhook_enabled INTEGER NOT NULL DEFAULT 0,
+  webhook_events TEXT NOT NULL DEFAULT 'lead.won',
+  last_webhook_at TEXT,
+  last_webhook_error TEXT,
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_office_integrations_export ON office_integrations(export_token);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_office_integrations_webhook ON office_integrations(webhook_token);
+
+CREATE TABLE IF NOT EXISTS integration_deliveries (
+  delivery_id TEXT PRIMARY KEY,
+  office_id INTEGER NOT NULL,
+  event TEXT,
+  client_id INTEGER,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_integration_deliveries_created ON integration_deliveries(created_at);
+CREATE TABLE IF NOT EXISTS paddle_events (
+  event_id       TEXT PRIMARY KEY,
+  event_type     TEXT NOT NULL,
+  transaction_id TEXT,
+  subscription_id TEXT,
+  office_id      INTEGER,
+  plan           TEXT,
+  amount         REAL,
+  currency       TEXT,
+  result         TEXT,
+  created_at     TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_paddle_events_office ON paddle_events(office_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS platform_settings (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL,
+  updated_by INTEGER,
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+
+-- شات فريق الإدارة: غرفة الفريق كله + مجموعات + رسايل خاصة
+CREATE TABLE IF NOT EXISTS sa_chat_rooms (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,                 -- 'team' (الفريق كله) | 'group' | 'dm'
+  name TEXT,
+  dm_key TEXT UNIQUE,                 -- 'all' للفريق، و'صغير:كبير' للخاص (يمنع تكرار الغرفة)
+  created_by INTEGER,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS sa_chat_members (
+  room_id INTEGER NOT NULL,
+  admin_id INTEGER NOT NULL,
+  last_read_id INTEGER NOT NULL DEFAULT 0,
+  joined_at TEXT DEFAULT (datetime('now')),
+  PRIMARY KEY (room_id, admin_id)
+);
+CREATE INDEX IF NOT EXISTS idx_sa_chat_members_admin ON sa_chat_members(admin_id);
+CREATE TABLE IF NOT EXISTS sa_chat_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id INTEGER NOT NULL,
+  sender_id INTEGER NOT NULL,
+  body TEXT NOT NULL,
+  created_at TEXT DEFAULT (datetime('now')),
+  deleted_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_sa_chat_messages_room ON sa_chat_messages(room_id, id);
+CREATE TABLE IF NOT EXISTS sa_chat_presence (
+  admin_id INTEGER PRIMARY KEY,
+  seen_at TEXT NOT NULL
+);
+
+-- عملاء محتملين (مستوردين من Excel): بيتوزعوا على فريق المبيعات ويتتابعوا زي المكاتب
+CREATE TABLE IF NOT EXISTS sa_lead_batches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  filename TEXT,
+  total INTEGER NOT NULL DEFAULT 0,
+  created_by INTEGER,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS sa_leads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  batch_id INTEGER,
+  name TEXT,
+  phone TEXT,                 -- بعد التوحيد (01… أو +966…)
+  email TEXT,                 -- حروف صغيرة
+  company TEXT,
+  city TEXT,
+  country TEXT NOT NULL DEFAULT 'EG',
+  source TEXT,
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'new',   -- new | contacted | interested | callback | not_interested | wrong_number | won
+  assigned_to INTEGER,
+  next_followup_at TEXT,      -- YYYY-MM-DD
+  last_outcome TEXT,
+  last_contact_at TEXT,
+  contacts_count INTEGER NOT NULL DEFAULT 0,
+  created_by INTEGER,
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_sa_leads_phone ON sa_leads(phone);
+CREATE INDEX IF NOT EXISTS idx_sa_leads_email ON sa_leads(email);
+CREATE INDEX IF NOT EXISTS idx_sa_leads_assigned ON sa_leads(assigned_to, status);
+CREATE INDEX IF NOT EXISTS idx_sa_leads_batch ON sa_leads(batch_id);
+CREATE TABLE IF NOT EXISTS sa_lead_activities (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  lead_id INTEGER NOT NULL,
+  agent_id INTEGER NOT NULL,
+  channel TEXT NOT NULL DEFAULT 'call',
+  outcome TEXT NOT NULL,
+  note TEXT,
+  next_followup_at TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_sa_lead_activities_lead ON sa_lead_activities(lead_id, id);
+
+-- سجل مهام التجديد التلقائية: كل مرحلة بتتولّد مرة واحدة لكل مكتب لكل تاريخ نهاية
+CREATE TABLE IF NOT EXISTS sa_renewal_log (
+  office_id INTEGER NOT NULL,
+  step TEXT NOT NULL,
+  end_date TEXT NOT NULL,
+  task_id INTEGER,
+  created_at TEXT DEFAULT (datetime('now')),
+  PRIMARY KEY (office_id, step, end_date)
+);
+
+-- إشعارات أجهزة الفريق (Web Push للوحة الإدارة) + سجل لمنع تكرار الملخص اليومي
+CREATE TABLE IF NOT EXISTS sa_push_subscriptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  admin_id INTEGER NOT NULL,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  user_agent TEXT,
+  created_at TEXT DEFAULT (datetime('now')),
+  last_ok_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_sa_push_admin ON sa_push_subscriptions(admin_id);
+CREATE TABLE IF NOT EXISTS sa_push_log (
+  admin_id INTEGER NOT NULL,
+  day TEXT NOT NULL,
+  PRIMARY KEY (admin_id, day)
+);

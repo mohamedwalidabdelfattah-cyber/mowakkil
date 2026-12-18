@@ -22,11 +22,13 @@ function convertText(s) {
 }
 
 function fixText(node) {
-  const p = node.parentElement;
-  if (!p || p.closest(SKIP)) return;
+  // الأداء: أغلب النصوص مفيهاش تاريخ — نشوف ده الأول قبل closest(SKIP) التقيلة
   const v = node.nodeValue;
   const t = convertText(v);
-  if (t !== v) node.nodeValue = t;
+  if (t === v) return;
+  const p = node.parentElement;
+  if (!p || p.closest(SKIP)) return;
+  node.nodeValue = t;
 }
 
 // ===== خانات إدخال التاريخ: الهجري المقابل تحتها

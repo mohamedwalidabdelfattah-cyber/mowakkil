@@ -77,7 +77,7 @@ async function doSignup() {
     const urlParams = new URLSearchParams(window.location.search);
     const plan = urlParams.get('plan');
     const targetUrl = (plan && ['starter', 'pro', 'plus'].includes(plan))
-      ? `/pay?plan=${plan}`
+      ? `/pay?plan=${plan}${urlParams.get('period') === 'yearly' ? '&period=yearly' : ''}`
       : '/';
 
     setTimeout(() => {

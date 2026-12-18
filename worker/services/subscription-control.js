@@ -99,7 +99,7 @@ export async function notifyOffice(env, officeId, { title, body, type = 'subscri
  * التاريخ: days من (النهارده أو نهاية الاشتراك المدفوع الحالي لو لسه شغال — الأبعد)، أو until (تاريخ محدد).
  * الباقات مدى الحياة: من غير تاريخ نهاية.
  */
-export async function activatePlan(env, { officeId, plan, days = 30, until = null, by = null, reason = '', payment = null, notify = true }) {
+export async function activatePlan(env, { officeId, plan, days = 30, until = null, period = null, by = null, reason = '', payment = null, notify = true }) {
   if (!VALID_PLANS.includes(plan) || plan === 'free') throw new Error('الباقة غلط');
   const cur = await load(env, officeId);
   if (!cur) throw new Error('المكتب مش موجود');
@@ -118,18 +118,23 @@ export async function activatePlan(env, { officeId, plan, days = 30, until = nul
       expiresAt = iso(base + n * DAY);
     }
   }
+  // مدة الاشتراك (للإيراد الشهري): مدى الحياة، أو اللي اتبعت، أو من عدد الأيام (300 يوم أو أكتر = سنوي)
+  const spanDays = expiresAt ? (until ? (ms(expiresAt) - now) / DAY : Math.round(Number(days))) : null;
+  const billingPeriod = isLifetime(plan) ? 'lifetime'
+    : (period === 'yearly' || period === 'monthly') ? period
+    : (spanDays >= 300 ? 'yearly' : 'monthly');
   if (cur.sub_id) {
     await env.DB.prepare(
-      `UPDATE subscriptions SET plan = ?, status = 'active', expires_at = ?, trial_ends_at = NULL,
+      `UPDATE subscriptions SET plan = ?, status = 'active', expires_at = ?, trial_ends_at = NULL, billing_period = ?,
          amount_paid = amount_paid + ?, payment_method = COALESCE(?, payment_method), payment_ref = COALESCE(?, payment_ref),
          updated_at = datetime('now')
        WHERE office_id = ?`
-    ).bind(plan, expiresAt, Number(payment?.amount) || 0, payment?.method || null, payment?.ref || null, officeId).run();
+    ).bind(plan, expiresAt, billingPeriod, Number(payment?.amount) || 0, payment?.method || null, payment?.ref || null, officeId).run();
   } else {
     await env.DB.prepare(
-      `INSERT INTO subscriptions (office_id, plan, status, expires_at, amount_paid, payment_method, payment_ref)
-       VALUES (?,?,'active',?,?,?,?)`
-    ).bind(officeId, plan, expiresAt, Number(payment?.amount) || 0, payment?.method || null, payment?.ref || null).run();
+      `INSERT INTO subscriptions (office_id, plan, status, expires_at, billing_period, amount_paid, payment_method, payment_ref)
+       VALUES (?,?,'active',?,?,?,?,?)`
+    ).bind(officeId, plan, expiresAt, billingPeriod, Number(payment?.amount) || 0, payment?.method || null, payment?.ref || null).run();
   }
   // المكتب نفسه: شغال، ومن غير تاريخ تجربة (التجربة خلصت بالاشتراك) — ده اللي كان بيفضل ظاهر بعد التفعيل
   await env.DB.prepare(
@@ -144,7 +149,7 @@ export async function activatePlan(env, { officeId, plan, days = 30, until = nul
       body: expiresAt ? `شكراً لثقتك في مُوكِّل 🙏 اشتراكك شغال لحد ${arDate(expiresAt)}.` : 'شكراً لثقتك في مُوكِّل 🙏 اشتراكك مدى الحياة.',
     });
   }
-  return { plan, expires_at: expiresAt, lifetime: isLifetime(plan) };
+  return { plan, expires_at: expiresAt, lifetime: isLifetime(plan), billing_period: billingPeriod };
 }
 
 /** مد التجربة N يوم (من نهايتها لو لسه شغالة، أو من النهارده لو خلصت) — وبيفك القفل */
@@ -247,6 +252,8 @@ function stageFor(kind, daysLeft) {
 
 export async function runSubscriptionJobs(env, { now = Date.now() } = {}) {
   const out = { reminders: 0, suspended: 0 };
+  const { loadNotifySettings } = await import('../lib/renewal-settings.js');
+  const NS = await loadNotifySettings(env); // إعدادات المالك: أي تنبيهات العميل مفعّلة
   const { results } = await env.DB.prepare(
     `SELECT o.id, o.name, o.name_ar, o.status AS office_status, o.trial_ends_at, o.suspended_reason, o.last_trial_warning_at, o.last_expired_notice_at,
             s.plan, s.status AS sub_status, s.expires_at
@@ -271,7 +278,11 @@ export async function runSubscriptionJobs(env, { now = Date.now() } = {}) {
     if (kind === 'trial') (daysLeft <= 0 ? (daysLeft > -2 && summary.trialEnded.push(name)) : daysLeft <= 3 && summary.trialEnding.push(`${name} (${daysLeft} يوم)`));
     else (daysLeft <= 0 ? summary.paidEnded.push(name) : summary.paidEnding.push(`${name} (${daysLeft} يوم)`));
 
-    const stage = stageFor(kind, daysLeft);
+    const stage0 = stageFor(kind, daysLeft);
+    // يوم الانتهاء (0) ثابت لأن القفل التلقائي بيعتمد عليه (لو التنبيهات مقفولة بيتسجّل من غير ما يتبعت)
+    const allowed = stage0 && (stage0.left === 0 || (NS.customer.enabled && (kind === 'paid' ? NS.customer.paid_days : NS.customer.trial_days).includes(stage0.left)));
+    const stage = allowed ? stage0 : null;
+    const silent = !!stage && !NS.customer.enabled;
     // الاشتراك المدفوع اللي خلص بياخد تنبيه «جدّد خلال 3 أيام» حتى لو خلص من زمان (قبل ما يتقفل لازم يكون اتنبّه)
     const paidLapsed = kind === 'paid' && r.office_status === 'active' && daysLeft <= 0;
     if (stage && (daysLeft >= -2 || paidLapsed) && !(kind === 'paid' && r.office_status !== 'active')) {
@@ -279,7 +290,7 @@ export async function runSubscriptionJobs(env, { now = Date.now() } = {}) {
       // آخر مرحلة اتبعتت محفوظة في offices.last_trial_warning_at (من غير قراءة زيادة)
       const key = `${kind}:${stage.left}:${new Date(end).toISOString().slice(0, 10)}`;
       if (r.last_trial_warning_at !== key) {
-        await notifyOffice(env, r.id, { type: 'subscription_reminder', title: stage.title, body: stage.body, priority: stage.left <= 1 ? 'high' : 'normal' });
+        if (!silent) await notifyOffice(env, r.id, { type: 'subscription_reminder', title: stage.title, body: stage.body, priority: stage.left <= 1 ? 'high' : 'normal' });
         // وقت تنبيه «انتهى» محفوظ في last_expired_notice_at: القفل بيستنى فترة السماح من بعده
         const noticeAt = stage.left === 0 && kind === 'paid' ? iso(now) : null;
         await env.DB.prepare('UPDATE offices SET last_trial_warning_at = ?, last_expired_notice_at = COALESCE(?, last_expired_notice_at) WHERE id = ?').bind(key, noticeAt, r.id).run();
@@ -299,6 +310,10 @@ export async function runSubscriptionJobs(env, { now = Date.now() } = {}) {
     }
   }
 
+  // مهام التجديد للفريق (واتساب/مكالمة) قبل النهاية وبعدها — في «شغلي»
+  try { const { runRenewalTasks } = await import('./renewal-followups.js'); out.tasks = await runRenewalTasks(env, { now }); }
+  catch (e) { console.warn('renewal tasks failed', e.message); }
+
   // طلبات دفع مستنية
   let pending = 0;
   try { pending = (await env.DB.prepare(`SELECT COUNT(*) AS c FROM payment_requests WHERE status = 'pending'`).first())?.c || 0; } catch {}
@@ -310,8 +325,9 @@ export async function runSubscriptionJobs(env, { now = Date.now() } = {}) {
   add('💎 اشتراكات بتخلص خلال أسبوع', summary.paidEnding);
   add('⚠️ اشتراكات خلصت ولسه مجدّدتش', summary.paidEnded);
   add('🔒 اتقفلت النهارده (خلصت ومجدّدتش بعد التنبيه)', summary.locked || []);
+  if (out.tasks?.created) lines.push(`🗂️ مهام تجديد اتولّدت للفريق: ${out.tasks.created}`);
   if (pending) lines.push(`💳 طلبات دفع مستنية مراجعة: ${pending}`);
-  if (lines.length) {
+  if (lines.length && NS.owner_summary) {
     const day = new Date(now).toISOString().slice(0, 10);
     await alertOwner(env, { key: `subs-daily:${day}`, title: 'ملخص الاشتراكات النهارده', body: lines.join('\n') + '\n\nالتفاصيل وأزرار الواتساب: لوحة الإدارة ← الاشتراكات', everySec: 20 * 3600 });
   }

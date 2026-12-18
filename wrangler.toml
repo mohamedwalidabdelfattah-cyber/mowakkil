@@ -39,3 +39,10 @@ ALLOWED_ORIGINS = "https://mowakkil-2026.pages.dev,https://*.mowakkil-2026.pages
 GOOGLE_DRIVE_FOLDER_ID = "176icUx16KeOkstl-of39Vtoszo8R_h_o"
 # الاشتراك المدفوع اللي يخلص: تنبيه «جدّد خلال 3 أيام» وبعدها يتقفل لحد التجديد (services/subscription-control.js)
 ENFORCE_PAID_EXPIRY = "1"
+
+# التحويل البنكي الدولي للمكاتب السعودية (worker/routes/payment-requests.js) — شيل # وحط بيانات حسابك من تطبيق المشرق
+# طول ما IBAN أو اسم المستفيد فاضيين، المكتب السعودي بيشوف زرار الواتساب بس
+# BANK_TRANSFER_NAME = "اسم المستفيد زي ما هو في البنك"
+# BANK_TRANSFER_BANK = "Mashreq Bank - Egypt"
+# BANK_TRANSFER_IBAN = "EG.."
+# BANK_TRANSFER_SWIFT = "...."

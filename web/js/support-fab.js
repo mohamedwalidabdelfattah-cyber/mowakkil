@@ -91,7 +91,7 @@
     }
     place();
     addEventListener('resize', place);
-    setInterval(place, 1200);
+    setInterval(function () { if (!document.hidden) place(); }, 2000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);

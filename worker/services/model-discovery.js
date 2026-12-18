@@ -203,7 +203,13 @@ async function keepWorking(env, provider, list, fails = []) {
   const good = [];
   for (const m of list) {
     try { if (await probe(env, provider, m)) good.push(m); }
-    catch (e) { fails.push(`${m} ← ${e.name === 'TimeoutError' ? 'مردش في 20 ثانية' : e.message}`); }
+    catch (e) {
+      // Gemini Flash الأحدث بيفكّر قبل ما يرد فساعات بيعدّي الـ 20 ثانية في التجربة، وده كان بيشيل
+      // كل نماذج Flash القوية ويسيب Flash-Lite بس. النموذج موجود في قايمة Google نفسها → نعتبره شغال،
+      // ولو بطيء فعلاً وقت الاستخدام بيتعدّى لوحده (coolDown في llm.js).
+      if (e.name === 'TimeoutError' && provider === 'gemini') { good.push(m); fails.push(`${m} ← بطيء في التجربة (اتساب)`); }
+      else fails.push(`${m} ← ${e.name === 'TimeoutError' ? 'مردش في 20 ثانية' : e.message}`);
+    }
     if (good.length >= 2) break; // كفاية اتنين شغالين لكل مزود (توفير للحصة)
   }
   return good;

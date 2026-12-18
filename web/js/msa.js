@@ -219,20 +219,29 @@ const ATTRS = ['placeholder', 'title', 'aria-label'];
 let observer = null;
 let active = false;
 
+// الأداء: بنشوف الأول النص محتاج تغيير ولا لأ (سريع ومتخزّن)، وبعدين بس نسأل closest(SKIP) التقيلة —
+// قبل كده closest كانت بتتنده على كل نص وكل عنصر في الصفحة مع كل تحديث، وده اللي كان بيبطّأ المكاتب السعودية
 function fixText(node) {
+  const v = node.nodeValue;
+  const t = toMSA(v);
+  if (t === v) return;
   const p = node.parentElement;
   if (!p || p.closest(SKIP)) return;
   // اختيار من غير value: النص نفسه هو القيمة اللي بتتحفظ — منغيّروش
   if (p.tagName === 'OPTION' && !p.hasAttribute('value')) return;
-  const v = node.nodeValue;
-  const t = toMSA(v);
-  if (t !== v) node.nodeValue = t;
+  node.nodeValue = t;
 }
 function fixEl(el) {
-  if (el.nodeType !== 1 || el.closest(SKIP)) return;
+  if (el.nodeType !== 1) return;
+  let skip = null; // نحسبها مرة واحدة ولو احتجناها بس
   for (const a of ATTRS) {
     const v = el.getAttribute?.(a);
-    if (v) { const t = toMSA(v); if (t !== v) el.setAttribute(a, t); }
+    if (!v) continue;
+    const t = toMSA(v);
+    if (t === v) continue;
+    if (skip === null) skip = !!el.closest(SKIP);
+    if (skip) return;
+    el.setAttribute(a, t);
   }
 }
 function walk(root) {

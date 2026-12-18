@@ -5,6 +5,9 @@ import { ok, fail } from '../lib/response.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
 import { signJWT } from '../lib/jwt.js';
 import { checkRateLimit } from '../lib/rate-limit.js';
+import { routes as chatRoutes } from './sa-chat.js';
+import { routes as leadRoutes } from './sa-leads.js';
+import { routes as notifyRoutes } from './sa-notify.js';
 import { audit } from '../lib/audit.js';
 import { isValidEmail, isStr, toInt, safeJson } from '../lib/validation.js';
 import { getSubscription } from '../middleware/feature-gate.js';
@@ -105,9 +108,192 @@ export const publicRoutes = [
   { method: 'POST', path: '/api/superadmin/login', handler: login },
 ];
 
+// ============================================================
+// 📈 نظرة عامة: تسجيلات آخر 30 يوم + اللي محتاج متابعة (تجارب بتخلص واشتراكات قربت تنتهي)
+// ============================================================
+async function getInsights({ env, superAdmin }) {
+  const scope = officeScope(superAdmin);
+  const [signups, trials, renewals, conv, newOffices] = await Promise.all([
+    env.DB.prepare(`SELECT date(o.created_at) AS d, COUNT(*) AS n FROM offices o WHERE o.created_at >= date('now','-29 days') ${scope.sql} GROUP BY d ORDER BY d`).bind(...scope.binds).all(),
+    env.DB.prepare(
+      `SELECT o.id, COALESCE(o.name_ar, o.name) AS name, s.trial_ends_at AS ends_at
+       FROM offices o JOIN subscriptions s ON s.office_id = o.id
+       WHERE s.status = 'trial' AND datetime(s.trial_ends_at) BETWEEN datetime('now') AND datetime('now','+3 days') ${scope.sql}
+       ORDER BY s.trial_ends_at ASC LIMIT 8`).bind(...scope.binds).all(),
+    env.DB.prepare(
+      `SELECT o.id, COALESCE(o.name_ar, o.name) AS name, s.plan, s.expires_at AS ends_at
+       FROM offices o JOIN subscriptions s ON s.office_id = o.id
+       WHERE s.status = 'active' AND s.plan NOT LIKE 'lifetime_%' AND datetime(s.expires_at) BETWEEN datetime('now') AND datetime('now','+7 days') ${scope.sql}
+       ORDER BY s.expires_at ASC LIMIT 8`).bind(...scope.binds).all(),
+    env.DB.prepare(
+      `SELECT COUNT(*) AS c FROM offices o JOIN subscriptions s ON s.office_id = o.id
+       WHERE o.created_at >= date('now','-29 days') AND s.status = 'active' ${scope.sql}`).bind(...scope.binds).first(),
+    env.DB.prepare(`SELECT COUNT(*) AS c FROM offices o WHERE o.created_at >= date('now','-29 days') ${scope.sql}`).bind(...scope.binds).first(),
+  ]);
+  return ok(env, {
+    signups: signups.results || [],
+    trials_ending: trials.results || [],
+    renewals_due: renewals.results || [],
+    new_30d: newOffices?.c || 0,
+    converted_30d: conv?.c || 0,
+  });
+}
+
+// ============================================================
+// 🧾 سجل العمليات: مين عمل إيه (تغيير باقة، إيقاف، موافقة دفع، حذف، تغيير كلمة سر…) — للمالك بس
+// ============================================================
+const AUDIT_ACTIONS = [
+  'approve_payment', 'reject_payment', 'delete_office', 'password_reset_by_super', 'plan_change', 'status_change',
+  'trial_extend', 'sa_login', 'sa_staff_create', 'sa_staff_update', 'sa_assign', 'sa_unassign', 'sa_reassign', 'broadcast', 'plan_price_update', 'leads_import', 'leads_assign', 'leads_undo', 'leads_delete', 'notify_settings_update',
+  'password_request_dismissed', 'bank_settings_update',
+];
+async function listAudit({ env, url }) {
+  const limit = Math.min(200, Math.max(10, toInt(url.searchParams.get('limit')) || 100));
+  const action = url.searchParams.get('action') || '';
+  const marks = AUDIT_ACTIONS.map(() => '?').join(',');
+  const where = [`(a.action IN (${marks}) OR a.action LIKE 'subscription\\_%' ESCAPE '\\')`];
+  const binds = [...AUDIT_ACTIONS];
+  if (action) { where.push(action === 'subscription' ? `a.action LIKE 'subscription\\_%' ESCAPE '\\'` : 'a.action = ?'); if (action !== 'subscription') binds.push(action); }
+  const { results } = await env.DB.prepare(
+    `SELECT a.id, a.action, a.entity, a.entity_id, a.office_id, a.metadata, a.ip, a.created_at,
+            COALESCE(sa.full_name, sa.email) AS admin_name,
+            COALESCE(o.name_ar, o.name) AS office_name
+     FROM audit_log a
+     LEFT JOIN super_admins sa ON sa.id = CASE WHEN a.action = 'sa_login' THEN a.entity_id
+                                               ELSE COALESCE(json_extract(a.metadata, '$.by'), a.user_id) END
+     LEFT JOIN offices o ON o.id = COALESCE(a.office_id, CASE WHEN a.entity = 'office' THEN a.entity_id END)
+     WHERE ${where.join(' AND ')}
+     ORDER BY a.id DESC LIMIT ?`
+  ).bind(...binds, limit).all();
+  return ok(env, (results || []).map(r => {
+    let meta = null;
+    try { meta = r.metadata ? JSON.parse(r.metadata) : null; } catch {}
+    return { ...r, metadata: meta };
+  }));
+}
+
+// ============================================================
+// 👥 بحث في مستخدمين كل المكاتب (بالاسم/الإيميل/التليفون) — للمساعدة السريعة في كلمات السر
+// ============================================================
+async function searchUsers({ env, url, superAdmin }) {
+  const q = (url.searchParams.get('q') || '').trim();
+  if (q.length < 2) return ok(env, []);
+  const scope = officeScope(superAdmin);
+  const like = `%${q.replace(/[%_]/g, '')}%`;
+  const { results } = await env.DB.prepare(
+    `SELECT u.id, u.full_name, u.email, u.phone, u.role, u.office_id, u.last_login_at,
+            COALESCE(o.name_ar, o.name) AS office_name
+     FROM users u JOIN offices o ON o.id = u.office_id
+     WHERE (u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?) ${scope.sql}
+     ORDER BY u.last_login_at DESC LIMIT 30`
+  ).bind(like, like, like, ...scope.binds).all().catch(() => ({ results: [] }));
+  return ok(env, results || []);
+}
+
+// ============================================================
+// 💰 تقرير الإيرادات: الدفعات المقبولة (طلبات الدفع) بالشهر والباقة وطريقة الدفع، لكل عملة لوحدها
+// ============================================================
+async function getRevenue({ env, url }) {
+  const months = Math.min(24, Math.max(1, toInt(url.searchParams.get('months')) || 12));
+  const since = new Date(); since.setUTCDate(1); since.setUTCMonth(since.getUTCMonth() - (months - 1));
+  const from = since.toISOString().slice(0, 10);
+  const base = `FROM payment_requests WHERE status = 'approved' AND date(COALESCE(reviewed_at, created_at)) >= ?`;
+  const [byMonth, byPlan, byMethod, recent] = await Promise.all([
+    env.DB.prepare(`SELECT strftime('%Y-%m', COALESCE(reviewed_at, created_at)) AS m, COALESCE(currency,'EGP') AS cur, COUNT(*) AS n, SUM(amount_egp) AS total ${base} GROUP BY m, cur ORDER BY m`).bind(from).all(),
+    env.DB.prepare(`SELECT plan, COALESCE(period,'monthly') AS period, COALESCE(currency,'EGP') AS cur, COUNT(*) AS n, SUM(amount_egp) AS total ${base} GROUP BY plan, period, cur ORDER BY total DESC`).bind(from).all(),
+    env.DB.prepare(`SELECT method, COALESCE(currency,'EGP') AS cur, COUNT(*) AS n, SUM(amount_egp) AS total ${base} GROUP BY method, cur ORDER BY total DESC`).bind(from).all(),
+    env.DB.prepare(
+      `SELECT pr.id, pr.office_id, pr.plan, COALESCE(pr.period,'monthly') AS period, pr.amount_egp AS amount, COALESCE(pr.currency,'EGP') AS cur, pr.method,
+              COALESCE(pr.reviewed_at, pr.created_at) AS paid_at, COALESCE(o.name_ar, o.name) AS office_name
+       FROM payment_requests pr LEFT JOIN offices o ON o.id = pr.office_id
+       WHERE pr.status = 'approved' AND date(COALESCE(pr.reviewed_at, pr.created_at)) >= ?
+       ORDER BY COALESCE(pr.reviewed_at, pr.created_at) DESC LIMIT 500`).bind(from).all(),
+  ]);
+  const r = (x) => (x.results || []).map(row => ({ ...row, total: Math.round((row.total || 0) * 100) / 100 }));
+  return ok(env, { months, from, by_month: r(byMonth), by_plan: r(byPlan), by_method: r(byMethod), payments: recent.results || [] });
+}
+
+// ============================================================
+// 📣 رسالة جماعية للمكاتب (إشعار جوه التطبيق لكل مستخدمي المكتب) — للمالك بس
+// preview: true بيرجّع عدد المكاتب المستهدفة من غير ما يبعت
+// ============================================================
+async function broadcast({ request, env, superAdmin }) {
+  const b = await safeJson(request);
+  if (!b) return fail(env, 'JSON غلط', 400);
+  const title = String(b.title || '').trim().slice(0, 80);
+  const body = String(b.body || '').trim().slice(0, 500);
+  const link = b.link ? String(b.link).trim().slice(0, 200) : null;
+  const a = b.audience || {};
+  const where = [`COALESCE(o.status, 'active') != 'deleted'`], binds = [];
+  if (a.sub_status) { where.push('s.status = ?'); binds.push(String(a.sub_status)); }
+  if (a.plan) { where.push('s.plan = ?'); binds.push(String(a.plan)); }
+  if (a.country) { where.push(`COALESCE(os.country, 'EG') = ?`); binds.push(String(a.country).toUpperCase().slice(0, 2)); }
+  const from = `FROM offices o LEFT JOIN subscriptions s ON s.office_id = o.id LEFT JOIN office_settings os ON os.office_id = o.id WHERE ${where.join(' AND ')}`;
+  const cnt = await env.DB.prepare(`SELECT COUNT(*) AS c ${from}`).bind(...binds).first();
+  const count = cnt?.c || 0;
+  if (b.preview) return ok(env, { count });
+  if (!title) return fail(env, 'اكتب عنوان الرسالة', 400);
+  if (!count) return fail(env, 'مفيش مكاتب مطابقة للفئة دي', 400);
+  if (link && !/^(#\/|\/|https:\/\/)/.test(link)) return fail(env, 'الرابط لازم يبدأ بـ # أو / أو https://', 400);
+  await env.DB.prepare(
+    `INSERT INTO notifications (office_id, user_id, type, title, body, link, icon, priority)
+     SELECT o.id, NULL, 'system', ?, ?, ?, '📣', 'normal' ${from}`
+  ).bind(title, body || null, link, ...binds).run();
+  await audit(env, {
+    action: 'broadcast', entity: 'super_admin', entity_id: superAdmin.admin_id, request,
+    metadata: { by: superAdmin.admin_id, title, count, audience: a },
+  });
+  return ok(env, { sent: count });
+}
+
+// ============================================================
+// 💲 الباقات والأسعار — مصدر الأسعار الوحيد هو جدول plan_features (صفحة الباقات، الدفع، تنبيهات طلبات الدفع، الإيراد الشهري). للمالك بس.
+// الطلبات المعلّقة بتحتفظ بالمبلغ اللي اتحسب وقت إنشائها.
+// ============================================================
+const PRICED_PLANS = ['starter', 'pro', 'plus'];
+async function listPlanPrices({ env }) {
+  const { results } = await env.DB.prepare(
+    `SELECT plan, display_name, price_egp, price_egp_year, price_sar, price_sar_year, is_active
+     FROM plan_features WHERE plan IN ('starter','pro','plus') ORDER BY sort_order`
+  ).all();
+  return ok(env, results || []);
+}
+
+async function updatePlanPrices({ request, env, params, superAdmin }) {
+  const plan = params[0];
+  if (!PRICED_PLANS.includes(plan)) return fail(env, 'الباقة دي مش قابلة لتعديل السعر', 400);
+  const b = await safeJson(request);
+  if (!b) return fail(env, 'JSON غلط', 400);
+  const f = {};
+  for (const k of ['price_egp', 'price_egp_year', 'price_sar', 'price_sar_year']) {
+    const n = Number(b[k]);
+    if (!Number.isInteger(n) || n < 1 || n > 1000000) return fail(env, 'كل الأسعار لازم تكون أرقام صحيحة موجبة', 400);
+    f[k] = n;
+  }
+  if (f.price_egp_year < f.price_egp || f.price_egp_year > f.price_egp * 12) return fail(env, 'السعر السنوي (جنيه) لازم يكون بين سعر شهر وسعر 12 شهر', 400);
+  if (f.price_sar_year < f.price_sar || f.price_sar_year > f.price_sar * 12) return fail(env, 'السعر السنوي (ريال) لازم يكون بين سعر شهر وسعر 12 شهر', 400);
+  const old = await env.DB.prepare('SELECT price_egp, price_egp_year, price_sar, price_sar_year FROM plan_features WHERE plan = ?').bind(plan).first();
+  if (!old) return fail(env, 'الباقة مش موجودة', 404);
+  await env.DB.prepare(
+    'UPDATE plan_features SET price_egp = ?, price_egp_year = ?, price_sar = ?, price_sar_year = ? WHERE plan = ?'
+  ).bind(f.price_egp, f.price_egp_year, f.price_sar, f.price_sar_year, plan).run();
+  await audit(env, {
+    action: 'plan_price_update', entity: 'plan', entity_id: null, request,
+    metadata: { by: superAdmin.admin_id, plan, from: old, to: f },
+  });
+  return ok(env, { plan, ...f });
+}
+
 export const protectedRoutes = [
   { method: 'GET',    path: '/api/superadmin/me',                                handler: me },
   { method: 'GET',    path: '/api/superadmin/stats',                             handler: getStats },
+  { method: 'GET',    path: '/api/superadmin/revenue',                           handler: getRevenue },
+  { method: 'GET',    path: '/api/superadmin/plans',                             handler: listPlanPrices },
+  { method: 'PUT',    path: /^\/api\/superadmin\/plans\/([a-z_]+)$/,                handler: updatePlanPrices },
+  { method: 'POST',   path: '/api/superadmin/broadcast',                         handler: broadcast },
+  { method: 'GET',    path: '/api/superadmin/insights',                          handler: getInsights },
+  { method: 'GET',    path: '/api/superadmin/audit',                             handler: listAudit },
+  { method: 'GET',    path: '/api/superadmin/users',                             handler: searchUsers },
   { method: 'GET',    path: '/api/superadmin/offices',                           handler: listOffices },
   { method: 'GET',    path: /^\/api\/superadmin\/offices\/(\d+)$/,               handler: getOffice },
   { method: 'PATCH',  path: /^\/api\/superadmin\/offices\/(\d+)$/,               handler: updateOffice },
@@ -122,6 +308,9 @@ export const protectedRoutes = [
   { method: 'GET',    path: '/api/superadmin/alerts',                            handler: listAlerts },
   { method: 'POST',   path: '/api/superadmin/alerts/test',                       handler: testAlert },
   { method: 'POST',   path: '/api/superadmin/ai/reindex-laws',                   handler: reindexLaws },
+  ...notifyRoutes, // 🔔 إشعارات الفريق وإعدادات التنبيهات (sa-notify.js)
+  ...leadRoutes, // 📥 العملاء المحتملين (sa-leads.js)
+  ...chatRoutes, // 💬 شات فريق الإدارة (sa-chat.js)
 ];
 
 // ============================================================
@@ -193,7 +382,7 @@ async function getStats({ env }) {
   const [offices, subs, users, cases, clients] = await Promise.all([
     env.DB.prepare(`SELECT COUNT(*) as c FROM offices`).first(),
     env.DB.prepare(
-      `SELECT plan, status, COUNT(*) as c FROM subscriptions GROUP BY plan, status`
+      `SELECT plan, status, billing_period, COUNT(*) as c FROM subscriptions GROUP BY plan, status, billing_period`
     ).all(),
     env.DB.prepare(`SELECT COUNT(*) as c FROM users`).first(),
     env.DB.prepare(`SELECT COUNT(*) as c FROM cases WHERE deleted_at IS NULL`).first(),
@@ -207,11 +396,24 @@ async function getStats({ env }) {
     byStatus[s.status] = (byStatus[s.status] || 0) + s.c;
   });
 
-  const planPrices = { free: 0, starter: 199, pro: 399, plus: 799 };
+  // الإيراد الشهري: الشهري بسعره، والسنوي بسعر السنة ÷ 12، ومدى الحياة مش إيراد متكرر
+  const prices = await env.DB.prepare('SELECT plan, price_egp, price_egp_year FROM plan_features').all().catch(() => ({ results: [] }));
+  const P = Object.fromEntries((prices.results || []).map(p => [p.plan, p]));
+  const fallback = { starter: [199, 1990], pro: [399, 3990], plus: [799, 7990] };
+  const monthlyOf = (plan, period) => {
+    const m = P[plan]?.price_egp ?? fallback[plan]?.[0] ?? 0;
+    const y = P[plan]?.price_egp_year ?? fallback[plan]?.[1] ?? m * 10;
+    return period === 'yearly' ? y / 12 : period === 'lifetime' || /^lifetime_/.test(plan) ? 0 : m;
+  };
   let mrr = 0;
+  const byPeriod = { monthly: 0, yearly: 0, lifetime: 0 };
   (subs.results || []).forEach(s => {
-    if (s.status === 'active') mrr += (planPrices[s.plan] || 0) * s.c;
+    if (s.status !== 'active') return;
+    const period = /^lifetime_/.test(s.plan) ? 'lifetime' : (s.billing_period || 'monthly');
+    byPeriod[period] = (byPeriod[period] || 0) + s.c;
+    mrr += monthlyOf(s.plan, period) * s.c;
   });
+  mrr = Math.round(mrr);
 
   return ok(env, {
     total_offices: offices?.c || 0,
@@ -222,6 +424,7 @@ async function getStats({ env }) {
     by_status: byStatus,
     mrr_egp: mrr,
     arr_egp: mrr * 12,
+    by_period: byPeriod,
   });
 }
 

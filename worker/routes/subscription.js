@@ -25,7 +25,7 @@ export const routes = [
 async function getPlans({ env }) {
   // ✅ تم إضافة billing_type هنا
   const { results } = await env.DB.prepare(
-    `SELECT plan, display_name, display_name_en, price_egp, price_sar, features, limits, sort_order, billing_type
+    `SELECT plan, display_name, display_name_en, price_egp, price_sar, price_egp_year, price_sar_year, features, limits, sort_order, billing_type
      FROM plan_features WHERE is_active = 1 ORDER BY sort_order`
   ).all();
 
@@ -35,6 +35,8 @@ async function getPlans({ env }) {
     display_name_en: p.display_name_en,
     price_egp: p.price_egp,
     price_sar: p.price_sar ?? null, // السعر بالريال للمكاتب السعودية
+    price_egp_year: p.price_egp_year ?? null, // الاشتراك السنوي (سعر 10 شهور)
+    price_sar_year: p.price_sar_year ?? null,
     features: JSON.parse(p.features || '{}'),
     limits: { ...JSON.parse(p.limits || '{}'), ai_monthly: AI_MONTHLY_LIMITS[p.plan] ?? 0 },
     billing_type: p.billing_type || 'monthly', // ✅ الحقل الجديد
@@ -74,6 +76,7 @@ async function getMySubscription({ env, officeId }) {
     started_at: sub.started_at,
     trial_ends_at: status === 'active' ? null : trialEnds,
     expires_at: sub.expires_at,
+    billing_period: sub.billing_period || null, // شهري / سنوي / مدى الحياة
     days_remaining: daysRemaining,
     features,
     limits: { ...limits, ai_monthly: ai.monthly_limit },

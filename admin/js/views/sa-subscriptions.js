@@ -16,9 +16,10 @@ const STATES = {
   suspended:     { label: '⛔ موقوف',                 cls: 'badge-danger' },
 };
 const ORDER = ['trial_ending', 'trial_expired', 'paid_ending', 'paid_expired', 'trial', 'paid', 'lifetime', 'suspended'];
+// الأسعار بتتغيّر من «الباقات والأسعار» فمش مكتوبة هنا. مدى الحياة اتقفل للبيع الجديد: بيظهر بس للمكتب اللي مشترك فيه فعلاً
 const PLANS = [
-  ['starter', 'الأساسية (199 ج/شهر)'], ['pro', 'الاحترافية (399 ج/شهر)'], ['plus', 'المتقدمة (799 ج/شهر)'],
-  ['lifetime_basic', 'التأسيس — مدى الحياة (4999 ج)'], ['lifetime_pro', 'المكتب المتكامل — مدى الحياة (9999 ج)'],
+  ['starter', 'الأساسية'], ['pro', 'الاحترافية'], ['plus', 'المتقدمة'],
+  ['lifetime_basic', 'التأسيس — مدى الحياة (مشتركين قدام)'], ['lifetime_pro', 'المكتب المتكامل — مدى الحياة (مشتركين قدام)'],
 ];
 
 const arDate = (d) => { try { return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric', numberingSystem: 'latn' }).format(new Date(d)); } catch { return d ? String(d).slice(0, 10) : '—'; } };
@@ -31,7 +32,7 @@ export function messageFor(r) {
   switch (r.state) {
     case 'trial':
     case 'trial_ending':
-      return `أهلاً ${n} 👋\nمعاك فريق مُوكِّل. تجربتك المجانية بتخلص يوم ${d}${r.days ? ` (فاضل ${r.days} يوم)` : ''}.\nعشان شغلك ما يقفش وكل قضاياك وجلساتك تفضل زي ما هي، تقدر تشترك من صفحة «الاشتراك» في التطبيق — الأساسية 199 ج في الشهر، والدفع فودافون كاش أو إنستاباي.\nلو عندك أي سؤال أو محتاج مساعدة في حاجة، أنا معاك 🙏`;
+      return `أهلاً ${n} 👋\nمعاك فريق مُوكِّل. تجربتك المجانية بتخلص يوم ${d}${r.days ? ` (فاضل ${r.days} يوم)` : ''}.\nعشان شغلك ما يقفش وكل قضاياك وجلساتك تفضل زي ما هي، تقدر تشترك من صفحة «الاشتراك» في التطبيق — والدفع فودافون كاش أو إنستاباي.\nلو عندك أي سؤال أو محتاج مساعدة في حاجة، أنا معاك 🙏`;
     case 'trial_expired':
       return `أهلاً ${n} 👋\nتجربة مُوكِّل المجانية خلصت${d ? ` يوم ${d}` : ''} — وبياناتك كلها محفوظة ومفيش حاجة اتمسحت.\nتقدر تفعّل اشتراكك من صفحة «الاشتراك» وتكمّل شغلك على طول. ولو محتاج كام يوم كمان تجرّب، قولّي وأنا أمدّهالك.`;
     case 'paid_ending':
@@ -134,10 +135,10 @@ function openManage(id, host, canManage) {
 
       <div class="card" style="background:var(--gray-50);margin-bottom:10px">
         <h4 style="margin:0 0 8px;font-size:14px">✅ تفعيل باقة</h4>
-        <select class="select" data-plan>${PLANS.map(([k, l]) => `<option value="${k}" ${r.plan === k && isPaid ? 'selected' : k === 'starter' && !isPaid ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <select class="select" data-plan>${PLANS.filter(([k]) => !/^lifetime_/.test(k) || r.plan === k).map(([k, l]) => `<option value="${k}" ${r.plan === k && isPaid ? 'selected' : k === 'starter' && !isPaid ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center" data-period>
           <select class="select" data-days style="max-width:150px">
-            <option value="30">شهر</option><option value="90">3 شهور</option><option value="180">6 شهور</option><option value="365">سنة</option>
+            <option value="30">شهر (اشتراك شهري)</option><option value="365">سنة (اشتراك سنوي)</option><option value="90">3 شهور</option><option value="180">6 شهور</option>
             <option value="until">لحد تاريخ…</option>
           </select>
           <input type="date" class="input" data-until style="max-width:170px" hidden min="${dayInput()}">

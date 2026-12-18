@@ -95,6 +95,8 @@ async function callOpenAICompatible(env, p, { messages, tools, maxTokens, temper
   if (!res.ok) {
     const txt = await res.text().catch(() => '');
     // 429 حصة خلصت / 503 ضغط مؤقت → نعدّي النموذج شوية بدل ما كل طلب يستناه
+    // 402/403 = مفيش اشتراك/رصيد (زي Mistral من غير باقة) → نعدّيه ساعة بدل ما كل رسالة تجربه
+    if (res.status === 402 || (res.status === 403 && /subscription|tier|billing/i.test(txt))) coolDown(p.name, p.model, 3600);
     if (res.status === 429 || res.status === 503) coolDown(p.name, p.model, res.headers.get('retry-after') || (res.status === 503 ? 60 : undefined));
     const err = new Error(`${p.name}/${p.model} ${res.status}: ${txt.slice(0, 200)}`);
     err.modelGone = (res.status === 404 || res.status === 400) && MODEL_GONE.test(`${res.status} ${txt}`);
@@ -190,8 +192,10 @@ export async function chatCompletion(env, {
         const message = await callOpenAICompatible(env, p, { messages: outMessages, tools, maxTokens, temperature, timeoutMs });
         return finish(message, p.name, p.model);
       } catch (e) {
-        console.warn(`LLM provider failed: ${e.message}`);
-        errors.push(e.message);
+        console.warn(`LLM provider failed: ${p.name}/${p.model} ${e.message}`);
+        errors.push(`${p.name}/${p.model}: ${e.message}`);
+        // نموذج بطيء لدرجة إنه عدّى المهلة → نعدّيه 10 دقايق عشان الرسايل الجاية متستناش عليه
+        if (e.name === 'TimeoutError' || /timed? ?out|aborted/i.test(e.message)) coolDown(p.name, p.model, 600);
         // النموذج اتقفل/اتشال → نشيله من القايمة عشان الطلبات الجاية متضيعش وقت عليه
         if (e.modelGone) await markModelGone(env, p.name, p.model);
       }

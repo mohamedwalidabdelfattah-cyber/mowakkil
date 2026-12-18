@@ -4448,3 +4448,26 @@ textarea.input {
   .chat-history-delete { opacity: 1; }
 }
  
+
+/* ===== ردود الذكاء الاصطناعي على الموبايل =====
+   عناصر الـ flex مش بتصغر عن أطول كلمة/جدول جواها (min-width: auto)، فالرد الطويل
+   (رقم مادة، رابط، جدول، كود) كان بيوسّع الفقاعة ويخرج برة الشاشة. */
+.chat-message, .chat-bubble, .chat-bubble-assistant, .chat-bubble-user,
+.chat-ai-text, #ai-result, .ai-result-card, .ai-result-body { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.chat-ai-text, .chat-bubble-user, #ai-result, .ai-result-body { overflow-wrap: anywhere; word-break: break-word; }
+.chat-ai-text pre, .chat-ai-text code, #ai-result pre, #ai-result code, .ai-result-body pre {
+  white-space: pre-wrap; overflow-x: auto; max-width: 100%;
+}
+.chat-ai-text img, #ai-result img { max-width: 100%; height: auto; }
+.chat-ai-text table, #ai-result table, .ai-result-body table { max-width: 100%; }
+.chat-ai-text .ai-table th, .chat-ai-text .ai-table td, #ai-result .ai-table th, #ai-result .ai-table td { overflow-wrap: normal; word-break: normal; min-width: 90px; }
+.chat-messages { overflow-x: hidden; }
+@media (max-width: 640px) {
+  .chat-messages { padding: 10px 8px; }
+  .chat-bubble-assistant { max-width: 100%; padding: 10px 12px; gap: 8px; }
+  .chat-ai-icon { width: 22px; height: 22px; font-size: 12px; }
+  .chat-ai-text { font-size: 14.5px; line-height: 1.85; }
+  .chat-ai-text h3, .chat-ai-text h4 { font-size: 15px; }
+  .chat-bubble-user { max-width: 88%; }
+  .ai-result-body, #ai-result { font-size: 14px; }
+}

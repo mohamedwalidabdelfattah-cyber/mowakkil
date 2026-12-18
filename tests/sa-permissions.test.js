@@ -13,7 +13,7 @@ describe('super-admin staff permissions', () => {
   it('staff cannot manage team, delete offices, or see money', () => {
     for (const [m, p] of [['GET', '/api/superadmin/team'], ['POST', '/api/superadmin/team'], ['PATCH', '/api/superadmin/team/3'],
       ['DELETE', '/api/superadmin/offices/5'], ['GET', '/api/superadmin/stats'], ['POST', '/api/superadmin/payment-requests/2/approve'],
-      ['GET', '/api/superadmin/offices/export'], ['POST', '/api/superadmin/work/assign']]) {
+      ['GET', '/api/superadmin/offices/export'], ['POST', '/api/superadmin/work/assign'], ['POST', '/api/superadmin/team/3/reassign']]) {
       expect(saCan(tele, saPermFor(m, p)), `${m} ${p}`).toBe(false);
     }
   });

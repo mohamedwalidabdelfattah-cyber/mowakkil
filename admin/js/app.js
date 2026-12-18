@@ -92,5 +92,7 @@ document.addEventListener('click', async (e) => {
   else showInstallHelp();
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+// ضغطة على إشعار الجهاز والصفحة مفتوحة: نروح للصفحة المطلوبة
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'mowakkil-admin:go' && /^#\/[\w/-]*$/.test(e.data.link || '')) location.hash = e.data.link; });
 
 boot();

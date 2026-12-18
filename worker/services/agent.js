@@ -189,7 +189,7 @@ export async function chatWithAgent(env, messages, officeId, attachmentText = nu
     const { message, provider: p } = await chatCompletion(env, {
       messages: currentMessages,
       tools: lastRound ? null : tools,
-      maxTokens: 2500,
+      maxTokens: 4000,
       temperature: 0.2,
       route,
       masker,

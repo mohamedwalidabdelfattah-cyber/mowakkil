@@ -279,11 +279,11 @@ export async function analyzeText(env, { type, text, caseType = '', country = 'E
     system = localizeLegalPrompt(`${SYSTEM_PROMPT}\n\n${GENERAL_METHOD}${ctx.skillText ? '\n\n' + ctx.skillText : ''}\n\n${STRICT_RULES}`, country);
     prompt = localizeLegalPrompt(`${prompt}\n\nالمواد القانونية من قاعدة البيانات:\n${ctx.articlesText}`, country);
   }
-  let { result, provider } = await runJsonPrompt(env, system, prompt, 3000, { route, masker });
+  let { result, provider } = await runJsonPrompt(env, system, prompt, 4500, { route, masker });
   if (ctx) {
     const issues = findOffTopic(result, ctx);
     if (issues.length) {
-      ({ result, provider } = await runJsonPrompt(env, system, `${prompt}\n\n${offTopicFeedback(issues)}`, 3000, { route, masker }));
+      ({ result, provider } = await runJsonPrompt(env, system, `${prompt}\n\n${offTopicFeedback(issues)}`, 4500, { route, masker }));
       const left = findOffTopic(result, ctx);
       if (left.length) result._off_topic = left.map(i => i.label);
     }
@@ -606,11 +606,11 @@ ${docText ? `نص مستند لصقه المحامي:\n${docText}\n` : ''}`;
 
   let result, provider;
   try {
-    ({ result, provider } = await runJsonPrompt(env, system, prompt, 4000, { route, masker }));
+    ({ result, provider } = await runJsonPrompt(env, system, prompt, 5000, { route, masker }));
     // مراجعة ذاتية: لو الرد خرج عن موضوع القضية (مخدرات في قضية ضرب مثلاً) → إعادة مرة واحدة بتنبيه محدد
     const issues = findOffTopic(result, ctx);
     if (issues.length) {
-      ({ result, provider } = await runJsonPrompt(env, system, `${prompt}\n\n${offTopicFeedback(issues)}`, 4000, { route, masker }));
+      ({ result, provider } = await runJsonPrompt(env, system, `${prompt}\n\n${offTopicFeedback(issues)}`, 5000, { route, masker }));
       const left = findOffTopic(result, ctx);
       if (left.length) result._off_topic = left.map(i => i.label);
     }

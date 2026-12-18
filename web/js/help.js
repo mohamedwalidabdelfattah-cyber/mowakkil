@@ -158,7 +158,7 @@ function mountFab() {
   place();
   window.addEventListener('resize', place);
   document.addEventListener('mowakkil:tour-ended', place);
-  setInterval(place, 600);
+  setInterval(() => { if (!document.hidden) place(); }, 1500); // كان كل 600ms وبيقيس الشاشة حتى والأبلكيشن في الخلفية
   return btn;
 }
 
