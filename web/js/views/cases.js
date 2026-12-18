@@ -295,13 +295,13 @@ function caseItem(c) {
       ${c.next_session ? `<div class="meta" style="color:var(--primary);font-weight:600">📅 الجلسة الجاية: ${esc(c.next_session)}</div>` : ''}
       <div class="acts">
         <button class="ghost" data-case-action="view" data-id="${c.id}" style="color:var(--primary);font-weight:700">👁 تفاصيل</button>
-        <button class="ghost" data-case-action="ai" data-id="${c.id}" style="font-weight:700">🤖 تحليل ذكي</button>
+        ${can('ai.use') ? `<button class="ghost" data-case-action="ai" data-id="${c.id}" style="font-weight:700">🤖 تحليل ذكي</button>` : ''}
         <details class="more-acts"><summary>⋯ المزيد</summary><div>
         ${can('cases.edit') ? `<button class="ghost" data-case-action="edit" data-id="${c.id}">✏️ تعديل</button>` : ''}
-        ${c.status === 'مؤرشفة'
+        ${!can('cases.edit') ? '' : c.status === 'مؤرشفة'
           ? `<button class="ghost" data-case-action="restore" data-id="${c.id}">استرجاع</button>`
           : `<button class="ghost" data-case-action="archive" data-id="${c.id}">أرشفة</button>`}
-        <button class="ghost" data-case-action="delete" data-id="${c.id}" style="color:var(--danger)">حذف</button>
+        ${can('cases.delete') ? `<button class="ghost" data-case-action="delete" data-id="${c.id}" style="color:var(--danger)">حذف</button>` : ''}
         </div></details>
       </div>
     </div>`;

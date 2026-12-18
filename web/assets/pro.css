@@ -223,3 +223,7 @@ html[data-theme="dark"] .more-acts>summary{border-color:#31456F;color:#DCE5FF}
   .welcome-hero .welcome-badge{flex:1;padding-block:8px}
   .md-grid{grid-template-columns:1fr}
 }
+
+/* القوايم الفاضية حسب الصلاحيات تستخبى */
+.more-acts:not(:has(>div>button:not(.perm-hidden))){display:none}
+.card:has(>.quick-actions:not(:has(button))){display:none}

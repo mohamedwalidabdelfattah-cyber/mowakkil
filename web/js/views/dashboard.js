@@ -202,10 +202,10 @@ function paint(host, data, reload) {
           <div class="card">
             <h3>${icon('zap')} إجراءات سريعة</h3>
             <div class="quick-actions">
-              <button class="quick-action-btn" data-goto="cases"><span class="qa-icon">${icon('folder')}</span>قضية جديدة</button>
-              <button class="quick-action-btn" data-goto="clients"><span class="qa-icon">${icon('users')}</span>موكل جديد</button>
-              <button class="quick-action-btn" data-goto="tasks"><span class="qa-icon">${icon('check')}</span>مهمة جديدة</button>
-              <button class="quick-action-btn" data-goto="money-invoices"><span class="qa-icon">${icon('file')}</span>فاتورة جديدة</button>
+              ${can('cases.create') ? `<button class="quick-action-btn" data-goto="cases"><span class="qa-icon">${icon('folder')}</span>قضية جديدة</button>` : ''}
+              ${can('clients.create') ? `<button class="quick-action-btn" data-goto="clients"><span class="qa-icon">${icon('users')}</span>موكل جديد</button>` : ''}
+              ${can('tasks.create') ? `<button class="quick-action-btn" data-goto="tasks"><span class="qa-icon">${icon('check')}</span>مهمة جديدة</button>` : ''}
+              ${can('invoices.create') ? `<button class="quick-action-btn" data-goto="money-invoices"><span class="qa-icon">${icon('file')}</span>فاتورة جديدة</button>` : ''}
             </div>
           </div>
 
