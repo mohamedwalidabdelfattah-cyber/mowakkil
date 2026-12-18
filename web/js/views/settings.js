@@ -373,9 +373,6 @@ export async function render(host) {
         <button class="settings-tab ${currentTab === 'whatsapp' ? 'active' : ''}" data-tab="whatsapp">
           <span>💬</span> رسايل واتساب
         </button>
-        <button class="settings-tab ${currentTab === 'integrations' ? 'active' : ''}" data-tab="integrations">
-          <span>🔗</span> الربط مع Target
-        </button>
         <button class="settings-tab ${currentTab === 'privacy' ? 'active' : ''}" data-tab="privacy">
           <span>🔒</span> الخصوصية
         </button>
