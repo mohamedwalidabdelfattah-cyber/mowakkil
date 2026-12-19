@@ -124,9 +124,9 @@ html body .chat-header{background:linear-gradient(120deg,#0A1033,#1B2A6E 55%,#2C
 html body .chat-header .chat-title{color:#F2B441!important;font-weight:800}
 html body .chat-header .chat-subtitle{color:#D5DCF5!important}
 html body .chat-header .chat-new-btn{color:#F2B441!important;background:rgba(255,255,255,.08)!important;border-color:rgba(242,180,65,.5)!important}
-html body .chat-header .chat-avatar{background:none!important;box-shadow:none!important;width:62px!important;height:36px!important;border-radius:0!important}
-html body .chat-avatar img{width:100%;height:100%;object-fit:contain}
-html body .chat-welcome>.mkfx{--w:230px;margin:6px auto 16px;border-radius:24px;background:linear-gradient(160deg,#0A1033,#1B2A6E 60%,#2C409A);box-shadow:0 0 0 1px rgba(242,180,65,.6),0 18px 30px -18px rgba(16,30,90,.8)}
+html body .chat-header .chat-avatar{background:none!important;box-shadow:none!important;width:auto!important;height:auto!important;border-radius:0!important;overflow:visible!important;font-size:0}
+html body .chat-avatar>.mkfx{--w:108px}
+@media (max-width:480px){html body .chat-avatar>.mkfx{--w:92px}}
 html body .chat-send-btn{background:linear-gradient(135deg,#F2B441,#D48C12 55%,#AD6D06)!important;color:#111B4A!important}
 /* الأزرار الأساسية بكحلي الهوية */
 html body :is(#view-host,.signup-card,.modal) .btn-primary{background:linear-gradient(135deg,#132350,#2A44A6)!important;color:#fff!important}
@@ -137,3 +137,10 @@ html body #view-host .tab-btn:is(.primary,.active) *{color:#fff!important;stroke
 /* وقت السكرول كل الحركة الإضافية بتقف */
 html.mk-scrolling .mksheen{visibility:hidden}
 html.mk-scrolling .mksheen>i,html.mk-scrolling .welcome-label{animation-play-state:paused!important}
+@media (max-width:480px){
+  html body .chat-header{gap:8px!important;padding:12px 10px!important}
+  html body .chat-header .chat-title{font-size:15px!important;line-height:1.5}
+  html body .chat-header .chat-subtitle{font-size:11px!important}
+  html body .chat-header .chat-new-btn{width:36px!important;height:36px!important;min-width:36px!important;padding:0!important}
+  html body .chat-avatar>.mkfx{--w:82px}
+}

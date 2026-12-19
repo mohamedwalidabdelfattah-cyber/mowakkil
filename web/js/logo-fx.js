@@ -6,7 +6,7 @@
   // المكان: [العنصر، آخره ولا أوله، نسخة خفيفة]
   const SPOTS = [
     ['.welcome-hero', 'beforeend'], ['.app-footer .af-card'], ['.site-footer .sf-inner'],
-    ['.landing-hero-image'], ['.signup-card'], ['.chat-welcome'], ['.landing-cta-section'], ['#login-gate-view .gate-card-login'], ['.signup-side'],
+    ['.landing-hero-image'], ['.signup-card'], ['.chat-header .chat-avatar', 'beforeend', true], ['.landing-cta-section'], ['#login-gate-view .gate-card-login'], ['.signup-side'],
     ['body:not(:has(#pay-form)) .pricing-hero'],
     ['.drawer .drawer-header', 'beforeend', true], ['#view-host:has(.more-group) .app-top', 'beforeend', true],
   ];
