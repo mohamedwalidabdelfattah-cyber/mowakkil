@@ -70,4 +70,17 @@ describe('notify settings', () => {
     const n = await env.DB.prepare(`SELECT COUNT(*) AS c FROM notifications WHERE office_id = 772 AND type = 'subscription_reminder'`).first();
     expect(n.c).toBeLessThanOrEqual(1);          // الأولى بس (قبل ما نقفل التنبيهات)
   });
+
+  it('owner edits the automatic trial message; it is what gets sent; saving without texts keeps it', async () => {
+    await call(owner, 'PUT', '/api/superadmin/notify/settings', { settings: { customer: { messages: { t3: { title: '', body: 'يا {المكتب} تجربتك لحد {التاريخ}' } } } } });
+    await call(owner, 'PUT', '/api/superadmin/notify/settings', { settings: { team: { enabled: false } } });
+    await env.DB.prepare(`INSERT INTO offices (id, name, status, trial_ends_at) VALUES (881, 'مكتب الأمل', 'trial', ?)`).bind(fmt(Date.now() + 2.5 * DAY)).run();
+    await runSubscriptionJobs(env);
+    const n = await env.DB.prepare(`SELECT title, body FROM notifications WHERE office_id = 881 AND type = 'subscription_reminder'`).first();
+    expect(n.title).toBe('⏳ فاضل 3 أيام على نهاية التجربة');
+    expect(n.body).toMatch(/^يا مكتب الأمل تجربتك لحد .+2/);
+    const got = (await call(owner, 'GET', '/api/superadmin/notify/settings')).json;
+    expect(got.sent[0].office_name).toBe('مكتب الأمل');
+    expect(got.messages.t0.when).toContain('يوم ما تخلص');
+  });
 });

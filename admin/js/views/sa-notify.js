@@ -2,7 +2,7 @@
 // 🔔 الإشعارات: (1) إشعارات جهازك (Web Push) (2) للمالك: التحكم في تنبيهات التجديد (العميل + الفريق + ملخصك)
 
 import { saApiJson } from '../api.js';
-import { esc, toast } from '../ui.js';
+import { esc, toast, fmtDate } from '../ui.js';
 
 const keyBytes = (b64) => { const p = '='.repeat((4 - b64.length % 4) % 4); const raw = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, c => c.charCodeAt(0)); };
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -87,6 +87,19 @@ export async function mountNotify(host, me) {
         <div style="margin:8px 0"><b>الاشتراك المدفوع:</b> <span class="adm-chips" style="display:inline-flex">${[7, 3, 1].map(n => chip('data-pd', n, S.customer.paid_days.includes(n), n === 1 ? 'قبل بيوم' : `قبل بـ${n} ${n === 7 ? 'أيام' : 'أيام'}`)).join('')}</span></div>
         <div><b>التجربة المجانية:</b> <span class="adm-chips" style="display:inline-flex">${[3, 1].map(n => chip('data-td', n, S.customer.trial_days.includes(n), n === 1 ? 'قبل بيوم' : 'قبل بـ3 أيام')).join('')}</span></div>
       </div>
+      <div class="adm-panel" style="margin-top:12px" id="adm-auto-msgs">
+        <h4 style="margin:0 0 4px">✏️ نصوص الرسايل التلقائية</h4>
+        <p class="meta" style="margin:0 0 8px">بتوصل للعميل لوحدها جوه التطبيق وعلى جهازه. تقدر تكتب {المكتب} و{التاريخ} وهيتملوا وقت الإرسال. بعد التعديل دوس «حفظ الإعدادات» تحت.</p>
+        ${Object.entries(d.messages).map(([id, m]) => { const own = S.customer.messages?.[id] || {}; return `
+          <details class="adm-guide"><summary>${esc(m.when)}${own.title || own.body ? ' · ✏️ متعدّلة' : ''}</summary>
+            <label class="label">العنوان</label><input class="input" data-mt="${id}" maxlength="100" value="${esc(own.title || m.title)}">
+            <label class="label" style="margin-top:8px">نص الرسالة</label><textarea class="input" data-mb="${id}" rows="3" maxlength="600">${esc(own.body || m.body)}</textarea>
+            <button class="btn btn-ghost btn-sm" type="button" data-reset="${id}" style="margin:8px 0 12px">↩️ رجّع النص الأصلي</button>
+          </details>`; }).join('')}
+        <details class="adm-guide"><summary>📨 آخر رسايل اتبعتت للعملاء (${d.sent.length})</summary>
+          ${d.sent.length ? d.sent.map(x => `<div class="adm-att-row"><b>${esc(x.office_name || '')} · ${esc(x.title)}<div class="meta">${esc(x.body || '')}</div></b><span>${esc(fmtDate(x.created_at))}</span></div>`).join('') : '<p class="meta">لسه مفيش رسايل اتبعتت.</p>'}
+        </details>
+      </div>
       <div class="adm-panel" style="margin-top:12px">
         <h4 style="margin:0 0 4px">🗂️ متابعة الفريق للتجديد</h4>
         ${sw('team.enabled', S.team.enabled, 'اعمل مهام تجديد تلقائية للفريق في «شغلي»', 'واتساب/مكالمة قبل الانتهاء وبعده لحد ما العميل يجدّد')}
@@ -102,16 +115,23 @@ export async function mountNotify(host, me) {
         ${sw('owner_summary', S.owner_summary, 'ابعتلي ملخص الاشتراكات كل يوم', 'مين بيخلص وإيه اللي اتقفل وطلبات الدفع المستنية')}
       </div>
       <button class="btn btn-primary" data-save type="button" style="margin-top:14px">💾 حفظ الإعدادات</button>`;
+    box.querySelectorAll('[data-reset]').forEach(b => b.addEventListener('click', () => {
+      const m = d.messages[b.dataset.reset];
+      box.querySelector(`[data-mt="${b.dataset.reset}"]`).value = m.title;
+      box.querySelector(`[data-mb="${b.dataset.reset}"]`).value = m.body;
+    }));
     box.querySelectorAll('[data-pd],[data-td]').forEach(b => b.addEventListener('click', () => b.classList.toggle('on')));
     box.querySelector('[data-save]').addEventListener('click', async (e) => {
       const g = (k) => box.querySelector(`[data-sw="${k}"]`).checked;
       const days = (attr) => [...box.querySelectorAll(`[${attr}].on`)].map(b => Number(b.getAttribute(attr)));
       const steps = Object.fromEntries([...box.querySelectorAll('[data-step]')].map(i => [i.dataset.step, i.checked]));
-      const settings = { customer: { enabled: g('customer.enabled'), paid_days: days('data-pd'), trial_days: days('data-td') }, team: { enabled: g('team.enabled'), push: g('team.push'), push_hour: Number(box.querySelector('[data-hour]').value), steps }, owner_summary: g('owner_summary') };
-      e.currentTarget.disabled = true;
+      const messages = Object.fromEntries(Object.keys(d.messages).map(id => [id, { title: box.querySelector(`[data-mt="${id}"]`).value, body: box.querySelector(`[data-mb="${id}"]`).value }]));
+      const settings = { customer: { enabled: g('customer.enabled'), paid_days: days('data-pd'), trial_days: days('data-td'), messages }, team: { enabled: g('team.enabled'), push: g('team.push'), push_hour: Number(box.querySelector('[data-hour]').value), steps }, owner_summary: g('owner_summary') };
+      const btn = e.currentTarget;
+      btn.disabled = true;
       try { await saApiJson('/api/superadmin/notify/settings', { method: 'PUT', body: JSON.stringify({ settings }) }); toast('✅ اتحفظت الإعدادات', 'ok'); }
       catch (err) { toast(err.message, 'bad'); }
-      e.currentTarget.disabled = false;
+      btn.disabled = false;
     });
   }
 

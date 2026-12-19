@@ -93,6 +93,10 @@ const RULES = [
   ['GET',    `${P}/signup-sources`, 'sources.view'],
   // الشغل: كل موظف بيشوف شغله؛ شغل غيره أو التوزيع بالصلاحيات (جوه الـ handler)
   ['GET',    `${P}/crm`, ANY],
+  ['GET',    `${P}/sales`, ANY],
+  ['PUT',    `${P}/sales/settings`, OWNER],
+  ['GET',    `${P}/clients`, ANY],
+  ['GET',    /^\/api\/superadmin\/clients\/(office|lead)\/\d+$/, ANY],
   ['GET',    `${P}/work/tasks`, ANY],
   ['GET',    `${P}/work/today`, ANY],
   ['PATCH',  /^\/api\/superadmin\/work\/tasks\/\d+$/, ANY],

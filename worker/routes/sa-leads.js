@@ -223,6 +223,7 @@ async function listBatches({ env, superAdmin }) {
 }
 
 // ---------- قايمة ----------
+export function leadScope(sa) { return scopeWhere(sa); }
 function scopeWhere(sa) {
   return manager(sa) ? { sql: '', binds: [] } : { sql: ' AND l.assigned_to = ?', binds: [sa.admin_id] };
 }

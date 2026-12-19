@@ -46,10 +46,10 @@ export function prettyPhone(p) {
 }
 
 // أزرار التواصل لعميل واحد (HTML). ctx = بيانات بتتبعت لفورم النتيجة.
-export function contactButtons({ phone, country = 'EG', officeId, officeName = '', taskId = null, name = '', waText = '' }, { compact = false, wa = true } = {}) {
+export function contactButtons({ phone, country = 'EG', officeId, leadId = null, officeName = '', taskId = null, name = '', waText = '' }, { compact = false, wa = true } = {}) {
   const intl = intlPhone(phone, country);
   if (!intl) return phone ? `<span class="adm-nophone" title="${esc(phone)}">⚠️ رقم مش مفهوم: <span class="mono">${esc(phone)}</span></span>` : '';
-  const data = `data-office="${Number(officeId) || ''}" data-task="${taskId || ''}" data-name="${esc(officeName)}"`;
+  const data = `data-office="${Number(officeId) || ''}" data-task="${taskId || ''}" data-name="${esc(officeName)}" data-lead="${Number(leadId) || ''}"`;
   const text = waText || `أهلاً ${name || ''}، معاك فريق مُوكِّل.`;
   return `
     <a class="adm-call" href="tel:${intl}" data-call ${data} title="اتصل بـ ${esc(intl)}">📞 <span class="mono" dir="ltr">${compact ? 'اتصل' : esc(prettyPhone(intl))}</span></a>
@@ -59,8 +59,8 @@ export function contactButtons({ phone, country = 'EG', officeId, officeName = '
 // ============================================================
 // فورم نتيجة التواصل
 // ============================================================
-export function openLogModal({ officeId, officeName, taskId = null, defaultChannel = 'call' }, onDone) {
-  if (!officeId) return;
+export function openLogModal({ officeId, leadId = null, officeName, taskId = null, defaultChannel = 'call' }, onDone) {
+  if (!officeId && !leadId) return;
   document.getElementById('adm-log-modal')?.remove();
   const m = document.createElement('div');
   m.id = 'adm-log-modal';
@@ -89,7 +89,7 @@ export function openLogModal({ officeId, officeName, taskId = null, defaultChann
       </div>
       <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
         <input type="date" class="input" id="adm-log-date" style="max-width:170px;padding:6px 8px" aria-label="تاريخ تاني">
-        <input type="time" class="input" id="adm-log-time" style="max-width:130px;padding:6px 8px" aria-label="الساعة (اختياري)" title="الساعة (اختياري) — بتتكتب في المهمة">
+        <input type="time" class="input" id="adm-log-time" ${leadId ? 'hidden' : ''} style="max-width:130px;padding:6px 8px" aria-label="الساعة (اختياري)" title="الساعة (اختياري) — بتتكتب في المهمة">
       </div>
       <button class="btn btn-primary btn-block" data-save style="margin-top:14px">💾 حفظ <span class="adm-kbd-hint">(Enter)</span></button>
     </div>`;
@@ -125,7 +125,7 @@ export function openLogModal({ officeId, officeName, taskId = null, defaultChann
     btn.disabled = true;
     const time = m.querySelector('#adm-log-time').value;
     try {
-      const r = await saApiJson('/api/superadmin/work/contacts', {
+      const r = await saApiJson(leadId ? `/api/superadmin/leads/${leadId}/activity` : '/api/superadmin/work/contacts', {
         method: 'POST',
         body: JSON.stringify({
           office_id: officeId, task_id: taskId || null, channel: val.channel, outcome: val.outcome,
@@ -134,7 +134,7 @@ export function openLogModal({ officeId, officeName, taskId = null, defaultChann
       });
       toast(r.next_task ? '✅ اتسجّل، واتعملت متابعة في ميعادها' : '✅ اتسجّل', 'ok');
       close();
-      document.dispatchEvent(new CustomEvent('adm-logged', { detail: { officeId, taskId } }));
+      document.dispatchEvent(new CustomEvent('adm-logged', { detail: { officeId, leadId, taskId } }));
       onDone?.();
     } catch (err) { toast(err.message, 'bad'); btn.disabled = false; }
   };
@@ -160,7 +160,7 @@ export function installDialer() {
     const a = e.target.closest('a[data-call], a[data-wa]');
     if (!a) return;
     e.stopPropagation();
-    const ctx = { officeId: Number(a.dataset.office), officeName: a.dataset.name, taskId: Number(a.dataset.task) || null, defaultChannel: a.hasAttribute('data-wa') ? 'whatsapp' : 'call' };
+    const ctx = { officeId: Number(a.dataset.office), leadId: Number(a.dataset.lead) || null, officeName: a.dataset.name, taskId: Number(a.dataset.task) || null, defaultChannel: a.hasAttribute('data-wa') ? 'whatsapp' : 'call' };
     // نسيب المتصفح يفتح tel:/wa.me الأول، وبعدين الفورم (بيبقى مستني لما الموظف يرجع من المكالمة)
     setTimeout(() => openLogModal(ctx), 400);
   }, true);

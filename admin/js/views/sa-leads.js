@@ -213,6 +213,7 @@ export async function mountLeads(host, me) {
         <div class="adm-actions">
           ${r.phone ? `<a class="btn btn-ghost btn-sm" href="tel:${esc(e164(r.phone, r.country))}">📞 اتصل</a><a class="btn btn-sm" href="${esc(waLink(r.phone, '', r.country))}" target="_blank" rel="noopener" style="background:#25D366;border-color:#25D366;color:#fff;text-decoration:none">💬 واتساب</a>` : ''}
           <button class="btn btn-primary btn-sm" data-log="${r.id}" type="button">📝 سجّل نتيجة</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-client="lead:${r.id}">📇 ملف العميل</button>
           <button class="btn btn-ghost btn-sm" data-hist="${r.id}" type="button">🕘 السجل</button>
           ${S.can_manage ? `<button class="btn btn-ghost btn-sm" data-rm="${r.id}" type="button" title="حذف">🗑️</button>` : ''}
         </div></div>`;

@@ -4,6 +4,8 @@
 import { saApiJson } from '../api.js';
 import { esc, toast, fmtMoney, fmtDate } from '../ui.js';
 import { mountWork, mountCrm } from './sa-work.js';
+import { mountClients } from './sa-clients.js';
+import { mountMyGoal, mountSalesControl } from './sa-sales.js';
 import { mountTeam } from './sa-team.js';
 import { waLinkFor, normalizePhone } from '../phone.js';
 import { mountFollowup } from './sa-followup.js';
@@ -37,7 +39,8 @@ const SA_NAV = [
     ['notify', '🔔', 'الإشعارات', 'إشعارات جهازك وإعدادات التنبيهات'],
   ]],
   ['المبيعات والعملاء', [
-    ['crm', '🎯', 'العملاء والمكالمات', 'عملاء محتملين، مكالمات ونتايجها'],
+    ['clients', '👥', 'كل العملاء', 'مكاتب ومحتملين في مكان واحد: مين اتكلم، مين لسه، ومين عليه متابعة'],
+    ['crm', '🎯', 'العملاء والمكالمات', 'فلترة المكاتب المسجلة وتوزيعها على الفريق'],
     ['followup', '📣', 'متابعة التجربة', 'المكاتب في الفترة التجريبية ورسايل المتابعة'],
     ['sources', '📊', 'مصادر التسجيل', 'العملاء بييجوا منين'],
     ['broadcast', '📣', 'رسالة جماعية', 'إشعار لكل المكاتب أو فئة منهم'],
@@ -73,7 +76,7 @@ const isOwner = () => ME.role === 'owner';
 
 // كل تاب ومين يشوفه (null = كل الفريق)
 const TAB_PERM = {
-  overview: null, chat: null, leads: null, notify: null, work: null, crm: null, offices: null,
+  overview: null, chat: null, leads: null, notify: null, work: null, clients: null, crm: null, offices: null,
   followup: 'followup.send', team: 'team.monitor', payments: 'payments.view', subs: 'payments.view',
   sources: 'sources.view', ai: 'system.manage', laws: 'system.manage', alerts: 'system.manage',
   users: 'users.reset_password', revenue: 'payments.approve', audit: 'owner', broadcast: 'owner', plans: 'owner', settings: 'system.manage',
@@ -154,9 +157,18 @@ async function renderSABody() {
     </div>
 
     <!-- 📞 شغلي / 🎯 العملاء والمكالمات / 👥 الفريق -->
-    <div class="card sa-pane" id="sa-work" data-pane="work" hidden></div>
+    <div class="card sa-pane" data-pane="work" hidden>
+      <div class="adm-seg" data-work-tabs>
+        <button class="adm-chip on" type="button" data-wt="mine">🎯 متابعاتي وعملائي</button>
+        <button class="adm-chip" type="button" data-wt="tasks">📌 المهام وأرقامي النهارده</button>
+      </div>
+      <div id="sa-goal"></div>
+      <div id="sa-work-mine"></div>
+      <div id="sa-work" hidden></div>
+    </div>
+    <div class="card sa-pane" id="sa-clients" data-pane="clients" hidden></div>
     <div class="card sa-pane" id="sa-crm" data-pane="crm" hidden></div>
-    <div class="card sa-pane" id="sa-team" data-pane="team" hidden></div>
+    <div class="card sa-pane" data-pane="team" hidden><div id="sa-sales"></div><div id="sa-team"></div></div>
 
     <!-- 📣 متابعة الفترة التجريبية -->
     <div class="card sa-pane" id="sa-followup" data-pane="followup" hidden></div>
@@ -265,9 +277,21 @@ async function renderSABody() {
     audit: () => mountAudit(host.querySelector('#sa-audit')),
     settings: () => mountSettings(host.querySelector('#sa-settings'), { openBank: openBankSettings, isOwner: isOwner(), go: (k) => { location.hash = '#/' + k; } }),
     office: () => { const id = Number((location.hash.match(/^#\/office\/(\d+)/) || [])[1]); if (id) renderOfficePage(id); else location.hash = '#/offices'; },
-    work: () => mountWork(host.querySelector('#sa-work'), ME),
+    work: () => {
+      const mine = host.querySelector('#sa-work-mine'), tasks = host.querySelector('#sa-work');
+      mountMyGoal(host.querySelector('#sa-goal'));
+      mountClients(mine, ME, { mine: true });
+      let tasksMounted = false;
+      host.querySelectorAll('[data-wt]').forEach(b => b.addEventListener('click', () => {
+        const isTasks = b.dataset.wt === 'tasks';
+        mine.hidden = isTasks; tasks.hidden = !isTasks;
+        host.querySelectorAll('[data-wt]').forEach(x => x.classList.toggle('on', x === b));
+        if (isTasks && !tasksMounted) { tasksMounted = true; mountWork(tasks, ME); }
+      }));
+    },
+    clients: () => mountClients(host.querySelector('#sa-clients'), ME),
     crm: () => mountCrm(host.querySelector('#sa-crm'), ME),
-    team: () => mountTeam(host.querySelector('#sa-team'), ME),
+    team: () => { mountSalesControl(host.querySelector('#sa-sales')); mountTeam(host.querySelector('#sa-team'), ME); },
     offices: () => loadOffices(),
     followup: () => mountFollowup(host.querySelector('#sa-followup')),
     payments: () => loadPaymentRequests(),

@@ -228,19 +228,7 @@ export async function resumeOffice(env, { officeId, by = null }) {
 // الـ cron اليومي: تذكيرات العميل + قفل الاشتراك المنتهي (لو مفعّل) + ملخص لصاحب النظام
 // جدول المكاتب صغير (مئات) — قراءة واحدة ليه كله في اليوم، وبعدها استعلام بالـ office_id بس
 // ============================================================
-const STAGES = {
-  trial: [
-    { left: 3, title: '⏳ فاضل 3 أيام على نهاية التجربة', body: 'عشان شغلك ما يقفش، اختار باقتك وجدّد من صفحة «الاشتراك». كل بياناتك محفوظة زي ما هي.' },
-    { left: 1, title: '⏰ التجربة المجانية بتخلص بكرة', body: 'جدّد النهارده من صفحة «الاشتراك» عشان تكمّل من غير ما يقف شغلك. لو محتاج مساعدة كلّمنا واتساب.' },
-    { left: 0, title: '🔒 انتهت الفترة التجريبية', body: 'بياناتك كلها محفوظة. فعّل اشتراكك من صفحة «الاشتراك» وكمّل شغلك على طول.' },
-  ],
-  paid: [
-    { left: 7, title: '💎 اشتراكك بيخلص بعد أسبوع', body: 'جدّد من صفحة «الاشتراك» عشان شغلك يفضل ماشي من غير توقف.' },
-    { left: 3, title: '⏳ فاضل 3 أيام على نهاية اشتراكك', body: 'جدّد من صفحة «الاشتراك» — التجديد بيبدأ من آخر يوم في اشتراكك الحالي، مش بتخسر أيام.' },
-    { left: 1, title: '⏰ اشتراكك بيخلص بكرة', body: 'جدّد النهارده عشان شغلك ما يقفش.' },
-    { left: 0, title: '⚠️ انتهى اشتراكك — جدّد خلال 3 أيام', body: 'بياناتك محفوظة. جدّد من صفحة «الاشتراك» خلال 3 أيام عشان الحساب ما يتقفلش.' },
-  ],
-};
+const STAGES = { trial: [{ left: 3 }, { left: 1 }, { left: 0 }], paid: [{ left: 7 }, { left: 3 }, { left: 1 }, { left: 0 }] };
 
 function stageFor(kind, daysLeft) {
   // أقرب مرحلة وصلنالها (left >= daysLeft) — مرة واحدة لكل مرحلة
@@ -252,7 +240,7 @@ function stageFor(kind, daysLeft) {
 
 export async function runSubscriptionJobs(env, { now = Date.now() } = {}) {
   const out = { reminders: 0, suspended: 0 };
-  const { loadNotifySettings } = await import('../lib/renewal-settings.js');
+  const { loadNotifySettings, customerMessage } = await import('../lib/renewal-settings.js');
   const NS = await loadNotifySettings(env); // إعدادات المالك: أي تنبيهات العميل مفعّلة
   const { results } = await env.DB.prepare(
     `SELECT o.id, o.name, o.name_ar, o.status AS office_status, o.trial_ends_at, o.suspended_reason, o.last_trial_warning_at, o.last_expired_notice_at,
@@ -290,7 +278,7 @@ export async function runSubscriptionJobs(env, { now = Date.now() } = {}) {
       // آخر مرحلة اتبعتت محفوظة في offices.last_trial_warning_at (من غير قراءة زيادة)
       const key = `${kind}:${stage.left}:${new Date(end).toISOString().slice(0, 10)}`;
       if (r.last_trial_warning_at !== key) {
-        if (!silent) await notifyOffice(env, r.id, { type: 'subscription_reminder', title: stage.title, body: stage.body, priority: stage.left <= 1 ? 'high' : 'normal' });
+        if (!silent) await notifyOffice(env, r.id, { type: 'subscription_reminder', ...customerMessage(NS, kind[0] + stage.left, { office: name, date: arDate(end) }), priority: stage.left <= 1 ? 'high' : 'normal' });
         // وقت تنبيه «انتهى» محفوظ في last_expired_notice_at: القفل بيستنى فترة السماح من بعده
         const noticeAt = stage.left === 0 && kind === 'paid' ? iso(now) : null;
         await env.DB.prepare('UPDATE offices SET last_trial_warning_at = ?, last_expired_notice_at = COALESCE(?, last_expired_notice_at) WHERE id = ?').bind(key, noticeAt, r.id).run();
@@ -304,7 +292,7 @@ export async function runSubscriptionJobs(env, { now = Date.now() } = {}) {
     if (paidLapsed && enforce && end + PAID_GRACE_DAYS * DAY < now && noticed !== null && now - noticed >= PAID_GRACE_DAYS * DAY - 3600e3) {
       await env.DB.prepare(`UPDATE offices SET status = 'suspended', suspended_reason = 'انتهى الاشتراك' WHERE id = ? AND status = 'active'`).bind(r.id).run();
       await history(env, r.id, r, { status: 'suspended' }, null, 'انتهى الاشتراك (تلقائي)');
-      await notifyOffice(env, r.id, { title: '🔒 الحساب اتقفل لحد التجديد', body: 'اشتراكك خلص ومتجدّدش. بياناتك كلها محفوظة — جدّد من صفحة «الاشتراك» والحساب يفتح على طول بعد مراجعة التحويل.' });
+      await notifyOffice(env, r.id, customerMessage(NS, 'plock', { office: name, date: arDate(end) }));
       summary.locked = (summary.locked || []).concat(name);
       out.suspended++;
     }

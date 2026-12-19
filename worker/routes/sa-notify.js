@@ -4,7 +4,7 @@ import { audit } from '../lib/audit.js';
 import { safeJson } from '../lib/validation.js';
 import { pushConfigured } from '../services/web-push.js';
 import { sendToAdmin } from '../services/team-push.js';
-import { NOTIFY_KEY, loadNotifySettings, sanitizeNotify, STEP_IDS } from '../lib/renewal-settings.js';
+import { NOTIFY_KEY, loadNotifySettings, sanitizeNotify, STEP_IDS, CUSTOMER_MESSAGES } from '../lib/renewal-settings.js';
 import { RENEWAL_STEPS } from '../services/renewal-followups.js';
 
 const P = '/api/superadmin/notify';
@@ -55,8 +55,13 @@ async function pushTest({ env, superAdmin }) {
 async function getSettings({ env }) {
   const steps = [];
   for (const kind of ['paid', 'trial']) for (const s of RENEWAL_STEPS[kind]) steps.push({ id: s.id, kind, left: s.left, task: s.kind, note: s.note });
+  // آخر رسايل تلقائية وصلت للعملاء (عشان المالك يشوف إيه اللي اتبعت فعلاً)
+  const sent = await env.DB.prepare(
+    `SELECT n.title, n.body, n.created_at, COALESCE(o.name_ar, o.name) AS office_name FROM notifications n
+     LEFT JOIN offices o ON o.id = n.office_id WHERE n.type = 'subscription_reminder' ORDER BY n.id DESC LIMIT 30`
+  ).all();
   return ok(env, {
-    settings: await loadNotifySettings(env), steps,
+    settings: await loadNotifySettings(env), steps, messages: CUSTOMER_MESSAGES, sent: sent.results || [],
     channels: { push: pushConfigured(env), telegram: !!env.TELEGRAM_BOT_TOKEN },
   });
 }
@@ -64,7 +69,10 @@ async function getSettings({ env }) {
 async function putSettings({ request, env, superAdmin }) {
   const b = await safeJson(request);
   if (!b || typeof b !== 'object') return fail(env, 'بيانات ناقصة', 400);
-  const clean = sanitizeNotify(b.settings ?? b);
+  const input = b.settings ?? b;
+  // حفظ من غير «النصوص» ما يمسحش اللي المالك كتبه قبل كده
+  if (input.customer?.messages === undefined) input.customer = { ...input.customer, messages: (await loadNotifySettings(env)).customer.messages };
+  const clean = sanitizeNotify(input);
   await env.DB.prepare(
     `INSERT INTO platform_settings (key, value, updated_by, updated_at) VALUES (?,?,?,datetime('now'))
      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at`

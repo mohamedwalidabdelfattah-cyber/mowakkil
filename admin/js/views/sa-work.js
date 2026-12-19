@@ -108,7 +108,7 @@ export function mountWork(host, me) {
         return `
         <div class="item adm-task ${t.overdue ? 'is-late' : ''}" data-id="${t.id}">
           <div class="top">
-            <span class="name">${KIND_ICON[t.kind] || '📌'} <a href="#" data-open-office="${t.office_id}">${esc(t.office_name)}</a></span>
+            <span class="name">${KIND_ICON[t.kind] || '📌'} <a href="#" data-client="office:${t.office_id}">${esc(t.office_name)}</a></span>
             <span class="badge ${t.status === 'done' ? 'active' : t.overdue ? 'suspended' : 'trial'}">${badge}</span>
           </div>
           <div class="meta">👤 ${esc(t.owner_name || '—')}${t.contact_hidden ? ' · 🔒' : ''}
@@ -120,6 +120,7 @@ export function mountWork(host, me) {
           <div class="adm-actions">
             ${contactButtons({ phone: t.owner_phone, country: t.country, officeId: t.office_id, officeName: t.office_name, taskId: t.id, name: t.owner_name, waText: subMsg(t, t.owner_name) })}
             <button class="btn btn-ghost btn-sm" data-log="${t.id}">📝 سجّل من غير اتصال</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-client="office:${t.office_id}">📇 ملف العميل</button>
             <button class="btn btn-ghost btn-sm" data-snooze="${t.id}" title="أجّلها ليوم بكرة">⏭️ بكرة</button>
           </div>` : ''}
         </div>`;
@@ -274,7 +275,7 @@ export function mountCrm(host, me) {
         <div class="item adm-crm ${o.due ? 'is-due' : ''}">
           <div class="top">
             <span class="name">${pick ? `<input type="checkbox" data-pick="${o.id}" ${selected.has(o.id) ? 'checked' : ''}>` : ''}
-              <a href="#" data-open-office="${o.id}">${esc(o.office_name || 'مكتب #' + o.id)}</a>
+              <a href="#" data-client="office:${o.id}">${esc(o.office_name || 'مكتب #' + o.id)}</a>
               ${o.country === 'SA' ? '<span class="sa-country sa-country-SA">🇸🇦</span>' : ''}</span>
             <span class="badge adm-st-${o.status}">${esc(o.status_label)}</span>
           </div>
@@ -290,6 +291,7 @@ export function mountCrm(host, me) {
           <div class="adm-actions">
             ${contactButtons({ phone: o.owner_phone, country: o.country, officeId: o.id, officeName: o.office_name, name: o.owner_name, waText: subMsg(o, o.owner_name) })}
             <button class="btn btn-ghost btn-sm" data-log="${o.id}">📝 سجّل تواصل</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-client="office:${o.id}">📇 ملف العميل</button>
           </div>
         </div>`;
       }).join('')}`;

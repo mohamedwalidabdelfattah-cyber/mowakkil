@@ -2,6 +2,8 @@
 import { saApiJson, login, getSAToken, clearSAToken, onAuthExpired } from './api.js';
 import { start } from './views/superadmin.js';
 import { installDialer } from './dial.js';
+import { installClientCard } from './views/sa-clients.js';
+import { installHelp } from './help.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -48,6 +50,8 @@ $('adm-login-form').addEventListener('submit', async (e) => {
 });
 
 installDialer(); // أزرار «اتصل»/«واتساب» في كل الشاشات → فورم نتيجة المكالمة
+installClientCard(); // «ملف العميل» من أي شاشة
+installHelp(); // زرار «شرح» للموظفين
 document.addEventListener('adm-logout', () => { clearSAToken(); location.reload(); });
 
 // PWA: تثبيت لوحة الإدارة كتطبيق لوحده بأيقونته

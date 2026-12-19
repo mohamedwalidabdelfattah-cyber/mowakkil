@@ -71,6 +71,7 @@ export async function mountFollowup(host) {
       <h3 style="margin:0">📣 متابعة الفترة التجريبية</h3>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-ghost btn-sm" data-fu="templates">✏️ الرسايل</button>
+        ${document.querySelector('[data-sa-tab="audit"]') ? '<a class="btn btn-ghost btn-sm" href="#/notify">🤖 الرسايل التلقائية</a>' : ''}
         <button class="btn btn-ghost btn-sm" data-fu="reload">↻ تحديث</button>
       </div>
     </div>
@@ -139,6 +140,7 @@ function renderList(host) {
         ${i.note ? `<div class="meta fu-note">📝 ${esc(i.note)}</div>` : ''}
         <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
           ${i.owner_phone && !i.stopped ? `<button class="btn btn-primary btn-sm" data-send="${i.office_id}">💬 ${next ? 'ابعت' : 'ابعت رسالة'}</button>` : ''}
+          <button class="btn btn-ghost btn-sm" type="button" data-client="office:${i.office_id}">📇 ملف العميل</button>
           <button class="btn btn-ghost btn-sm" data-note="${i.office_id}">📝 ملاحظة</button>
           <button class="btn btn-ghost btn-sm" data-stop="${i.office_id}">${i.stopped ? '▶️ رجّع المتابعة' : '⏸ وقّف المتابعة'}</button>
         </div>

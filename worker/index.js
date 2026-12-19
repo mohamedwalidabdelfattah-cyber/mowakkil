@@ -43,6 +43,8 @@ import * as integrationsRoutes    from './routes/integrations.js'; // الربط
 import { getAccess, permissionFor, can, canAccessCase } from './lib/permissions.js';
 import { loadSuperAdmin, saCan, saPermFor, denied } from './lib/sa-permissions.js';
 import * as saTeamRoutes          from './routes/sa-team.js';
+import * as saClientsRoutes       from './routes/sa-clients.js';
+import * as saSalesRoutes         from './routes/sa-sales.js';
 import * as saSubscriptionsRoutes from './routes/sa-subscriptions.js';
 import { isAiRequest, checkAiQuota, recordAiUse } from './lib/ai-quota.js';
 import { ensureFinanceRepaired } from './services/finance-repair.js';
@@ -66,6 +68,8 @@ const SUPERADMIN_ROUTES = [
   ...followupRoutes.superadminRoutes,
   ...saSubscriptionsRoutes.routes, // الاشتراكات: حالة كل مكتب + تفعيل/مد/إيقاف
   ...saTeamRoutes.routes,   // فريق المبيعات: الحسابات والصلاحيات وتوزيع الشغل والمتابعة
+  ...saSalesRoutes.routes,     // هدف اليوم وسكريبت المكالمة ومتابعة الفريق
+  ...saClientsRoutes.routes,   // كل العملاء (مكاتب + محتملين) وكارت العميل
 ];
 
 const CLIENT_PORTAL_ROUTES = [

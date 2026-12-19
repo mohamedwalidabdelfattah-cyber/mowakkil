@@ -282,7 +282,7 @@ async function crmList({ env, url, superAdmin }) {
 }
 
 // سجل عميل واحد: المكالمات والرسايل والمهام ومين عملها
-async function officeHistory({ env, params, superAdmin }) {
+export async function officeHistory({ env, params, superAdmin }) {
   const id = toInt(params[0]);
   if (!id) return fail(env, 'id غلط', 400);
   if (!(await canSeeOffice(env, superAdmin, id))) return fail(env, 'المكتب مش موجود', 404);
