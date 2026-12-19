@@ -56,7 +56,7 @@ export async function render(host) {
     <div id="tab-chat" class="tab-content">
       <div class="card" style="padding:0;overflow:hidden">
         <div class="chat-header">
-          <div class="chat-avatar">⚖️</div>
+          <div class="chat-avatar"><img src="/assets/logos/fx-emblem.webp" alt="مُوكِّل"></div>
           <div style="flex:1">
             <div class="chat-title">المساعد القانوني الذكي</div>
             <div class="chat-subtitle">يبحث في قاعدة البيانات + الإنترنت</div>
@@ -83,7 +83,6 @@ export async function render(host) {
 
         <div id="chat-messages" class="chat-messages">
           <div class="chat-welcome">
-            <div style="font-size:48px;margin-bottom:12px">⚖️</div>
             ${chatWelcome(true)}
             <div id="chat-sugg"></div>
           </div>
@@ -315,7 +314,6 @@ export async function render(host) {
     chatFileInput.value = '';
     chatMessages.innerHTML = `
       <div class="chat-welcome">
-        <div style="font-size:48px;margin-bottom:12px">⚖️</div>
         ${chatWelcome(false)}
         <div id="chat-sugg"></div>
       </div>

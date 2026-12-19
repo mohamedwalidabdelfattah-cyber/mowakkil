@@ -103,3 +103,37 @@ body .signup-card:has(>.mkfx) .signup-brand{display:none}
 html body .af-brand>div>:first-child{background:linear-gradient(180deg,#F2B441 10%,#D48C12 55%,#AD6D06);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;font-weight:800}
 /* التحية: ذهبي غني واضح على الكحلي */
 html body .welcome-label{color:#F0B548!important;opacity:1!important;font-weight:700!important;font-size:15px!important}
+
+/* ===== لمعة متدرجة بألوان اللوجو ===== */
+.mksheen{position:absolute!important;inset:0!important;margin:0!important;padding:0!important;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:1;display:block!important;width:auto!important;height:auto!important;background:none!important;direction:ltr}
+.mksheen>i{position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(100deg,transparent 10%,rgba(124,92,230,.14) 32%,rgba(242,180,65,.20) 48%,rgba(255,227,160,.22) 54%,rgba(212,140,18,.12) 68%,transparent 90%);transform:translateX(-110%);animation:mksheen 9s cubic-bezier(.45,0,.35,1) infinite}
+@keyframes mksheen{0%{transform:translateX(-110%)}42%,100%{transform:translateX(330%)}}
+.mksheen.off>i{animation-play-state:paused}
+/* ===== التحية بتدرج اللوجو وحركة هادية ===== */
+html body .welcome-label{display:inline-block;font-size:21px!important;font-weight:800!important;background:linear-gradient(100deg,#D48C12 0%,#F2B441 22%,#FFE8AE 38%,#F2B441 54%,#C27A08 72%,#D48C12 100%)!important;background-size:220% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;animation:mk-greet 6s linear infinite}
+@keyframes mk-greet{from{background-position:220% 0}to{background-position:0 0}}
+/* ===== الأزرار السريعة: كحلي الهوية وأيقونة ذهبية ===== */
+html body .quick-actions{background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+html body .quick-actions .quick-action-btn{background:linear-gradient(135deg,#101C52,#22388A 60%,#3550B8)!important;border:1px solid rgba(242,180,65,.55)!important;box-shadow:0 14px 24px -16px rgba(16,30,90,.8)!important;color:#fff!important}
+html body .quick-actions .quick-action-btn{-webkit-text-fill-color:#fff}
+html body .quick-actions .quick-action-btn:hover{background:linear-gradient(135deg,#182766,#2C409A 60%,#4C5BD0)!important;border-color:#F2B441!important}
+html body .quick-actions .quick-action-btn .qa-icon{display:inline-flex!important;align-items:center;justify-content:center;width:44px;height:44px;border-radius:13px;margin-bottom:8px;background:linear-gradient(135deg,#F2B441,#D48C12 55%,#AD6D06)!important;box-shadow:0 8px 14px -8px rgba(242,180,65,.8)}
+html body .quick-actions .quick-action-btn .qa-icon :is(svg,svg *){stroke:#111B4A!important;fill:none!important;margin:0!important}
+/* ===== المساعد القانوني ===== */
+html body .chat-header{background:linear-gradient(120deg,#0A1033,#1B2A6E 55%,#2C409A)!important;border-bottom:3px solid #D48C12!important;color:#fff!important}
+html body .chat-header .chat-title{color:#F2B441!important;font-weight:800}
+html body .chat-header .chat-subtitle{color:#D5DCF5!important}
+html body .chat-header .chat-new-btn{color:#F2B441!important;background:rgba(255,255,255,.08)!important;border-color:rgba(242,180,65,.5)!important}
+html body .chat-header .chat-avatar{background:none!important;box-shadow:none!important;width:62px!important;height:36px!important;border-radius:0!important}
+html body .chat-avatar img{width:100%;height:100%;object-fit:contain}
+html body .chat-welcome>.mkfx{--w:230px;margin:6px auto 16px;border-radius:24px;background:linear-gradient(160deg,#0A1033,#1B2A6E 60%,#2C409A);box-shadow:0 0 0 1px rgba(242,180,65,.6),0 18px 30px -18px rgba(16,30,90,.8)}
+html body .chat-send-btn{background:linear-gradient(135deg,#F2B441,#D48C12 55%,#AD6D06)!important;color:#111B4A!important}
+/* الأزرار الأساسية بكحلي الهوية */
+html body :is(#view-host,.signup-card,.modal) .btn-primary{background:linear-gradient(135deg,#132350,#2A44A6)!important;color:#fff!important}
+@media (prefers-reduced-motion:reduce){.mksheen{display:none!important}html body .welcome-label{animation:none}}
+html body .chat-header .chat-avatar{border:0!important}
+html body #view-host .tab-btn:is(.primary,.active){background:linear-gradient(135deg,#132350,#2A44A6)!important;color:#fff!important;-webkit-text-fill-color:#fff}
+html body #view-host .tab-btn:is(.primary,.active) *{color:#fff!important;stroke:#fff}
+/* وقت السكرول كل الحركة الإضافية بتقف */
+html.mk-scrolling .mksheen{visibility:hidden}
+html.mk-scrolling .mksheen>i,html.mk-scrolling .welcome-label{animation-play-state:paused!important}

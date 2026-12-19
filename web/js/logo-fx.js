@@ -6,7 +6,7 @@
   // المكان: [العنصر، آخره ولا أوله، نسخة خفيفة]
   const SPOTS = [
     ['.welcome-hero', 'beforeend'], ['.app-footer .af-card'], ['.site-footer .sf-inner'],
-    ['.landing-hero-image'], ['.signup-card'], ['.landing-cta-section'], ['#login-gate-view .gate-card-login'], ['.signup-side'],
+    ['.landing-hero-image'], ['.signup-card'], ['.chat-welcome'], ['.landing-cta-section'], ['#login-gate-view .gate-card-login'], ['.signup-side'],
     ['body:not(:has(#pay-form)) .pricing-hero'],
     ['.drawer .drawer-header', 'beforeend', true], ['#view-host:has(.more-group) .app-top', 'beforeend', true],
   ];
@@ -29,7 +29,31 @@
   const io = 'IntersectionObserver' in window
     ? new IntersectionObserver(list => list.forEach(e => e.target.classList.toggle('off', !e.isIntersecting)))
     : null;
+  // لمعة متحركة على الهيدر والفوتر وكروت العناوين: transform بس علشان متتقلش الموقع
+  const SHEEN = '.topbar,.landing-topbar,.site-footer,.app-footer .af-card,.welcome-hero,#view-host .app-top,.drawer .drawer-header,.landing-stats,.landing-cta-section,.pricing-hero,.signup-side,.chat-header,.plan-card-lg,.landing-feature-card';
+  // على الموبايل: الهيدر وكروت العناوين بس، وكله بيقف وقت السكرول
+  const TOUCH = matchMedia('(hover: none)').matches;
+  let idle;
+  addEventListener('scroll', () => {
+    const c = document.documentElement.classList;
+    if (!idle) c.add('mk-scrolling');
+    clearTimeout(idle);
+    idle = setTimeout(() => { c.remove('mk-scrolling'); idle = 0; }, 250);
+  }, { passive: true, capture: true });
+
+  function sheen() {
+    const list = TOUCH ? '.topbar,.landing-topbar,.welcome-hero,#view-host .app-top,.chat-header,.pricing-hero' : SHEEN;
+    let hosts; try { hosts = document.querySelectorAll(list); } catch { return; }
+    hosts.forEach(host => {
+      if (host.querySelector(':scope > .mksheen')) return;
+      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      host.insertAdjacentHTML('beforeend', '<span class="mksheen" aria-hidden="true"><i></i></span>');
+      io?.observe(host.lastElementChild);
+    });
+  }
+
   function mount() {
+    sheen();
     for (const [sel, where = 'afterbegin', mini] of SPOTS) {
       let hosts; try { hosts = document.querySelectorAll(sel); } catch { continue; }   // متصفح قديم من غير :has
       hosts.forEach(host => {
