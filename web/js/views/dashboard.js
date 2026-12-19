@@ -421,7 +421,7 @@ function drawMonthlyChart(data) {
     data: {
       labels: data.months,
       datasets: [
-        { label: 'الإيرادات', data: data.revenues, borderColor: PALETTE.gold, backgroundColor: areaGradient(c2d, '#D4AF37'), fill: true },
+        { label: 'الإيرادات', data: data.revenues, borderColor: PALETTE.gold, backgroundColor: areaGradient(c2d, '#E2931C'), fill: true },
         { label: 'المصاريف', data: data.expenses, borderColor: PALETTE.navy2, backgroundColor: 'transparent', borderDash: [5, 4], fill: false },
       ],
     },

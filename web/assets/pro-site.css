@@ -1,59 +1,59 @@
 /* شكل صفحات الموقع: اللاندنج والدخول والباقات والتسجيل والدفع (ألوان ورسومات بس) */
-body .landing-topbar,body .topbar.pricing-topbar{background:linear-gradient(90deg,transparent,#B38B1D 18%,#F6E3A1 50%,#B38B1D 82%,transparent) bottom/100% 2px no-repeat,linear-gradient(120deg,#0A1033,#1B2A6E 55%,#2C409A)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-bottom:0!important}
-body .landing-hero,body .pricing-page .pricing-hero,body .pricing-hero{background:radial-gradient(ellipse 55% 60% at 0 0,rgba(246,200,90,.34),transparent 70%),radial-gradient(ellipse 60% 70% at 100% 100%,rgba(124,92,230,.55),transparent 70%),linear-gradient(135deg,#0A1033 0%,#182766 45%,#2A44A6 78%,#4C5BD0 100%)!important}
+body .landing-topbar,body .topbar.pricing-topbar{background:linear-gradient(90deg,transparent,#B07216 18%,#F3BA5E 50%,#B07216 82%,transparent) bottom/100% 2px no-repeat,linear-gradient(120deg,#0A1033,#1B2A6E 55%,#2C409A)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-bottom:0!important}
+body .landing-hero,body .pricing-page .pricing-hero,body .pricing-hero{background:radial-gradient(ellipse 55% 60% at 0 0,rgba(245,175,71,.34),transparent 70%),radial-gradient(ellipse 60% 70% at 100% 100%,rgba(124,92,230,.55),transparent 70%),linear-gradient(135deg,#0A1033 0%,#182766 45%,#2A44A6 78%,#4C5BD0 100%)!important}
 body .landing-hero::after{opacity:.5}
 body .landing-hero-image::before{display:none}
 body .landing-hero-image img{width:min(560px,100%)!important;height:auto!important;max-height:none!important;filter:drop-shadow(0 26px 30px rgba(3,7,26,.55))}
 
 /* كروت المميزات: شريط كحلي برسمة */
-body .landing-feature-card{position:relative;padding-top:172px!important;border:1px solid #DDE4F6!important;border-radius:22px!important;overflow:hidden;background:var(--fc-art,url(/assets/art/justice.svg)) center top 6px/auto 138px no-repeat,linear-gradient(#D4AF37,#D4AF37) left 0 top 150px/100% 3px no-repeat,radial-gradient(ellipse 60% 80% at 50% 0,rgba(124,92,230,.55),transparent 75%) left 0 top 0/100% 150px no-repeat,linear-gradient(120deg,#0A1033,#1B2A6E 55%,#2C409A) left 0 top 0/100% 150px no-repeat,linear-gradient(170deg,#FFFFFF 55%,#EEF2FF)!important;box-shadow:0 20px 40px -26px rgba(16,30,90,.55)!important}
+body .landing-feature-card{position:relative;padding-top:172px!important;border:1px solid #DDE4F6!important;border-radius:22px!important;overflow:hidden;background:var(--fc-art,url(/assets/art/justice.svg)) center top 6px/auto 138px no-repeat,linear-gradient(#E2931C,#E2931C) left 0 top 150px/100% 3px no-repeat,radial-gradient(ellipse 60% 80% at 50% 0,rgba(124,92,230,.55),transparent 75%) left 0 top 0/100% 150px no-repeat,linear-gradient(120deg,#0A1033,#1B2A6E 55%,#2C409A) left 0 top 0/100% 150px no-repeat,linear-gradient(170deg,#FFFFFF 55%,#EEF2FF)!important;box-shadow:0 20px 40px -26px rgba(16,30,90,.55)!important}
 body .landing-feature-card:nth-child(2){--fc-art:url(/assets/art/docs.svg)}
 body .landing-feature-card:nth-child(3){--fc-art:url(/assets/art/calendar.svg)}
 body .landing-feature-card:nth-child(4){--fc-art:url(/assets/art/money.svg)}
 body .landing-feature-card:nth-child(5){--fc-art:url(/assets/art/ai.svg)}
 body .landing-feature-card:nth-child(6){--fc-art:url(/assets/art/scales.svg)}
-body .landing-feature-icon{background:linear-gradient(135deg,#F6E3A1,#D9B341 45%,#B38B1D)!important;color:#171204!important}
+body .landing-feature-icon{background:linear-gradient(135deg,#F3BA5E,#E49622 45%,#B07216)!important;color:#171204!important}
 body .landing-feature-icon *{color:#171204!important}
-body .landing-stats{background:radial-gradient(ellipse 55% 60% at 0 0,rgba(246,200,90,.34),transparent 70%),radial-gradient(ellipse 60% 70% at 100% 100%,rgba(124,92,230,.55),transparent 70%),linear-gradient(135deg,#0A1033 0%,#182766 45%,#2A44A6 78%,#4C5BD0 100%)!important}
+body .landing-stats{background:radial-gradient(ellipse 55% 60% at 0 0,rgba(245,175,71,.34),transparent 70%),radial-gradient(ellipse 60% 70% at 100% 100%,rgba(124,92,230,.55),transparent 70%),linear-gradient(135deg,#0A1033 0%,#182766 45%,#2A44A6 78%,#4C5BD0 100%)!important}
 body .landing-stats :is(.landing-stat-num,.landing-stat-label){color:#fff!important}
-body .landing-stats .landing-stat-num{color:#F6E3A1!important}
-body .landing-faq-item{background:linear-gradient(160deg,#FFFFFF 50%,#EEF2FF)!important;border:1px solid #DDE4F6!important;border-inline-start:4px solid #D4AF37!important;border-radius:14px!important}
-body .landing-cta-section{background:radial-gradient(ellipse 55% 60% at 0 0,rgba(246,200,90,.34),transparent 70%),radial-gradient(ellipse 60% 70% at 100% 100%,rgba(124,92,230,.55),transparent 70%),linear-gradient(135deg,#0A1033 0%,#182766 45%,#2A44A6 78%,#4C5BD0 100%)!important;padding-top:28px!important}
+body .landing-stats .landing-stat-num{color:#F3BA5E!important}
+body .landing-faq-item{background:linear-gradient(160deg,#FFFFFF 50%,#EEF2FF)!important;border:1px solid #DDE4F6!important;border-inline-start:4px solid #E2931C!important;border-radius:14px!important}
+body .landing-cta-section{background:radial-gradient(ellipse 55% 60% at 0 0,rgba(245,175,71,.34),transparent 70%),radial-gradient(ellipse 60% 70% at 100% 100%,rgba(124,92,230,.55),transparent 70%),linear-gradient(135deg,#0A1033 0%,#182766 45%,#2A44A6 78%,#4C5BD0 100%)!important;padding-top:28px!important}
 
 /* الأزرار */
-body :is(.landing-btn-ghost,.landing-cta-secondary){background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04))!important;border-color:rgba(232,204,114,.55)!important;color:#FBEFC4!important}
+body :is(.landing-btn-ghost,.landing-cta-secondary){background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04))!important;border-color:rgba(235,177,91,.55)!important;color:#F3BA5E!important}
 body :is(.pricing-page,.auth-page) .btn-primary,body #login-gate-view .btn-primary{background:linear-gradient(135deg,#132350,#2A44A6)!important;color:#fff!important}
 body :is(.pricing-page,.auth-page) .btn-ghost,body .plan-cta-lg.secondary{background:linear-gradient(180deg,#F7F9FF,#E4EBFB)!important;border:1px solid #C9D6F4!important;color:#14255A!important}
-body .plan-cta-lg.primary{background:linear-gradient(135deg,#F6E3A1,#D9B341 45%,#B38B1D)!important;border:0!important;color:#171204!important}
+body .plan-cta-lg.primary{background:linear-gradient(135deg,#F3BA5E,#E49622 45%,#B07216)!important;border:0!important;color:#171204!important}
 
 /* الدخول */
-body #login-gate-view .gate-wrapper{background:radial-gradient(ellipse 55% 60% at 0 0,rgba(246,200,90,.34),transparent 70%),radial-gradient(ellipse 60% 70% at 100% 100%,rgba(124,92,230,.55),transparent 70%),linear-gradient(135deg,#0A1033 0%,#182766 45%,#2A44A6 78%,#4C5BD0 100%)!important}
-body #login-gate-view .gate-card-login{overflow:hidden;border-radius:24px!important;background:linear-gradient(#D4AF37,#D4AF37) left 0 top 196px/100% 3px no-repeat,linear-gradient(120deg,#0A1033,#1B2A6E 55%,#2C409A) left 0 top 0/100% 196px no-repeat,linear-gradient(170deg,#FFFFFF,#F1F4FF)!important;padding-top:214px!important}
+body #login-gate-view .gate-wrapper{background:radial-gradient(ellipse 55% 60% at 0 0,rgba(245,175,71,.34),transparent 70%),radial-gradient(ellipse 60% 70% at 100% 100%,rgba(124,92,230,.55),transparent 70%),linear-gradient(135deg,#0A1033 0%,#182766 45%,#2A44A6 78%,#4C5BD0 100%)!important}
+body #login-gate-view .gate-card-login{overflow:hidden;border-radius:24px!important;background:linear-gradient(#E2931C,#E2931C) left 0 top 196px/100% 3px no-repeat,linear-gradient(120deg,#0A1033,#1B2A6E 55%,#2C409A) left 0 top 0/100% 196px no-repeat,linear-gradient(170deg,#FFFFFF,#F1F4FF)!important;padding-top:214px!important}
 body #login-gate-view .gate-card-login .gate-icon{display:none}
 
 /* الباقات */
-body .plan-card-lg{background:url(/assets/art/scales.svg) left 10px top 8px/120px no-repeat,linear-gradient(#D4AF37,#D4AF37) left 0 top 112px/100% 3px no-repeat,linear-gradient(120deg,#0A1033,#1B2A6E 55%,#2C409A) left 0 top 0/100% 112px no-repeat,linear-gradient(170deg,#FFFFFF 55%,#EEF2FF)!important;overflow:visible;border-radius:22px!important}
-body .plan-card-lg.popular{background:url(/assets/logos/fx-emblem.webp) left 8px top 16px/140px no-repeat,linear-gradient(#D4AF37,#D4AF37) left 0 top 112px/100% 3px no-repeat,radial-gradient(ellipse 70% 100% at 100% 0,rgba(246,200,90,.35),transparent 70%) left 0 top 0/100% 112px no-repeat,linear-gradient(120deg,#0A1033,#1B2A6E 55%,#2C409A) left 0 top 0/100% 112px no-repeat,linear-gradient(170deg,#FFFFFF 55%,#FFF7DD)!important;border:2px solid #D4AF37!important}
+body .plan-card-lg{background:url(/assets/art/scales.svg) left 10px top 8px/120px no-repeat,linear-gradient(#E2931C,#E2931C) left 0 top 112px/100% 3px no-repeat,linear-gradient(120deg,#0A1033,#1B2A6E 55%,#2C409A) left 0 top 0/100% 112px no-repeat,linear-gradient(170deg,#FFFFFF 55%,#EEF2FF)!important;overflow:visible;border-radius:22px!important}
+body .plan-card-lg.popular{background:url(/assets/logos/fx-emblem.webp) left 8px top 16px/140px no-repeat,linear-gradient(#E2931C,#E2931C) left 0 top 112px/100% 3px no-repeat,radial-gradient(ellipse 70% 100% at 100% 0,rgba(245,175,71,.35),transparent 70%) left 0 top 0/100% 112px no-repeat,linear-gradient(120deg,#0A1033,#1B2A6E 55%,#2C409A) left 0 top 0/100% 112px no-repeat,linear-gradient(170deg,#FFFFFF 55%,#FCF1E0)!important;border:2px solid #E2931C!important}
 body .plan-card-lg{border-top-left-radius:22px!important}
 body .plan-card-lg .plan-name-lg{color:#fff!important}
 body .plan-card-lg .plan-desc-lg{color:#C9D2EE!important;margin-bottom:40px!important}
-body .comparison-table thead th{background:linear-gradient(120deg,#0A1033,#1B2A6E 55%,#2C409A)!important;color:#F6E3A1!important}
-body .comparison-table .check,body .plan-features-lg li::before{color:#B38B1D!important;background:#FBF0CE!important}
-body .billing-toggle .save-chip{background:#FBF0CE!important;color:#7A5B0A!important}
+body .comparison-table thead th{background:linear-gradient(120deg,#0A1033,#1B2A6E 55%,#2C409A)!important;color:#F3BA5E!important}
+body .comparison-table .check,body .plan-features-lg li::before{color:#B07216!important;background:#F6E8D2!important}
+body .billing-toggle .save-chip{background:#F6E8D2!important;color:#74490A!important}
 
 /* التسجيل والدفع */
-body .auth-page .signup-side,body.auth-page .signup-side{background:radial-gradient(ellipse 55% 60% at 0 0,rgba(246,200,90,.34),transparent 70%),radial-gradient(ellipse 60% 70% at 100% 100%,rgba(124,92,230,.55),transparent 70%),linear-gradient(135deg,#0A1033 0%,#182766 45%,#2A44A6 78%,#4C5BD0 100%)!important;}
-body .signup-card{border-top:4px solid #D4AF37!important;background:linear-gradient(170deg,#FFFFFF 60%,#EEF2FF)!important}
-body.pricing-page #pay-form,body.pricing-page .pricing-main>.card{background:linear-gradient(170deg,#FFFFFF 60%,#EEF2FF)!important;border-top:4px solid #D4AF37!important}
-body.pricing-page:has(#pay-form) .pricing-hero{border-radius:22px;overflow:hidden;margin-bottom:18px;background:url(/assets/art/money.svg) left 6px center/150px no-repeat,radial-gradient(ellipse 55% 60% at 0 0,rgba(246,200,90,.34),transparent 70%),radial-gradient(ellipse 60% 70% at 100% 100%,rgba(124,92,230,.55),transparent 70%),linear-gradient(135deg,#0A1033 0%,#182766 45%,#2A44A6 78%,#4C5BD0 100%)!important;padding:22px 16px 22px 150px!important}
+body .auth-page .signup-side,body.auth-page .signup-side{background:radial-gradient(ellipse 55% 60% at 0 0,rgba(245,175,71,.34),transparent 70%),radial-gradient(ellipse 60% 70% at 100% 100%,rgba(124,92,230,.55),transparent 70%),linear-gradient(135deg,#0A1033 0%,#182766 45%,#2A44A6 78%,#4C5BD0 100%)!important;}
+body .signup-card{border-top:4px solid #E2931C!important;background:linear-gradient(170deg,#FFFFFF 60%,#EEF2FF)!important}
+body.pricing-page #pay-form,body.pricing-page .pricing-main>.card{background:linear-gradient(170deg,#FFFFFF 60%,#EEF2FF)!important;border-top:4px solid #E2931C!important}
+body.pricing-page:has(#pay-form) .pricing-hero{border-radius:22px;overflow:hidden;margin-bottom:18px;background:url(/assets/art/money.svg) left 6px center/150px no-repeat,radial-gradient(ellipse 55% 60% at 0 0,rgba(245,175,71,.34),transparent 70%),radial-gradient(ellipse 60% 70% at 100% 100%,rgba(124,92,230,.55),transparent 70%),linear-gradient(135deg,#0A1033 0%,#182766 45%,#2A44A6 78%,#4C5BD0 100%)!important;padding:22px 16px 22px 150px!important}
 body.pricing-page:has(#pay-form) .pricing-hero :is(h1,p){color:#fff!important;font-size:revert}
 
 /* بدل الأخضر */
-body .support-fab{background:linear-gradient(135deg,#142455,#2A3F8F)!important;box-shadow:0 0 0 2px #D4AF37,0 12px 24px -8px rgba(11,18,34,.7)!important}
+body .support-fab{background:linear-gradient(135deg,#142455,#2A3F8F)!important;box-shadow:0 0 0 2px #E2931C,0 12px 24px -8px rgba(11,18,34,.7)!important}
 body .support-fab::after{display:none}
-body .support-fab svg{color:#F6E3A1}
+body .support-fab svg{color:#F3BA5E}
 
-body .site-footer{background:radial-gradient(600px 320px at 100% 0,rgba(246,200,90,.26),transparent 70%),radial-gradient(560px 360px at 0 100%,rgba(124,92,230,.45),transparent 70%),linear-gradient(170deg,#182766,#0A1033)!important}
+body .site-footer{background:radial-gradient(600px 320px at 100% 0,rgba(245,175,71,.26),transparent 70%),radial-gradient(560px 360px at 0 100%,rgba(124,92,230,.45),transparent 70%),linear-gradient(170deg,#182766,#0A1033)!important}
 body .site-footer .sf-inner{padding-top:24px!important}
-body .billing-toggle .save-chip,body .save-chip{background:#FBF0CE!important;color:#7A5B0A!important}
+body .billing-toggle .save-chip,body .save-chip{background:#F6E8D2!important;color:#74490A!important}
 @media (min-width:769px){body.pricing-page:not(:has(#pay-form)) .pricing-hero{background:url(/assets/art/money.svg) left 6% bottom 20px/220px no-repeat,url(/assets/art/scales.svg) right 6% bottom 20px/220px no-repeat,radial-gradient(ellipse 60% 70% at 100% 100%,rgba(124,92,230,.55),transparent 70%),linear-gradient(135deg,#0A1033,#182766 45%,#2A44A6 78%,#4C5BD0)!important}}

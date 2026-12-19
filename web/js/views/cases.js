@@ -1049,7 +1049,7 @@ function renderCaseAnalysis(r = {}, provider = '') {
       ${html}
     </div>`;
   const prob = String(r.success_probability || '');
-  const probColor = prob.includes('عالي') ? 'var(--success)' : prob.includes('منخفض') ? 'var(--danger)' : 'var(--warning, #B8860B)';
+  const probColor = prob.includes('عالي') ? 'var(--success)' : prob.includes('منخفض') ? 'var(--danger)' : 'var(--warning, #AF6D0A)';
   const meta = r._meta || {};
 
   return `

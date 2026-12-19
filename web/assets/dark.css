@@ -28,9 +28,9 @@ html[data-theme="dark"] {
   --navy-gradient: linear-gradient(135deg, #141C2E 0%, #1B2640 100%);
 
   /* الذهبي: لمسات خفيفة شفافة بدل البني الصريح */
-  --gold-300: #E6C866;
-  --gold-100: rgba(212, 175, 55, .16);
-  --gold-50: rgba(212, 175, 55, .08);
+  --gold-300: #E9AB4E;
+  --gold-100: rgba(226,147,28, .16);
+  --gold-50: rgba(226,147,28, .08);
 
   /* الحالات: ألوان أهدى + خلفيات شفافة من نفس اللون */
   --c-success: #4CC38A; --c-success-bg: rgba(76, 195, 138, .12); --c-success-bd: rgba(76, 195, 138, .30);
@@ -39,21 +39,21 @@ html[data-theme="dark"] {
   --c-info:    #6FB3F2; --c-info-bg:    rgba(111, 179, 242, .12); --c-info-bd:    rgba(111, 179, 242, .30);
 
   --gray-100: #1A2232;
-  --primary-light: rgba(212, 175, 55, .12);
+  --primary-light: rgba(226,147,28, .12);
 
   --sh-xs: 0 1px 2px rgba(0, 0, 0, .3);
   --sh-sm: 0 1px 2px rgba(0, 0, 0, .35), 0 0 0 1px rgba(255, 255, 255, .02);
   --sh-md: 0 12px 28px -10px rgba(0, 0, 0, .65), 0 0 0 1px rgba(255, 255, 255, .03);
   --sh-lg: 0 24px 56px -12px rgba(0, 0, 0, .75), 0 0 0 1px rgba(255, 255, 255, .04);
-  --ring: 0 0 0 3px rgba(212, 175, 55, .28);
+  --ring: 0 0 0 3px rgba(226,147,28, .28);
 }
 
 /* ---------- الأساس ---------- */
 html[data-theme="dark"] body { background: var(--bg) !important; color: var(--text-2) !important; }
 html[data-theme="dark"] a { color: var(--gold-300); }
-html[data-theme="dark"] ::selection { background: rgba(212, 175, 55, .35); color: #fff; }
+html[data-theme="dark"] ::selection { background: rgba(226,147,28, .35); color: #fff; }
 html[data-theme="dark"] img:not([src$=".svg"]):not(.no-dim) { filter: brightness(.92); }
-html[data-theme="dark"] .topbar .brand-logo img { filter: drop-shadow(0 2px 6px rgba(212, 175, 55, .35)); }
+html[data-theme="dark"] .topbar .brand-logo img { filter: drop-shadow(0 2px 6px rgba(226,147,28, .35)); }
 
 /* شريط التمرير */
 html[data-theme="dark"] ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -78,10 +78,10 @@ html[data-theme="dark"] :is(.stat .n.primary, .aip-title, .team-name, .role-titl
 /* ---------- الأزرار ---------- */
 /* الزرار الأساسي بالذهبي في الليلي: واضح على الأسطح الغامقة ومن نفس الهوية */
 html[data-theme="dark"] .btn-primary {
-  background: #CFAE45 !important; border-color: #CFAE45 !important; color: #10141D !important;
+  background: #E49622 !important; border-color: #E49622 !important; color: #10141D !important;
   box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset, var(--sh-xs) !important;
 }
-html[data-theme="dark"] .btn-primary:hover { background: #DBBC55 !important; border-color: #DBBC55 !important; }
+html[data-theme="dark"] .btn-primary:hover { background: #E69F36 !important; border-color: #E69F36 !important; }
 html[data-theme="dark"] .btn-primary .mi { color: #0B1222 !important; }
 html[data-theme="dark"] :is(.btn-ghost, .btn-secondary, .btn-outline, .btn-light, .btn:not([class*="btn-"])) {
   background: var(--surface-2) !important; color: var(--text-2) !important; border-color: var(--border-strong) !important;
@@ -93,7 +93,7 @@ html[data-theme="dark"] .btn-danger { background: #B42318 !important; border-col
 html[data-theme="dark"] :is(input, select, textarea, .input):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) {
   background: #0F1420 !important; color: var(--text) !important; border-color: var(--border-strong) !important;
 }
-html[data-theme="dark"] :is(input, select, textarea, .input):focus { border-color: rgba(212, 175, 55, .6) !important; box-shadow: var(--ring) !important; }
+html[data-theme="dark"] :is(input, select, textarea, .input):focus { border-color: rgba(226,147,28, .6) !important; box-shadow: var(--ring) !important; }
 html[data-theme="dark"] :is(input, textarea, .input)::placeholder { color: var(--text-4) !important; }
 html[data-theme="dark"] select option { background: #111827; color: var(--text); }
 html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
@@ -119,7 +119,7 @@ html[data-theme="dark"] [class*="skeleton"] {
   background: linear-gradient(90deg, #172034 0%, #1E2943 50%, #172034 100%) !important; background-size: 200% 100% !important;
 }
 html[data-theme="dark"] .fu-not_started { background: #3A1512; color: #FDA29B; }
-html[data-theme="dark"] .fu-stalled { background: #3A2A0E; color: #FEC84B; }
+html[data-theme="dark"] .fu-stalled { background: #3A2A0E; color: #FEAE37; }
 html[data-theme="dark"] .fu-expired { background: #1B2438; color: #98A2B6; }
 html[data-theme="dark"] .nt-slider { background: #33415E; }
 html[data-theme="dark"] .period-btn:not(.active), html[data-theme="dark"] .chip:not(.active) { background: var(--surface-2) !important; color: var(--text-2) !important; }
@@ -150,7 +150,7 @@ html[data-theme="dark"] [style*="color:#6"], html[data-theme="dark"] [style*="co
 }
 
 /* ---------- محرر المستندات: الورقة تفضل فاتحة زي الطباعة ---------- */
-html[data-theme="dark"] :is(.doc-paper, .ds-paper, .doc-editor-paper) { background: #FBFAF7 !important; color: #101828 !important; }
+html[data-theme="dark"] :is(.doc-paper, .ds-paper, .doc-editor-paper) { background: #FBF9F7 !important; color: #101828 !important; }
 
 /* ==========================================================================
    حجم الخط (الإعدادات ← المظهر) — بيكبّر/يصغّر محتوى الصفحات كله بنسبة ثابتة
@@ -226,20 +226,20 @@ html[data-theme="dark"] #theme-btn .th-moon { display: none; }
    ========================================================================== */
 html[data-theme="dark"] :is(.card, .chart-card, .stat, .item) { border-color: var(--border) !important; box-shadow: none !important; }
 html[data-theme="dark"] :is(.card, .chart-card, .stat, .item):hover { border-color: var(--border-strong) !important; }
-html[data-theme="dark"] .stat-icon { background: rgba(212, 175, 55, .10) !important; border-color: rgba(212, 175, 55, .22) !important; color: var(--gold-300) !important; }
-html[data-theme="dark"] h2 .mi, html[data-theme="dark"] h3 .mi, html[data-theme="dark"] h4 .mi { color: #C9A94A; }
+html[data-theme="dark"] .stat-icon { background: rgba(226,147,28, .10) !important; border-color: rgba(226,147,28, .22) !important; color: var(--gold-300) !important; }
+html[data-theme="dark"] h2 .mi, html[data-theme="dark"] h3 .mi, html[data-theme="dark"] h4 .mi { color: #E49622; }
 /* كارت الترحيب في الرئيسية */
 html[data-theme="dark"] .welcome-hero {
   background: linear-gradient(135deg, #161F33 0%, #111827 100%) !important; border: 1px solid var(--border) !important; box-shadow: none !important;
 }
-html[data-theme="dark"] .onb-card { background: var(--surface) !important; border-color: rgba(212, 175, 55, .22) !important; }
+html[data-theme="dark"] .onb-card { background: var(--surface) !important; border-color: rgba(226,147,28, .22) !important; }
 html[data-theme="dark"] .onb-step { background: var(--surface-2) !important; border-color: var(--border) !important; }
 html[data-theme="dark"] .onb-check { background: var(--surface-3) !important; }
 /* التابات المختارة: سطح أفتح + خط ذهبي رفيع */
 html[data-theme="dark"] :is(.filter-tabs button, .case-tab, .tabs button, .money-tabs button, .accounting-tabs button).active {
-  background: var(--surface-3) !important; color: var(--text) !important; box-shadow: inset 0 -2px 0 rgba(212, 175, 55, .7) !important;
+  background: var(--surface-3) !important; color: var(--text) !important; box-shadow: inset 0 -2px 0 rgba(226,147,28, .7) !important;
 }
-html[data-theme="dark"] .settings-tab.active { background: rgba(212, 175, 55, .10) !important; box-shadow: inset 0 0 0 1px rgba(212, 175, 55, .3) !important; }
+html[data-theme="dark"] .settings-tab.active { background: rgba(226,147,28, .10) !important; box-shadow: inset 0 0 0 1px rgba(226,147,28, .3) !important; }
 /* الشارات */
 html[data-theme="dark"] .badge { border: 1px solid transparent; }
 /* القوائم المنبثقة والنوافذ: طبقة أعلى */
@@ -247,10 +247,10 @@ html[data-theme="dark"] :is(.modal, .modal-content, .modal-box, .modal-card, .di
   background: var(--surface-3) !important; border: 1px solid var(--border-strong) !important; box-shadow: var(--sh-lg) !important;
 }
 /* قائمة «المزيد» */
-html[data-theme="dark"] .more-icon { background: rgba(212, 175, 55, .08) !important; color: #D8B95A !important; border: 1px solid rgba(212, 175, 55, .16); }
-html[data-theme="dark"] .more-item:hover .more-icon, html[data-theme="dark"] .more-item.open .more-icon { background: rgba(212, 175, 55, .16) !important; }
+html[data-theme="dark"] .more-icon { background: rgba(226,147,28, .08) !important; color: #E6A037 !important; border: 1px solid rgba(226,147,28, .16); }
+html[data-theme="dark"] .more-item:hover .more-icon, html[data-theme="dark"] .more-item.open .more-icon { background: rgba(226,147,28, .16) !important; }
 /* الشريط السفلي: النشط ذهبي هادي */
-html[data-theme="dark"] .bottom-nav-item.active .bottom-nav-icon { background: rgba(212, 175, 55, .12) !important; }
+html[data-theme="dark"] .bottom-nav-item.active .bottom-nav-icon { background: rgba(226,147,28, .12) !important; }
 /* مفاتيح التشغيل */
 html[data-theme="dark"] .nt-switch input:checked + .nt-slider { background: #3FA877 !important; }
 html[data-theme="dark"] .nt-row-ic { background: var(--surface-2) !important; }

@@ -108,18 +108,18 @@ function headerHtml(doc) {
 
 const SHARED_CSS = `
   body { direction: rtl; text-align: right; color: #0F172A; line-height: 1.6; }
-  h2 { font-size: 14pt; color: #0F172A; border-right: 4px solid #D4AF37; padding-right: 8px; margin: 18px 0 8px; }
+  h2 { font-size: 14pt; color: #0F172A; border-right: 4px solid #E2931C; padding-right: 8px; margin: 18px 0 8px; }
   table { width: 100%; border-collapse: collapse; margin: 6px 0 4px; direction: rtl; }
   th, td { border: 1px solid #CBD5E1; padding: 6px 8px; text-align: right; vertical-align: top; font-size: 10.5pt; }
   thead th { background: #0F172A; color: #FFFFFF; font-weight: bold; }
   tr.alt td { background: #F8FAFC; }
-  tr.total td { background: #FEF3C7; font-weight: bold; }
+  tr.total td { background: #F8E7CC; font-weight: bold; }
   td.num { direction: ltr; text-align: left; white-space: nowrap; }
   table.kv th { background: #F1F5F9; color: #0F172A; width: 40%; }
   table.header td { border: none; padding: 0; vertical-align: top; }
-  table.header { border-bottom: 3px solid #D4AF37; margin-bottom: 14px; }
+  table.header { border-bottom: 3px solid #E2931C; margin-bottom: 14px; }
   .brand { font-size: 18pt; font-weight: bold; color: #0F172A; }
-  .title { font-size: 15pt; font-weight: bold; color: #B8860B; margin-top: 2px; }
+  .title { font-size: 15pt; font-weight: bold; color: #AF6D0A; margin-top: 2px; }
   .meta { text-align: left; font-size: 9pt; color: #475569; width: 40%; }
   .muted { color: #64748B; font-size: 9pt; }
   ul { margin: 4px 0; padding-right: 20px; }

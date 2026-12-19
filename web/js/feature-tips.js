@@ -329,10 +329,10 @@ function ensureCss() {
   s.id = 'ftips-css';
   s.textContent = `
 .ftips{position:relative;z-index:90;display:flex;align-items:stretch;height:42px;
-  background:var(--surface);border-bottom:1px solid color-mix(in srgb,var(--gold-500,#C9A227) 40%,var(--border));
+  background:var(--surface);border-bottom:1px solid color-mix(in srgb,var(--gold-500,#CB8419) 40%,var(--border));
   box-shadow:0 2px 8px rgba(0,0,0,.06);animation:ftips-in .4s ease both}
 .ftips.pinned{position:fixed;top:0;animation:none}
-.ftips-badge{flex:none;display:flex;align-items:center;gap:6px;padding:0 14px;background:var(--gold-500,#C9A227);color:#1a1405;
+.ftips-badge{flex:none;display:flex;align-items:center;gap:6px;padding:0 14px;background:var(--gold-500,#CB8419);color:#1a1405;
   font-weight:800;font-size:13.5px;white-space:nowrap;position:relative;z-index:2}
 .ftips-badge::after{content:"";position:absolute;inset-inline-end:-12px;top:0;bottom:0;width:12px;background:inherit;clip-path:polygon(0 0,100% 50%,0 100%)}
 [dir="rtl"] .ftips-badge::after,html[dir="rtl"] .ftips-badge::after{clip-path:polygon(100% 0,0 50%,100% 100%)}
@@ -343,14 +343,14 @@ function ensureCss() {
 .ftips-run{display:flex;align-items:center;flex:none}
 .ftips:hover .ftips-track,.ftips:focus-within .ftips-track,.ftips.stopped .ftips-track,.ftips.held .ftips-track{animation-play-state:paused}
 .ftips-item{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;font-size:14px;color:var(--ink);padding:0 6px}
-.ftips-item b{color:var(--gold-600,#A8841F)}
-html[data-theme="dark"] .ftips-item b{color:var(--gold-400,#D4AF37)}
+.ftips-item b{color:var(--gold-600,#A86D15)}
+html[data-theme="dark"] .ftips-item b{color:var(--gold-400,#E2931C)}
 .ftips-ico{font-size:17px;line-height:1}
-.ftips-go{font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;color:var(--gold-600,#A8841F);background:transparent;
-  border:1px solid color-mix(in srgb,var(--gold-500,#C9A227) 55%,transparent);border-radius:999px;padding:2px 10px;margin-inline-start:4px}
-.ftips-go:hover{background:var(--gold-500,#C9A227);color:#1a1405}
+.ftips-go{font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;color:var(--gold-600,#A86D15);background:transparent;
+  border:1px solid color-mix(in srgb,var(--gold-500,#CB8419) 55%,transparent);border-radius:999px;padding:2px 10px;margin-inline-start:4px}
+.ftips-go:hover{background:var(--gold-500,#CB8419);color:#1a1405}
 .ftips-go[hidden]{display:none}
-.ftips-sep{color:var(--gold-500,#C9A227);font-size:9px;padding:0 18px;opacity:.8}
+.ftips-sep{color:var(--gold-500,#CB8419);font-size:9px;padding:0 18px;opacity:.8}
 .ftips-ctrl{flex:none;display:flex;align-items:center;gap:2px;padding:0 6px;border-inline-start:1px solid var(--border-soft)}
 .ftips-ctrl button{font:inherit;font-size:12px;cursor:pointer;border:0;background:transparent;color:var(--ink-soft);border-radius:8px;width:32px;height:32px}
 .ftips-ctrl button:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
@@ -363,7 +363,7 @@ html[data-theme="dark"] .ftips-item b{color:var(--gold-400,#D4AF37)}
 @keyframes ftips-spin{to{transform:rotate(360deg)}}
 /* زي شريط الأخبار العربي: الكلام داخل من الشمال وماشي ناحية اليمين */
 @keyframes ftips-marquee{from{transform:translateX(0)}to{transform:translateX(50%)}}
-@keyframes ftips-pulse{0%,100%{box-shadow:0 0 0 0 rgba(201,162,39,0)}50%{box-shadow:0 0 0 6px rgba(201,162,39,.45)}}
+@keyframes ftips-pulse{0%,100%{box-shadow:0 0 0 0 rgba(203,132,25,0)}50%{box-shadow:0 0 0 6px rgba(203,132,25,.45)}}
 @media (max-width:720px){
   .ftips{height:38px}
   .ftips-badge{padding:0 10px;font-size:12px}

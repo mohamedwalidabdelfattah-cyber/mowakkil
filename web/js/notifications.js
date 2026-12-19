@@ -22,7 +22,7 @@ const CAT = {
   session: { label: 'جلسة',   color: '#0F172A', icon: 'landmark' },
   event:   { label: 'موعد',   color: '#2E90FA', icon: 'calendar' },
   task:    { label: 'مهمة',   color: '#2F6BD8', icon: 'check' },
-  fee:     { label: 'أتعاب',  color: '#D4AF37', icon: 'money' },
+  fee:     { label: 'أتعاب',  color: '#E2931C', icon: 'money' },
   payment: { label: 'تحصيل',  color: '#039855', icon: 'money' },
   case:    { label: 'قضية',   color: '#6172F3', icon: 'file' },
   client:  { label: 'موكل',   color: '#7A5AF8', icon: 'user' },

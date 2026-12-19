@@ -1,12 +1,12 @@
 /* لوجو مُوكِّل المتحرك (js/logo-fx.js) */
 .mkfx{--w:300px;position:relative;width:var(--w);aspect-ratio:720/596;flex:none;pointer-events:none;isolation:isolate;direction:ltr}
 .mkfx>i{position:absolute;display:block}
-.mkfx-rays{inset:-22% -10%;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,214,110,.22) 0 5deg,transparent 5deg 18deg);-webkit-mask-image:radial-gradient(closest-side,#000 25%,transparent 78%);mask-image:radial-gradient(closest-side,#000 25%,transparent 78%);animation:mkfx-spin 40s linear infinite;z-index:-2}
-.mkfx-halo{inset:4% 6% 18%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,206,92,.55),rgba(255,186,60,.16) 55%,transparent);animation:mkfx-breathe 3.6s ease-in-out infinite;z-index:-2}
+.mkfx-rays{inset:-22% -10%;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(243,186,94,.22) 0 5deg,transparent 5deg 18deg);-webkit-mask-image:radial-gradient(closest-side,#000 25%,transparent 78%);mask-image:radial-gradient(closest-side,#000 25%,transparent 78%);animation:mkfx-spin 40s linear infinite;z-index:-2}
+.mkfx-halo{inset:4% 6% 18%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,182,72,.55),rgba(255,186,60,.16) 55%,transparent);animation:mkfx-breathe 3.6s ease-in-out infinite;z-index:-2}
 .mkfx-orbit{left:-4%;right:-4%;top:20%;height:40%;z-index:-1;animation:mkfx-tilt-a 9s ease-in-out infinite alternate}
 .mkfx-orbit.o2{animation-name:mkfx-tilt-b;animation-duration:11s;left:2%;right:2%}
-.mkfx-orbit::before{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid rgba(255,221,140,.38)}
-.mkfx-orbit b{position:absolute;inset:0;animation:mkfx-run 6s linear infinite;offset-path:ellipse(50% 50% at 50% 50%);width:7px;height:7px;inset:auto;border-radius:50%;background:#FFF3CF;box-shadow:0 0 10px 3px rgba(255,205,90,.85)}
+.mkfx-orbit::before{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid rgba(243,186,94,.38)}
+.mkfx-orbit b{position:absolute;inset:0;animation:mkfx-run 6s linear infinite;offset-path:ellipse(50% 50% at 50% 50%);width:7px;height:7px;inset:auto;border-radius:50%;background:#FAEBD4;box-shadow:0 0 10px 3px rgba(255,181,70,.85)}
 .mkfx-orbit.o2 b{animation-duration:8s;animation-direction:reverse;width:5px;height:5px}
 .mkfx-body{position:absolute;inset:0;animation:mkfx-float 5.5s ease-in-out infinite;transform-style:preserve-3d}
 .mkfx-emblem,.mkfx-word{position:relative}
@@ -18,7 +18,7 @@
 .mkfx-shine.w{-webkit-mask-image:url(/assets/logos/fx-word.webp);mask-image:url(/assets/logos/fx-word.webp)}
 .mkfx-shine i{position:absolute;top:-20%;bottom:-20%;width:38%;left:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.95),transparent);transform:translateX(-140%) skewX(-18deg);animation:mkfx-sweep 4.2s ease-in-out 1.1s infinite}
 .mkfx-shine.w i{animation-delay:1.55s}
-.mkfx-node{position:absolute;width:6%;aspect-ratio:1;margin:-3% 0 0 -3%;border-radius:50%;background:radial-gradient(closest-side,#fff,rgba(255,220,120,.9) 40%,transparent);opacity:0;animation:mkfx-node 3.2s var(--d) ease-in-out infinite}
+.mkfx-node{position:absolute;width:6%;aspect-ratio:1;margin:-3% 0 0 -3%;border-radius:50%;background:radial-gradient(closest-side,#fff,rgba(243,186,94,.9) 40%,transparent);opacity:0;animation:mkfx-node 3.2s var(--d) ease-in-out infinite}
 .mkfx-spark{position:absolute;width:9%;aspect-ratio:1;margin:-4.5% 0 0 -4.5%;background:#fff;clip-path:polygon(50% 0,56% 44%,100% 50%,56% 56%,50% 100%,44% 56%,0 50%,44% 44%);opacity:0;animation:mkfx-spark 5s var(--d) ease-in-out infinite}
 @keyframes mkfx-spin{to{transform:rotate(360deg)}}
 @keyframes mkfx-breathe{0%,100%{opacity:.6;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}
@@ -47,8 +47,9 @@ body .site-footer .sf-inner>.mkfx{--w:270px;grid-column:1/-1;justify-self:center
   body .site-footer .sf-inner>.mkfx{--w:220px}
 }
 /* النسخة الخفيفة للأماكن الصغيرة: الشعار واللمعة والنقط بس */
-.mkfx.mini{aspect-ratio:720/389}
-.mkfx.mini>i,.mkfx.mini .mkfx-word,.mkfx.mini .mkfx-spark{display:none}
+.mkfx.mini{aspect-ratio:720/596}
+.mkfx.mini>i,.mkfx.mini .mkfx-spark{display:none}
+.mkfx.mini .mkfx-word{animation:none}
 .mkfx.mini .mkfx-body{animation:none}
 
 /* الدخول والتسجيل والباقات */
@@ -57,7 +58,7 @@ body #login-gate-view .gate-card-login{position:relative}
 body .signup-side>.mkfx{--w:290px;margin:0 auto 14px}
 body .pricing-hero>.mkfx{--w:190px;margin:0 auto 6px}
 /* القائمة الجانبية وصفحة «المزيد» */
-body .drawer .drawer-header>.mkfx{--w:92px;margin-inline-start:auto}
+body .drawer .drawer-header>.mkfx{--w:104px;margin-inline-start:auto}
 body #view-host .app-top>.mkfx{--w:130px;margin-inline-start:auto}
 @media (max-width:768px){body .signup-side>.mkfx{--w:230px}body .pricing-hero>.mkfx{--w:160px}}
 
@@ -68,20 +69,37 @@ body #view-host .app-top>.mkfx{--w:130px;margin-inline-start:auto}
 @media print{.mkfx{display:none}}
 
 /* ===== اللاندنج فاتحة: أول حاجة العميل بيشوفها. الكحلي في لوحة اللوجو والأرقام والفوتر بس ===== */
-html body #landing-view .landing-topbar{background:linear-gradient(90deg,transparent,#B38B1D 18%,#E9C766 50%,#B38B1D 82%,transparent) bottom/100% 2px no-repeat,rgba(255,255,255,.97)!important;box-shadow:0 8px 24px -18px rgba(16,30,90,.45)!important}
+html body #landing-view .landing-topbar{background:linear-gradient(90deg,transparent,#B07216 18%,#EAAD51 50%,#B07216 82%,transparent) bottom/100% 2px no-repeat,rgba(255,255,255,.97)!important;box-shadow:0 8px 24px -18px rgba(16,30,90,.45)!important}
 html body #landing-view .landing-brand-name{color:#0E1A45!important}
 html body #landing-view .landing-nav a{color:#2B3763!important}
 html body #landing-view .landing-btn-ghost{background:#fff!important;border:1px solid #C3CEEC!important;color:#14255A!important}
-html body #landing-view .landing-hero{background:radial-gradient(ellipse 60% 70% at 100% 0,rgba(246,200,90,.22),transparent 70%),radial-gradient(ellipse 60% 70% at 0 100%,rgba(99,102,241,.16),transparent 70%),linear-gradient(180deg,#FFFFFF,#EEF1FB)!important;color:#0E1A45!important}
+html body #landing-view .landing-hero{background:radial-gradient(ellipse 60% 70% at 100% 0,rgba(245,175,71,.22),transparent 70%),radial-gradient(ellipse 60% 70% at 0 100%,rgba(99,102,241,.16),transparent 70%),linear-gradient(180deg,#FFFFFF,#EEF1FB)!important;color:#0E1A45!important}
 html body #landing-view .landing-hero-title{color:#0E1A45!important;text-shadow:none!important}
-html body #landing-view .landing-hero-highlight{background:linear-gradient(90deg,#9A7414,#B8860B)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important}
+html body #landing-view .landing-hero-highlight{background:linear-gradient(90deg,#936012,#AF6D0A)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important}
 html body #landing-view .landing-hero-sub{color:#3A466E!important}
 html body #landing-view .landing-hero-note{color:#59648A!important}
-html body #landing-view .landing-hero-badge{background:#FBF0CE!important;border:1px solid #E4C766!important;color:#6E5209!important}
+html body #landing-view .landing-hero-badge{background:#F6E8D2!important;border:1px solid #E9AA4D!important;color:#684209!important}
 html body #landing-view .landing-hero .landing-cta-secondary{background:#fff!important;border:1px solid #B9C6EC!important;color:#14255A!important}
-html body #landing-view .landing-hero-image{justify-content:center;align-self:center;width:100%;max-width:520px;margin-inline:auto;padding:26px 14px 18px;border-radius:30px;overflow:hidden;background:radial-gradient(ellipse 70% 60% at 50% 40%,rgba(99,102,241,.45),transparent 70%),linear-gradient(160deg,#0A1033,#1B2A6E 60%,#2C409A);box-shadow:0 0 0 1px rgba(212,175,55,.6),0 36px 60px -34px rgba(16,30,90,.7)}
+html body #landing-view .landing-hero-image{justify-content:center;align-self:center;width:100%;max-width:520px;margin-inline:auto;padding:26px 14px 18px;border-radius:30px;overflow:hidden;background:radial-gradient(ellipse 70% 60% at 50% 40%,rgba(99,102,241,.45),transparent 70%),linear-gradient(160deg,#0A1033,#1B2A6E 60%,#2C409A);box-shadow:0 0 0 1px rgba(226,147,28,.6),0 36px 60px -34px rgba(16,30,90,.7)}
 html body #landing-view .landing-hero-image>:not(.mkfx){display:none!important}
 html body .landing-hero-image>.mkfx{--w:min(400px,78vw)}
 html body #landing-view .landing-cta-section{width:min(1100px,calc(100% - 32px));margin:28px auto 40px;border-radius:28px;overflow:hidden;box-shadow:0 30px 50px -34px rgba(16,30,90,.7)}
 html body .landing-cta-section>.mkfx{--w:220px;margin:0 auto 8px}
 html body #landing-view{background:#F5F6FB}
+
+/* ===== الهوية: ذهبي واحد من اللوجو، وكلمة «مُوكِّل» بنفس الشكل في كل صفحة ===== */
+html body :is(.landing-brand-name,.sf-brand-name,.signup-brand-name,.brand-name-gold,#topbar-title,#drawer-office-name,.gate-title,.af-title,.legal-top a span){
+  background:linear-gradient(180deg,#F2B441 10%,#D48C12 55%,#AD6D06)!important;-webkit-background-clip:text!important;background-clip:text!important;
+  color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;font-weight:800}
+/* اللوجو من غير المربع الأسود */
+html body :is(.topbar .brand-logo,.landing-logo,.signup-logo,.drawer .drawer-logo){background:none!important;box-shadow:none!important;border:0!important;border-radius:0!important}
+html body .topbar .brand-logo{width:58px!important;height:34px!important;overflow:visible}
+html body :is(.topbar .brand-logo,.landing-logo) img{width:auto!important;height:34px!important;border-radius:0!important}
+html body .sf-brand-link>img{border-radius:0}
+/* صفحة التسجيل: نفس لوحة اللوجو بتاعت الدخول */
+html body .signup-wrapper .signup-card{position:relative;overflow:hidden;padding-top:196px!important;background:linear-gradient(#C98716,#C98716) left 0 top 174px/100% 3px no-repeat,linear-gradient(120deg,#0A1033,#1B2A6E 55%,#2C409A) top/100% 174px no-repeat,#fff!important;border-top:0!important}
+body .signup-card>.mkfx{--w:176px;position:absolute;left:50%;top:6px;margin-left:-88px}
+body .signup-card:has(>.mkfx) .signup-brand{display:none}
+html body .af-brand>div>:first-child{background:linear-gradient(180deg,#F2B441 10%,#D48C12 55%,#AD6D06);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;font-weight:800}
+/* التحية: ذهبي غني واضح على الكحلي */
+html body .welcome-label{color:#F0B548!important;opacity:1!important;font-weight:700!important;font-size:15px!important}

@@ -13,12 +13,12 @@ body.pricing-page { background: var(--bg) !important; color: var(--text); font-f
   position: relative; text-align: center; color: #fff;
   padding: calc(68px + 56px) 20px 120px; margin-top: -68px;
   background:
-    radial-gradient(900px 420px at 50% 0%, rgba(212, 175, 55, .16), transparent 60%),
+    radial-gradient(900px 420px at 50% 0%, rgba(226,147,28, .16), transparent 60%),
     linear-gradient(160deg, var(--navy-950) 0%, var(--navy-900) 55%, var(--navy-800) 100%);
 }
 .pricing-hero-badge {
   display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: var(--r-full);
-  background: rgba(212, 175, 55, .12); border: 1px solid rgba(212, 175, 55, .32);
+  background: rgba(226,147,28, .12); border: 1px solid rgba(226,147,28, .32);
   color: var(--gold-300); font-size: 13.5px; font-weight: 600; margin-bottom: 18px;
 }
 .pricing-page .pricing-hero-title {
@@ -53,7 +53,7 @@ body.pricing-page { background: var(--bg) !important; color: var(--text); font-f
   padding: 28px 24px 24px; box-shadow: var(--sh-xs); transition: transform .25s var(--ease), box-shadow .25s var(--ease);
 }
 .plan-card-lg:hover { transform: translateY(-3px); box-shadow: var(--sh-md); }
-.plan-card-lg.popular { border: 2px solid var(--gold-400); box-shadow: 0 18px 40px -18px rgba(168, 132, 31, .45); }
+.plan-card-lg.popular { border: 2px solid var(--gold-400); box-shadow: 0 18px 40px -18px rgba(168,109,21, .45); }
 .plan-badge-lg {
   position: absolute; top: -13px; inset-inline-start: 50%; transform: translateX(50%);
   padding: 4px 14px; border-radius: var(--r-full); white-space: nowrap;
@@ -62,7 +62,7 @@ body.pricing-page { background: var(--bg) !important; color: var(--text); font-f
 [dir="ltr"] .plan-badge-lg { transform: translateX(-50%); }
 .lifetime-badge {
   align-self: flex-start; padding: 3px 12px; border-radius: var(--r-full); margin-bottom: 10px;
-  background: var(--gold-50); border: 1px solid rgba(212, 175, 55, .45); color: var(--gold-600); font-size: 12px; font-weight: 700;
+  background: var(--gold-50); border: 1px solid rgba(226,147,28, .45); color: var(--gold-600); font-size: 12px; font-weight: 700;
 }
 .plan-name-lg { font-size: 20px; font-weight: 700; color: var(--navy-900); }
 .plan-desc-lg { font-size: 13.5px; color: var(--text-3); margin-top: 2px; }
@@ -124,7 +124,7 @@ body.pricing-page { background: var(--bg) !important; color: var(--text); font-f
 .pricing-cta {
   text-align: center; color: #fff; padding: 80px 20px; margin-top: 16px;
   background:
-    radial-gradient(600px 300px at 50% 0%, rgba(212, 175, 55, .18), transparent 70%),
+    radial-gradient(600px 300px at 50% 0%, rgba(226,147,28, .18), transparent 70%),
     linear-gradient(160deg, var(--navy-950), var(--navy-800));
 }
 .pricing-page .pricing-cta h2 { color: #fff !important; font-size: clamp(24px, 4vw, 34px) !important; margin: 0 0 10px !important; }
@@ -151,4 +151,4 @@ body.pricing-page { background: var(--bg) !important; color: var(--text); font-f
 
 /* الاشتراك السنوي: شارة «وفّر شهرين» جوه زرار التبديل */
 .billing-toggle .save-chip { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #dcfce7; color: #166534; }
-.billing-toggle button.active .save-chip { background: var(--gold-400, #d4af37); color: #0f172a; }
+.billing-toggle button.active .save-chip { background: var(--gold-400, #E2931C); color: #0f172a; }

@@ -4,8 +4,8 @@
 export const PALETTE = {
   navy: '#0B1222',
   navy2: '#2A3654',
-  gold: '#D4AF37',
-  gold2: '#E8CC72',
+  gold: '#E2931C',
+  gold2: '#EBB15B',
   slate: '#98A2B3',
   success: '#2F6BD8',
   danger: '#F04438',
@@ -13,10 +13,10 @@ export const PALETTE = {
   info: '#2E90FA',
 };
 // ترتيب الألوان للفئات (doughnut / bar متعدد)
-export const SERIES = ['#0B1222', '#D4AF37', '#2A3654', '#E8CC72', '#667085', '#A8841F', '#98A2B3', '#475467'];
+export const SERIES = ['#0B1222', '#E2931C', '#2A3654', '#EBB15B', '#667085', '#A86D15', '#98A2B3', '#475467'];
 const LIGHT_SERIES = [...SERIES];
 // في الوضع الليلي الكحلي الغامق مش بيبان على الخلفية — درجات أفتح من نفس العيلة
-const DARK_SERIES = ['#6F8FD0', '#D4AF37', '#9DB2DD', '#E8CC72', '#98A2B6', '#A8841F', '#5B6B8C', '#C3CAD9'];
+const DARK_SERIES = ['#6F8FD0', '#E2931C', '#9DB2DD', '#EBB15B', '#98A2B6', '#A86D15', '#5B6B8C', '#C3CAD9'];
 
 const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
 
@@ -61,9 +61,9 @@ export function applyChartTheme() {
     rtl: true,
     textDirection: 'rtl',
     backgroundColor: '#0B1222',
-    borderColor: 'rgba(212,175,55,.45)',
+    borderColor: 'rgba(226,147,28,.45)',
     borderWidth: 1,
-    titleColor: '#E8CC72',
+    titleColor: '#EBB15B',
     bodyColor: '#E4E7EC',
     titleFont: { weight: '600', size: 12.5 },
     bodyFont: { size: 12.5 },
@@ -116,7 +116,7 @@ export function applyChartColors() {
 }
 
 // تدرج لوني لمساحة تحت الخط
-export function areaGradient(ctx, color = '#D4AF37') {
+export function areaGradient(ctx, color = '#E2931C') {
   const g = ctx.createLinearGradient(0, 0, 0, ctx.canvas.clientHeight || 300);
   g.addColorStop(0, color + '33');
   g.addColorStop(1, color + '00');

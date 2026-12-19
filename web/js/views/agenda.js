@@ -23,7 +23,7 @@ export const AGENDA_KINDS = [
   { key: 'reminder',     cal: 'ev-reminder',      label: 'تذكير',                icon: '🔔', bg: '#0BA5EC', fg: '#ffffff', create: 'agenda.create', ev: true },
   { key: 'personal',     cal: 'ev-personal',      label: 'شخصي',                 icon: '🙂', bg: '#DD2590', fg: '#ffffff', create: 'agenda.create', ev: true },
   { key: 'other',        cal: 'ev-other',         label: 'أخرى',                 icon: '📌', bg: '#667085', fg: '#ffffff', create: 'agenda.create', ev: true },
-  { key: 'fee',          cal: 'fees',             label: 'أتعاب مستحقة',         icon: '💰', bg: '#D4AF37', fg: '#0B1222', create: 'fees.create' },
+  { key: 'fee',          cal: 'fees',             label: 'أتعاب مستحقة',         icon: '💰', bg: '#E2931C', fg: '#0B1222', create: 'fees.create' },
 ];
 const KIND_BY_KEY = Object.fromEntries(AGENDA_KINDS.map(k => [k.key, k]));
 const KIND_BY_CAL = Object.fromEntries(AGENDA_KINDS.map(k => [k.cal, k]));

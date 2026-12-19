@@ -9,9 +9,9 @@
 :root {
   --brand-navy: #0F172A;
   --brand-navy-light: #1E293B;
-  --brand-gold: #D4AF37;
-  --brand-gold-hover: #B8860B;
-  --brand-gold-light: #FDE047;
+  --brand-gold: #E2931C;
+  --brand-gold-hover: #AF6D0A;
+  --brand-gold-light: #FDAC33;
   
   --bg-body: #F8FAFC;
   --bg-surface: #FFFFFF;
@@ -34,7 +34,7 @@
   
   --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
   --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
-  --shadow-gold: 0 4px 14px rgba(212, 175, 55, 0.25);
+  --shadow-gold: 0 4px 14px rgba(226,147,28, 0.25);
 }
 
 /* ==========================================================
@@ -93,7 +93,7 @@ h1, h2, h3, h4 {
 
 .topbar .icon-btn:hover, 
 .topbar .menu-btn:hover {
-  background: rgba(212, 175, 55, 0.15) !important;
+  background: rgba(226,147,28, 0.15) !important;
   color: var(--brand-gold) !important;
 }
 
@@ -177,7 +177,7 @@ h1, h2, h3, h4 {
 
 .drawer-header {
   background: var(--brand-navy-light) !important;
-  border-bottom: 1px solid rgba(212, 175, 55, 0.2) !important;
+  border-bottom: 1px solid rgba(226,147,28, 0.2) !important;
 }
 
 .drawer-title {
@@ -194,7 +194,7 @@ h1, h2, h3, h4 {
 
 .drawer-item:hover, 
 .drawer-item.active {
-  background: rgba(212, 175, 55, 0.15) !important;
+  background: rgba(226,147,28, 0.15) !important;
   color: var(--brand-gold) !important;
 }
 
@@ -210,7 +210,7 @@ h1, h2, h3, h4 {
 
 .drawer-footer {
   background: var(--brand-navy-light) !important;
-  border-top: 1px solid rgba(212, 175, 55, 0.2) !important;
+  border-top: 1px solid rgba(226,147,28, 0.2) !important;
 }
 
 .drawer-footer .btn, 
@@ -384,7 +384,7 @@ input:focus,
 select:focus, 
 textarea:focus {
   border-color: var(--brand-gold) !important;
-  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.15) !important;
+  box-shadow: 0 0 0 3px rgba(226,147,28, 0.15) !important;
   outline: none !important;
 }
 

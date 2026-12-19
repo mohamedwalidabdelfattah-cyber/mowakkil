@@ -524,7 +524,7 @@ display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  background: linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%);
+  background: linear-gradient(135deg, #F8E7CC 0%, #F3BA5E 100%);
   border: 1px solid #F59E0B;
   border-radius: var(--radius-md);
   margin-bottom: 16px;
@@ -993,7 +993,7 @@ margin-top: 20px;
 margin-top: 12px;
   font-style: normal;
   font-size: 13px;
-  color: #D4AF37;
+  color: #E2931C;
   font-weight: 700;
 }
 
@@ -1129,7 +1129,7 @@ font-size: 22px;
 }
 
 .notif-item-icon[data-priority="high"] {
-background: #FEF3C7;
+background: #F8E7CC;
 }
 
 .notif-item-icon[data-priority="urgent"] {
@@ -1928,7 +1928,7 @@ opacity: 1;
 }
 
 .search-mark {
-background: #FEF3C7;
+background: #F8E7CC;
   color: #92400E;
   padding: 0 2px;
   border-radius: 3px;
@@ -2220,7 +2220,7 @@ content: '';
 }
 
 .signup-features li span {
-color: #D4AF37; 
+color: #E2931C; 
   font-size: 20px;
 }
 
@@ -2529,7 +2529,7 @@ font-size: 22px;
 }
 
 .stat-body .n.primary {
-color: #D4AF37;
+color: #E2931C;
 }
 
 .stat-body .n.success {
@@ -2550,8 +2550,8 @@ padding: 6px 10px;
 }
 
 .period-btn:hover {
-border-color: #D4AF37;
-  color: #D4AF37;
+border-color: #E2931C;
+  color: #E2931C;
 }
 
 .period-btn.active {
@@ -2588,7 +2588,7 @@ display: flex;
 width: 48px;
   height: 48px;
   background: rgba(217, 119, 6, 0.2);
-  border: 2px solid #D4AF37;
+  border: 2px solid #E2931C;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -2604,7 +2604,7 @@ font-size: 16px;
 
 .chat-subtitle {
 font-size: 12px;
-  color: #D4AF37;
+  color: #E2931C;
   font-weight: 600;
 }
 
@@ -2638,8 +2638,8 @@ padding: 12px 16px;
 }
 
 .chat-suggestion:hover {
-border-color: #D4AF37;
-  background: #FFFBEB;
+border-color: #E2931C;
+  background: #FDF7ED;
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0,0,0,0.05);
 }
@@ -2670,7 +2670,7 @@ max-width: 95%;
 .chat-ai-icon {
 width: 28px;
   height: 28px;
-  background: #FEF3C7;
+  background: #F8E7CC;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -2742,7 +2742,7 @@ flex: 1;
 }
 
 .chat-input:focus {
-border-color: #D4AF37;
+border-color: #E2931C;
   box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.1);
 }
 
@@ -2818,13 +2818,13 @@ width: 36px;
 
 .chat-new-btn:hover {
 background: #0F172A;
-  border-color: #D4AF37;
+  border-color: #E2931C;
 }
 
 .chat-attachment {
 padding: 8px 20px;
-  background: #FFFBEB;
-  border-top: 1px solid #FDE68A;
+  background: #FDF7ED;
+  border-top: 1px solid #F3BA5E;
 }
 
 .chat-attachment-info {
@@ -2889,8 +2889,8 @@ display: flex;
 }
 
 .chat-history-item:hover {
-border-color: #D4AF37;
-  background: #FFFBEB;
+border-color: #E2931C;
+  background: #FDF7ED;
 }
 
 .chat-history-title {

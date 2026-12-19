@@ -20,8 +20,8 @@
   /* Primary */
   --primary-50: #EEF2FF;
   --primary-100: #E0E7FF;
-  --primary-500: #D4AF37;
-  --primary-600: #B8860B;
+  --primary-500: #E2931C;
+  --primary-600: #AF6D0A;
   --primary-700: #4338CA;
 
   /* Success */
@@ -35,9 +35,9 @@
   --danger-600: #DC2626;
 
   /* Warning */
-  --warning-50: #FFFBEB;
+  --warning-50: #FDF7ED;
   --warning-500: #F59E0B;
-  --warning-600: #D4AF37;
+  --warning-600: #E2931C;
 
   /* Semantic Aliases */
   --bg: var(--gray-50);

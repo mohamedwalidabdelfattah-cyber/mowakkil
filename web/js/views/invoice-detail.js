@@ -88,7 +88,7 @@ export async function showInvoiceDetail(invoiceId, onBack) {
             <td colspan="3" style="padding:10px;text-align:left">الضريبة (${inv.tax_rate}%)</td>
             <td style="padding:10px;text-align:left">${fmtMoney(inv.tax_amount)}</td>
           </tr>
-          <tr style="background:#f3efe2">
+          <tr style="background:#F1ECE4">
             <td colspan="3" style="padding:12px;text-align:left;font-weight:900;font-size:15px">الإجمالي النهائي</td>
             <td style="padding:12px;text-align:left;font-weight:900;font-size:16px;color:var(--brass-deep)">${fmtMoney(inv.total)} ${cur()}</td>
           </tr>
@@ -225,31 +225,31 @@ function printInvoice(inv, lines, office) {
       <link href="${location.origin}/assets/fonts.css" rel="stylesheet">
       <style>
         * { box-sizing: border-box; }
-        body { font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif; margin: 0; padding: 40px; background: #f6f3ec; color: #101b28; }
+        body { font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif; margin: 0; padding: 40px; background: #F5F2ED; color: #101b28; }
         .invoice { max-width: 800px; margin: 0 auto; background: #fff; padding: 50px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
-        .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px double #b6903f; padding-bottom: 24px; margin-bottom: 30px; }
-        .office-info h1 { margin: 0; color: #b6903f; font-size: 28px; }
-        .office-info p { margin: 6px 0 0; color: #7c611f; font-size: 13px; }
+        .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px double #CF871A; padding-bottom: 24px; margin-bottom: 30px; }
+        .office-info h1 { margin: 0; color: #CF871A; font-size: 28px; }
+        .office-info p { margin: 6px 0 0; color: #835510; font-size: 13px; }
         .office-logo { max-height: 80px; max-width: 200px; }
         .invoice-info { text-align: left; }
         .invoice-info h2 { margin: 0; font-size: 22px; color: #101b28; }
-        .invoice-info .num { color: #b6903f; font-weight: 700; margin-top: 6px; font-size: 16px; }
+        .invoice-info .num { color: #CF871A; font-weight: 700; margin-top: 6px; font-size: 16px; }
         .invoice-info .date { color: #48586b; font-size: 13px; margin-top: 4px; }
         .parties { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 30px; }
-        .party { background: #f6f3ec; padding: 16px; border-radius: 8px; }
-        .party h3 { margin: 0 0 8px; font-size: 13px; color: #7c611f; }
+        .party { background: #F5F2ED; padding: 16px; border-radius: 8px; }
+        .party h3 { margin: 0 0 8px; font-size: 13px; color: #835510; }
         .party p { margin: 4px 0; font-size: 14px; }
         table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
         th { background: #101b28; color: #fff; padding: 12px; text-align: right; font-size: 13px; }
-        td { padding: 12px; border-bottom: 1px solid #e3dcc8; font-size: 14px; }
+        td { padding: 12px; border-bottom: 1px solid #F3BA5E; font-size: 14px; }
         td.num { text-align: left; }
         .totals { margin-left: auto; max-width: 320px; }
         .totals .row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; }
-        .totals .row.total { border-top: 2px solid #101b28; margin-top: 8px; padding-top: 14px; font-weight: 900; font-size: 18px; color: #b6903f; }
+        .totals .row.total { border-top: 2px solid #101b28; margin-top: 8px; padding-top: 14px; font-weight: 900; font-size: 18px; color: #CF871A; }
         .totals .row.discount { color: #a13d2f; }
-        .notes { background: #f3efe2; padding: 16px; border-radius: 8px; margin-bottom: 20px; font-size: 13px; line-height: 1.7; }
-        .footer { text-align: center; color: #7c611f; font-size: 12px; margin-top: 40px; padding-top: 20px; border-top: 1px solid #e3dcc8; }
-        .status { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; background: #eee6d3; color: #7c611f; }
+        .notes { background: #F1ECE4; padding: 16px; border-radius: 8px; margin-bottom: 20px; font-size: 13px; line-height: 1.7; }
+        .footer { text-align: center; color: #835510; font-size: 12px; margin-top: 40px; padding-top: 20px; border-top: 1px solid #F3BA5E; }
+        .status { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; background: #EBE3D6; color: #835510; }
         .status-paid { background: #dcecdf; color: #2f6b4f; }
         .status-late { background: #f6e2dc; color: #a13d2f; }
         @media print { body { background: #fff; padding: 0; } .invoice { box-shadow: none; padding: 20px; } }

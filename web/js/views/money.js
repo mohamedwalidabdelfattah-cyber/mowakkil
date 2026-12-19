@@ -245,8 +245,8 @@ async function drawMoneyOverviewChart() {
           {
             label: 'إيرادات',
             data: revenues,
-            borderColor: '#D4AF37',
-            backgroundColor: 'rgba(212, 175, 55, 0.12)',
+            borderColor: '#E2931C',
+            backgroundColor: 'rgba(226,147,28, 0.12)',
             fill: true,
           },
           {

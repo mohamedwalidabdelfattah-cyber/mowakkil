@@ -284,7 +284,7 @@ function drawFeesStatusChart(paid, pending, late) {
       labels: ['مدفوع', 'مستحق', 'متأخر'],
       datasets: [{
         data: [paid, pending - late, late],
-        backgroundColor: ['#2F6BD8', '#D4AF37', '#F04438'],
+        backgroundColor: ['#2F6BD8', '#E2931C', '#F04438'],
         hoverOffset: 8,
       }],
     },
@@ -338,8 +338,8 @@ function drawCollectionChart(daily) {
       datasets: [{
         label: 'التحصيل',
         data: data.map(d => d.total),
-        borderColor: '#D4AF37',
-        backgroundColor: 'rgba(212, 175, 55, 0.12)',
+        borderColor: '#E2931C',
+        backgroundColor: 'rgba(226,147,28, 0.12)',
         fill: true,
       }],
     },

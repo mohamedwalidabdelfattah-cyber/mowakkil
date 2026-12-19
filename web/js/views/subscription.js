@@ -140,7 +140,7 @@ function renderPlanCard(plan, currentPlan) {
     <div class="plan-card ${isPopular ? 'popular' : ''} ${isCurrent ? 'current' : ''}">
       ${isPopular ? '<div class="plan-badge">الأكثر شعبية</div>' : ''}
       ${isCurrent ? '<div class="plan-badge current-badge"> باقتك الحالية</div>' : ''}
-      ${isLifetime ? '<div class="plan-badge" style="background:#D4AF37;color:#0F172A">💎 مدى الحياة</div>' : ''}
+      ${isLifetime ? '<div class="plan-badge" style="background:#E2931C;color:#0F172A">💎 مدى الحياة</div>' : ''}
 
       <div class="plan-name">${esc(plan.display_name)}</div>
       <div class="plan-price">
