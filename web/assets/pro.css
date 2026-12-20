@@ -325,3 +325,15 @@ body .drawer .drawer-header{background:linear-gradient(130deg,rgba(28,54,102,.6)
   body .welcome-hero,html[data-theme="dark"] body .welcome-hero{background:radial-gradient(ellipse 55% 60% at 0 0,rgba(245,175,71,.34),transparent 70%),radial-gradient(ellipse 60% 70% at 100% 100%,rgba(125,141,170,.55),transparent 70%),linear-gradient(135deg,#000F2E 0%,#061E48 45%,#0C2755 78%,#1C3666 100%)!important}
   body .welcome-hero>div:first-child{max-width:calc(100% - 180px);min-height:128px}
 }
+
+/* ===== الزرار الأساسي على الكروت الكحلي (إضافة قضية/موكل/مهمة/عضو…): ذهبي بنص كحلي، علشان يبان على الكحلي ===== */
+:root{--cta-gold:linear-gradient(180deg,#F6C978 0%,#E9A63A 48%,#C98716 100%);--cta-ink:#000B19;--cta-radius:12px}
+body #view-host :is(.app-top,.ms-top,.ag-title,.welcome-hero,.ps-slide) :is(.btn-primary,button.primary){
+  background:var(--cta-gold)!important;color:var(--cta-ink)!important;font-weight:700!important;border:1px solid rgba(255,226,160,.75)!important;border-radius:var(--cta-radius)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 18px -8px rgba(226,147,28,.75)!important;text-shadow:none!important}
+body #view-host :is(.app-top,.ms-top,.ag-title,.welcome-hero,.ps-slide) :is(.btn-primary,button.primary) :is(svg,.mi){color:var(--cta-ink)!important;stroke:currentColor;filter:none!important}
+body #view-host :is(.app-top,.ms-top,.ag-title,.welcome-hero,.ps-slide) :is(.btn-primary,button.primary):hover{filter:brightness(1.06);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 10px 22px -8px rgba(226,147,28,.9)!important}
+body #view-host :is(.app-top,.ms-top,.ag-title,.welcome-hero,.ps-slide) :is(.btn-primary,button.primary):active{transform:translateY(1px);filter:brightness(.97)}
+body #view-host :is(.app-top,.ms-top,.ag-title,.welcome-hero,.ps-slide) :is(.btn-primary,button.primary):focus-visible{outline:2px solid #FFE3A0!important;outline-offset:2px}
+body #view-host :is(.app-top,.ms-top,.ag-title,.welcome-hero,.ps-slide) :is(.btn-primary,button.primary):disabled{filter:grayscale(.4) brightness(.85);opacity:.7;cursor:not-allowed}
+@media (max-width:768px){body #view-host :is(.app-top,.ms-top,.ag-title) :is(.btn,button){min-height:44px}}
