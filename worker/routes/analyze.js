@@ -13,6 +13,7 @@ import { requireClientDataAi, routeFor } from '../lib/ai-privacy.js';
 import { createMasker } from '../lib/redact.js';
 import { verifyResult } from '../lib/citations.js';
 import { officeCountry, localizeLegalPrompt } from '../lib/country.js';
+import { aiUserError } from '../lib/ai-errors.js';
 
 export const routes = [
   { method: 'POST', path: '/api/analyze/contract', handler: analyzeContract },
@@ -351,7 +352,7 @@ export async function readUploadedFiles(env, files, { strict = false } = {}) {
       if (it.mime === 'text/plain') return { name: it.name, text: new TextDecoder('utf-8').decode(it.bytes), method: 'text' };
       const { text, method } = await readFileText(env, it, { strict });
       return { name: it.name, text, method };
-    } catch (e) { return { name: it.name, error: e.message }; }
+    } catch (e) { console.warn('read file failed:', e.message); return { name: it.name, error: aiUserError(e, 'مقدرناش نقرا الملف ده — جرّب صورة أوضح أو PDF') }; }
   }
   items.forEach((it, i) => {
     if (!it.bytes) { results[i] = { name: it.name, error: it.error }; return; }
@@ -437,7 +438,7 @@ async function runAnalysis({ env, officeId, userId, request, access, authUser },
     result._privacy = { mode: privacy.mode, masked: masker.count };
   } catch (e) {
     console.error('analysis failed:', e.message);
-    return cors(fail(env, 'فشل التحليل: ' + e.message, 503), env, request);
+    return cors(fail(env, 'فشل التحليل: ' + aiUserError(e), 503), env, request);
   }
   if (truncated) result._truncated = true;
 
@@ -616,7 +617,7 @@ ${docText ? `نص مستند لصقه المحامي:\n${docText}\n` : ''}`;
     }
   } catch (e) {
     console.error('case analysis failed:', e.message);
-    return fail(env, 'فشل التحليل: ' + e.message, 503);
+    return fail(env, 'فشل التحليل: ' + aiUserError(e), 503);
   }
 
   const checked = await verifyResult(env, result, { country });

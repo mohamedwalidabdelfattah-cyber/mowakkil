@@ -133,7 +133,7 @@ async function upload({ request, env, authUser, officeId }) {
     await b2Put(env, r2_key, buffer, content_type);
   } catch (e) {
     console.error('B2 upload failed:', e);
-    return fail(env, `فشل رفع الملف للتخزين: ${e.message || 'unknown'}`, 500);
+    return fail(env, 'فشل رفع الملف للتخزين — جرّب تاني بعد شوية', 500);
   }
 
   try {

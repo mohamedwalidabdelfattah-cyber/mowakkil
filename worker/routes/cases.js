@@ -5,6 +5,7 @@ import { toInt, safeJson } from '../lib/validation.js';
 import { createNotification } from './notifications.js';
 import { requireLimit } from '../middleware/feature-gate.js';
 import { caseScope, can } from '../lib/permissions.js';
+import { officeToday } from '../lib/today.js';
 
 export const routes = [
   { method: 'GET',    path: '/api/cases',                    handler: list },
@@ -24,11 +25,12 @@ async function list({ env, officeId, url, access, authUser }) {
 
   // next_session: أقرب جلسة جاية (بتظهر في قايمة القضايا)
   let query = `SELECT c.*, cl.name as client_name,
-                 (SELECT MIN(s.session_date) FROM sessions s WHERE s.case_id = c.id AND s.session_date >= date('now')) AS next_session
+                 (SELECT MIN(s.session_date) FROM sessions s WHERE s.case_id = c.id AND s.session_date >= ?) AS next_session
                FROM cases c
                LEFT JOIN clients cl ON cl.id = c.client_id
                WHERE c.office_id = ? AND c.status ${cond} AND c.deleted_at IS NULL`;
-  const binds = [officeId];
+  // «النهارده» بتوقيت المكتب
+  const binds = [await officeToday(env, officeId), officeId];
 
   if (search) {
     // البحث بالرقم أو المحكمة أو الموكل أو الخصم أو موضوع الدعوى
@@ -51,7 +53,14 @@ async function list({ env, officeId, url, access, authUser }) {
   query += scope.sql;
   binds.push(...scope.binds);
 
-  query += ' ORDER BY c.created_at DESC';
+  query += ' ORDER BY c.created_at DESC, c.id DESC';
+
+  // صفحات: ?limit=&offset= (من غير limit بيرجع الكل زي الأول — للأوفلاين والقوائم المنسدلة)
+  const limit = Math.min(500, Math.max(0, toInt(url.searchParams.get('limit')) || 0));
+  if (limit) {
+    query += ' LIMIT ? OFFSET ?';
+    binds.push(limit, Math.max(0, toInt(url.searchParams.get('offset')) || 0));
+  }
 
   const { results } = await env.DB.prepare(query).bind(...binds).all();
   return ok(env, results || []);

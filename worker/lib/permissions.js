@@ -236,6 +236,33 @@ export async function canAccessCase(env, access, authUser, caseId) {
   return !!r;
 }
 
+// ---------------- الموكلين لـ "المكلّف بيها بس" ----------------
+// الموكل بيظهر لو ليه قضية المستخدم مكلّف بيها، أو المستخدم هو اللي ضافه (من سجل الحركات — مفيش عمود created_by)
+const CLIENT_SCOPE_SQL = (column) => ` AND ${column} IN (
+    SELECT cs.client_id FROM cases cs JOIN case_members cm ON cm.case_id = cs.id
+     WHERE cm.user_id = ? AND cm.office_id = ? AND cs.deleted_at IS NULL AND cs.client_id IS NOT NULL
+    UNION
+    SELECT al.entity_id FROM audit_log al
+     WHERE al.office_id = ? AND al.user_id = ? AND al.entity = 'client' AND al.action = 'create')`;
+
+/** شرط SQL يتضاف على أي استعلام فيه عمود client id. */
+export function clientScope(access, authUser, column = 'id') {
+  if (access?.scope !== 'assigned') return { sql: '', binds: [] };
+  return {
+    sql: CLIENT_SCOPE_SQL(column),
+    binds: [authUser.user_id, authUser.office_id, authUser.office_id, authUser.user_id],
+  };
+}
+
+/** هل المستخدم يقدر يوصل للموكل ده؟ */
+export async function canAccessClient(env, access, authUser, clientId) {
+  if (access?.scope !== 'assigned' || !clientId) return true;
+  const sc = clientScope(access, authUser, '?');
+  const r = await env.DB.prepare(`SELECT 1 AS ok WHERE 1 = 1${sc.sql}`)
+    .bind(clientId, ...sc.binds).first();
+  return !!r;
+}
+
 /** للواجهة: الأدوار المتاحة في الباقة */
 export function rolesForPlan(plan) {
   const pa = planAccess(plan);

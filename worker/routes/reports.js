@@ -2,6 +2,7 @@ import { ok, fail } from '../lib/response.js';
 import { dashboard, monthlyTrend, getPeriodRange } from '../services/dashboard.js';
 import { caseScope, can } from '../lib/permissions.js';
 import { cashSummary } from '../services/client-statement.js';
+import { officeToday, addDays } from '../lib/today.js';
 
 export const routes = [
   { method: 'GET', path: '/api/reports/monthly',        handler: monthly, adminOnly: true },
@@ -52,8 +53,8 @@ async function trend({ env, officeId, url }) {
 async function agenda({ env, officeId, url, access, authUser }) {
   const sc = caseScope(access, authUser, 'c.id');
   const days = Math.min(Math.max(parseInt(url.searchParams.get('days') || '7', 10), 1), 60);
-  const today = new Date().toISOString().slice(0, 10);
-  const end = new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+  const today = await officeToday(env, officeId);
+  const end = addDays(today, days);
 
   const { results } = await env.DB.prepare(
     `SELECT s.id, s.session_date, s.case_id, c.case_number, c.court, cl.name as client_name, cl.phone as client_phone

@@ -1,10 +1,11 @@
 import { ok, fail } from '../lib/response.js';
 import { audit } from '../lib/audit.js';
-import { isStr, toInt, safeJson } from '../lib/validation.js';
+import { isStr, toInt, safeJson, isRealDate } from '../lib/validation.js';
 import { autoEntryExpense } from '../services/accounting.js';
 import { createNotification } from './notifications.js';
 import { canAccessCase } from '../lib/permissions.js';
 import { refsError } from '../lib/ownership.js';
+import { officeToday, addDays } from '../lib/today.js';
 
 export const routes = [
   { method: 'GET',   path: '/api/tasks',                 handler: list },
@@ -36,12 +37,14 @@ async function list({ env, officeId, url, access, authUser }) {
   if (status)   { query += ' AND t.status = ?';   binds.push(status); }
   if (lawyerId) { query += ' AND t.lawyer_id = ?'; binds.push(lawyerId); }
 
+  // «النهارده» بتوقيت المكتب مش جرينتش
+  const today = due ? await officeToday(env, officeId) : null;
   if (due === 'overdue') {
-    query += ` AND t.due_date < date('now') AND t.status != 'منجزة'`;
+    query += ` AND t.due_date < ? AND t.status != 'منجزة'`; binds.push(today);
   } else if (due === 'today') {
-    query += ` AND t.due_date = date('now') AND t.status != 'منجزة'`;
+    query += ` AND t.due_date = ? AND t.status != 'منجزة'`; binds.push(today);
   } else if (due === 'week') {
-    query += ` AND t.due_date BETWEEN date('now') AND date('now', '+7 days') AND t.status != 'منجزة'`;
+    query += ` AND t.due_date BETWEEN ? AND ? AND t.status != 'منجزة'`; binds.push(today, addDays(today, 7));
   }
 
   // "المكلّف بيها بس": مهام قضاياه + المهام العامة (من غير قضية)
@@ -59,6 +62,7 @@ async function list({ env, officeId, url, access, authUser }) {
 async function create({ request, env, authUser, officeId, access }) {
   const b = await safeJson(request);
   if (!b || !isStr(b.title, 300)) return fail(env, 'اكتب عنوان المهمة', 400);
+  if (b.due_date && !isRealDate(b.due_date)) return fail(env, 'تاريخ المهمة غلط', 400);
   if (b.case_id && !(await canAccessCase(env, access, authUser, toInt(b.case_id)))) return fail(env, 'القضية مش موجودة', 400);
   { const refErr = await refsError(env, officeId, { caseId: b.case_id, lawyerId: b.lawyer_id }); if (refErr) return fail(env, refErr, 400); }
 
@@ -123,6 +127,7 @@ async function update({ request, env, authUser, officeId, params }) {
   if (!title) return fail(env, 'عنوان المهمة مطلوب', 400);
 
   const due_date = b.due_date !== undefined ? (b.due_date || null) : task.due_date;
+  if (b.due_date && !isRealDate(b.due_date)) return fail(env, 'تاريخ المهمة غلط', 400);
   const lawyer_id = b.lawyer_id !== undefined ? (b.lawyer_id || null) : task.lawyer_id;
   const case_id = b.case_id !== undefined ? (b.case_id || null) : task.case_id;
   if ((b.case_id && Number(b.case_id) !== Number(task.case_id)) || (b.lawyer_id && Number(b.lawyer_id) !== Number(task.lawyer_id))) {
@@ -300,7 +305,7 @@ async function addExpense({ request, env, authUser, officeId, params }) {
       officeId,
       expenseId: r.meta.last_row_id,
       amount: b.amount,
-      date: new Date().toISOString().slice(0, 10),
+      date: await officeToday(env, officeId),
       description,
       accountCode: '5301',
       refType: 'task_expense',

@@ -16,6 +16,8 @@ import { sessionActionsHTML, bindSessionActions } from '../session-edit.js';
 import { editFee, canEditFee } from '../fee-edit.js';
 import { quickBar, addFee, addPayment, addSession, canAddFee, canAddPayment } from '../quick-actions.js';
 
+const CASES_PAGE = 200; // القضايا بتتحمّل 200 200
+
 let currentFilters = {
   archived: false,
   search: '',
@@ -38,12 +40,17 @@ export async function render(host) {
     if (currentFilters.search) params.append('search', currentFilters.search);
     if (currentFilters.type)   params.append('type', currentFilters.type);
     if (currentFilters.court)  params.append('court', currentFilters.court);
+    // صفحات: أول 200 قضية، والباقي بزرار «عرض أكتر» (المكاتب الكبيرة الشاشة كانت بتهنج)
+    params.append('limit', String(CASES_PAGE));
 
     const [cases, clients] = await Promise.all([
       apiJson(`/api/cases?${params.toString()}`),
       getClients().length ? Promise.resolve(getClients()) : apiJson('/api/clients'),
     ]);
-    setCases(cases);
+    let hasMore = cases.length === CASES_PAGE;
+    const noFilters = !currentFilters.archived && !currentFilters.search && !currentFilters.type && !currentFilters.court;
+    // القايمة المشتركة (للقوايم المنسدلة في الشاشات التانية) بتتحفظ بس لو كاملة
+    if (noFilters && !hasMore) setCases(cases);
 
     const clientOpts = clients.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
     const caseOpts   = cases.map(c => `<option value="${c.id}">${esc(c.case_number || c.id)}</option>`).join('');
@@ -52,7 +59,7 @@ export async function render(host) {
       <div class="app-top">
         <div>
           <h2>القضايا</h2>
-          <div class="meta" style="margin:2px 0 0">${cases.length} ${currentFilters.archived ? 'قضية مؤرشفة' : 'قضية مفتوحة'}</div>
+          <div class="meta" style="margin:2px 0 0"><span id="cases-count">${cases.length}${hasMore ? '+' : ''}</span> ${currentFilters.archived ? 'قضية مؤرشفة' : 'قضية مفتوحة'}</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-ghost" data-toggle-panel="session-panel">📅 جلسة جديدة</button>
@@ -147,9 +154,47 @@ export async function render(host) {
             )
         }
       </div>
+      <div id="cases-more" style="text-align:center;margin:12px 0" ${hasMore ? '' : 'hidden'}>
+        <button class="btn btn-ghost" id="cases-more-btn">⬇️ عرض أكتر</button>
+      </div>
     `;
 
     bindPanels(host);
+
+    // «عرض أكتر»: الصفحة اللي بعدها من السيرفر وتتضاف تحت
+    host.querySelector('#cases-more-btn')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true; btn.textContent = 'جاري التحميل...';
+      try {
+        const p2 = new URLSearchParams(params);
+        p2.set('offset', String(cases.length));
+        const more = await apiJson(`/api/cases?${p2.toString()}`);
+        hasMore = more.length === CASES_PAGE;
+        cases.push(...more);
+        host.querySelector('#cases-list').insertAdjacentHTML('beforeend', more.map(c => caseItem(c)).join(''));
+        host.querySelector('#cases-count').textContent = `${cases.length}${hasMore ? '+' : ''}`;
+        host.querySelector('#cases-more').hidden = !hasMore;
+        if (noFilters && !hasMore) setCases(cases);
+      } catch (e) { toast(e.message, 'bad'); }
+      btn.disabled = false; btn.textContent = '⬇️ عرض أكتر';
+    });
+
+    // قايمة القضايا في «جلسة جديدة»: لو القضايا كتير بنجيب الكل أول ما المستخدم يفتح الاختيار
+    if (hasMore) {
+      const sel = host.querySelector('#sx-case');
+      let full = false;
+      const loadAll = async () => {
+        if (full) return; full = true;
+        try {
+          const all = await apiJson('/api/cases?archived=0');
+          const prev = sel.value;
+          sel.innerHTML = all.map(c => `<option value="${c.id}">${esc(c.case_number || c.id)}</option>`).join('');
+          if (prev) sel.value = prev;
+        } catch { full = false; }
+      };
+      sel?.addEventListener('pointerdown', loadAll, { once: false });
+      sel?.addEventListener('focus', loadAll);
+    }
 
     // === التصدير (القايمة الحالية بعد الفلترة) ===
     mountExportMenu(host.querySelector('#cases-export'), () => ({

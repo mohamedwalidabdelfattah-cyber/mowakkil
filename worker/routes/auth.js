@@ -1,7 +1,8 @@
 import { ok, fail } from '../lib/response.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
 import { signJWT } from '../lib/jwt.js';
-import { checkRateLimit } from '../lib/rate-limit.js';
+import { passwordVersion, revokeTokensBefore } from '../lib/auth.js';
+import { checkRateLimit, peekRateLimit } from '../lib/rate-limit.js';
 import { audit } from '../lib/audit.js';
 import { phoneVariants } from '../lib/phone.js';
 import { isValidEmail, isStr, safeJson } from '../lib/validation.js';
@@ -23,6 +24,7 @@ export const publicRoutes = [
 export const protectedRoutes = [
   { method: 'PATCH', path: '/api/auth/me',       handler: updateMe },
   { method: 'PATCH', path: '/api/auth/password', handler: changePassword },
+  { method: 'POST',  path: '/api/auth/logout-all', handler: logoutAll },
   { method: 'POST',  path: '/api/auth/users',    handler: createUser, adminOnly: true },
 ];
 
@@ -63,6 +65,9 @@ async function setup({ request, env }) {
 }
 
 // ------------------------------------------------------------
+const LOGIN_FAILS_PER_DEVICE = 10;
+const LOGIN_FAILS_PER_ACCOUNT = 50;
+
 async function login({ request, env }) {
   const ip = request.headers.get('cf-connecting-ip') || 'unknown';
   if (!(await checkRateLimit(env, `login:${ip}`, 15, 60))) {
@@ -83,14 +88,33 @@ async function login({ request, env }) {
     `SELECT * FROM users WHERE email = ? OR phone IN (${phones.map(() => '?').join(',')}) ORDER BY (email = ?) DESC LIMIT 1`
   ).bind(identifier, ...phones, identifier).first();
 
+  // قفل بعد محاولات غلط كتير — على مستويين عشان محدش من برا يقدر يقفل حساب المالك بسهولة:
+  //  - نفس الجهاز (IP) على نفس الحساب: 10 غلط في 15 دقيقة → الجهاز ده بس يستنى 15 دقيقة
+  //  - الحساب من كل الأجهزة: 50 غلط متتالي → الحساب يتقفل 15 دقيقة
+  if (user) {
+    if (user.locked_until && new Date(user.locked_until) > new Date()) {
+      return fail(env, 'الحساب مقفول مؤقتًا بسبب محاولات دخول غلط كتير — حاول تاني بعد 15 دقيقة', 423);
+    }
+    if ((await peekRateLimit(env, `login_fail:${user.id}:${ip}`, 900)) >= LOGIN_FAILS_PER_DEVICE) {
+      return fail(env, 'محاولات غلط كتير — حاول تاني بعد 15 دقيقة', 429);
+    }
+  }
+
   if (!user || !(await verifyPassword(b.password || '', user.password_hash, user.salt))) {
+    if (user) {
+      await checkRateLimit(env, `login_fail:${user.id}:${ip}`, 1000, 900);
+      const lockAt = new Date(Date.now() + 15 * 60000).toISOString();
+      await env.DB.prepare(
+        `UPDATE users SET
+           locked_until = CASE WHEN COALESCE(failed_logins, 0) + 1 >= ? THEN ? ELSE locked_until END,
+           failed_logins = CASE WHEN COALESCE(failed_logins, 0) + 1 >= ? THEN 0 ELSE COALESCE(failed_logins, 0) + 1 END
+         WHERE id = ?`
+      ).bind(LOGIN_FAILS_PER_ACCOUNT, lockAt, LOGIN_FAILS_PER_ACCOUNT, user.id).run();
+    }
     await audit(env, { action: 'login_failed', entity: 'user', request, metadata: { identifier } });
     return fail(env, 'بيانات الدخول غلط', 401);
   }
   if (user.active === 0) return fail(env, 'الحساب موقوف', 403);
-  if (user.locked_until && new Date(user.locked_until) > new Date()) {
-    return fail(env, 'الحساب مقفول مؤقتًا', 423);
-  }
 
   const office = await env.DB.prepare(
     `SELECT status, trial_ends_at FROM offices WHERE id = ?`
@@ -102,7 +126,7 @@ async function login({ request, env }) {
   ).bind(user.id).run();
 
   const token = await signJWT(
-    { user_id: user.id, office_id: user.office_id, role: user.role, name: user.full_name },
+    { user_id: user.id, office_id: user.office_id, role: user.role, name: user.full_name, pv: passwordVersion(user.salt) },
     env.JWT_SECRET
   );
 
@@ -167,11 +191,48 @@ async function changePassword({ request, env, authUser, officeId }) {
     `UPDATE users SET password_hash = ?, salt = ? WHERE id = ? AND office_id = ?`
   ).bind(hash, salt, authUser.user_id, officeId).run();
 
+  // كل الأجهزة التانية بتخرج؛ الجهاز ده بياخد توكن جديد
+  await revokeTokensBefore(env, authUser.user_id);
+  const token = await freshToken(env, user, salt);
+
   await audit(env, {
     office_id: officeId, user_id: authUser.user_id,
     action: 'password_change', entity: 'user', entity_id: authUser.user_id, request,
   });
-  return ok(env, { updated: true });
+  return ok(env, { updated: true, token });
+}
+
+/** توكن جديد للجهاز الحالي (بعد تغيير كلمة السر أو الخروج من كل الأجهزة). */
+async function freshToken(env, user, salt) {
+  return signJWT(
+    { user_id: user.id, office_id: user.office_id, role: user.role, name: user.full_name, pv: passwordVersion(salt) },
+    env.JWT_SECRET
+  );
+}
+
+// ------------------------------------------------------------
+// خروج من كل الأجهزة: محتاج كلمة السر، وبيغيّر «نسخة» كلمة السر (نفس كلمة السر بـ salt جديد)
+// فكل التوكنات القديمة بتبطل فوراً — والجهاز الحالي بياخد توكن جديد.
+async function logoutAll({ request, env, authUser, officeId }) {
+  const b = await safeJson(request);
+  if (!b) return fail(env, 'JSON غلط', 400);
+  const user = await env.DB.prepare(
+    `SELECT * FROM users WHERE id = ? AND office_id = ?`
+  ).bind(authUser.user_id, officeId).first();
+  if (!user || !(await verifyPassword(b.password || '', user.password_hash, user.salt))) {
+    return fail(env, 'كلمة السر غلط', 401);
+  }
+  const { hash, salt } = await hashPassword(b.password);
+  await env.DB.prepare(
+    `UPDATE users SET password_hash = ?, salt = ? WHERE id = ? AND office_id = ?`
+  ).bind(hash, salt, user.id, officeId).run();
+  await revokeTokensBefore(env, user.id);
+  const token = await freshToken(env, user, salt);
+  await audit(env, {
+    office_id: officeId, user_id: user.id,
+    action: 'logout_all', entity: 'user', entity_id: user.id, request,
+  });
+  return ok(env, { done: true, token });
 }
 
 // ------------------------------------------------------------

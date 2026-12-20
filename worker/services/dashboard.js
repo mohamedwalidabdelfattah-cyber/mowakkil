@@ -1,5 +1,6 @@
 // worker/services/dashboard.js
 // بيانات الـ Dashboard + Monthly Trend
+import { officeToday } from '../lib/today.js';
 
 /**
  * @param {object} env
@@ -7,7 +8,7 @@
  * @param {object} options - { from, to } للفترة الزمنية
  */
 export async function dashboard(env, officeId, options = {}) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await officeToday(env, officeId);
   const from = options.from || null;
   const to = options.to || today;
   // "المكلّف بيها بس": الجلسات وعدد القضايا والمهام على قضاياه بس

@@ -7,6 +7,7 @@ import { hashPassword } from '../lib/crypto.js';
 import { normalizeStoredPhone, phoneVariants } from '../lib/phone.js';
 import { officeCountry } from '../lib/country.js';
 import { requireLimit, getSubscription } from '../middleware/feature-gate.js';
+import { revokeTokensBefore } from '../lib/auth.js';
 import {
   ROLES, CATALOG, ACTION_LABELS, ALL_PERMISSIONS, planAccess, rolesForPlan, clearAccessCache, canAccessCase,
 } from '../lib/permissions.js';
@@ -215,6 +216,7 @@ async function resetPassword({ request, env, authUser, officeId, params }) {
   await env.DB.prepare(
     `UPDATE users SET password_hash = ?, salt = ?, failed_logins = 0, locked_until = NULL WHERE id = ? AND office_id = ?`
   ).bind(hash, salt, id, officeId).run();
+  await revokeTokensBefore(env, id); // أجهزة العضو بتخرج
   await audit(env, { office_id: officeId, user_id: authUser.user_id, action: 'reset_password', entity: 'user', entity_id: id, request });
   return ok(env, { updated: true });
 }

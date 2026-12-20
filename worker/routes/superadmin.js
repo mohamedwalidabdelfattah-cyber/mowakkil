@@ -15,6 +15,7 @@ import { activatePlan, extendTrial, setEndDate, suspendOffice, resumeOffice, isL
 import { providersHealth } from '../services/llm.js';
 import { alertOwner, recentAlerts, channels, linkTelegram } from '../lib/monitor.js';
 import { loadSuperAdmin, forgetSuperAdmin, officeScope, canSeeOffice, maskContact, SA_PERMISSIONS } from '../lib/sa-permissions.js';
+import { revokeTokensBefore } from '../lib/auth.js';
 
 // 🚨 التنبيهات: القنوات المتظبطة + آخر التنبيهات
 async function listAlerts({ env }) {
@@ -670,6 +671,7 @@ async function resetUserPassword({ request, env, params, superAdmin }) {
   // بيفك القفل كمان لو الحساب اتقفل من كتر المحاولات الغلط
   await env.DB.prepare(`UPDATE users SET password_hash = ?, salt = ?, failed_logins = 0, locked_until = NULL WHERE id = ?`)
     .bind(hash, salt, id).run();
+  await revokeTokensBefore(env, id); // أي جهاز داخل بكلمة السر القديمة بيخرج
   // أي طلب «نسيت كلمة السر» مفتوح للمستخدم ده يتقفل
   await env.DB.prepare(
     `UPDATE password_reset_requests SET status = 'done', handled_at = datetime('now') WHERE user_id = ? AND status = 'pending'`

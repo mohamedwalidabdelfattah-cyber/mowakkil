@@ -8,6 +8,7 @@ import { verifyText, annotate, summarize, summaryText } from '../lib/citations.j
 import { officeCountry } from '../lib/country.js';
 import { canAccessCase } from '../lib/permissions.js';
 import { buildCaseContext } from '../services/case-context.js';
+import { aiUserError } from '../lib/ai-errors.js';
 
 const ATTACHMENT_MARK = '📎 **محتوى الملف المرفق';
 
@@ -92,7 +93,7 @@ async function chatHandler({ request, env, officeId, userId, access, authUser })
     result = await chatWithAgent(env, validMessages, officeId, attachmentText, { route, masker, caseContext: caseCtx?.text || '' });
   } catch (e) {
     console.error('chat error:', e.message);
-    return cors(fail(env, e.message || 'فشل الشات', 503), env, request);
+    return cors(fail(env, aiUserError(e), 503), env, request);
   }
 
   // مراجعة الأسانيد آلياً: أي "المادة X من قانون Y" بتتراجع على قاعدة المواد

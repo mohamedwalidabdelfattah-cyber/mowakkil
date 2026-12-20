@@ -11,6 +11,8 @@ import { countryInfo } from '../country.js';
 import { openModal } from '../modal.js';
 import { quickBar, addFee, addPayment, addCaseForClient, addSession, canAddFee, canAddPayment } from '../quick-actions.js';
 
+const PAGE_SIZE = 200; // الموكلين بيتحمّلوا 200 200
+
 // حالة الفلاتر
 let currentFilters = {
   search: '',
@@ -26,13 +28,16 @@ export async function render(host) {
 
   const loadAndRender = async () => {
     // بناء الـ query string
+    // صفحات: أول 200 موكل، والباقي بزرار «عرض أكتر» (المكاتب الكبيرة الشاشة كانت بتهنج)
     const params = new URLSearchParams();
     if (currentFilters.search) params.append('search', currentFilters.search);
-    const qs = params.toString();
-    const query = qs ? `?${qs}` : '';
+    params.append('limit', String(PAGE_SIZE));
+    const query = `?${params.toString()}`;
 
     const list = await apiJson(`/api/clients${query}`);
-    setClients(list);
+    let hasMore = list.length === PAGE_SIZE;
+    // القايمة المشتركة (للقوايم المنسدلة في الشاشات التانية) بتتحفظ بس لو كاملة
+    if (!currentFilters.search && !hasMore) setClients(list);
 
     // حالة حساب البوابة جاية مع القايمة نفسها (account_status) — طلب واحد بدل طلب لكل موكل
     const statusMap = {};
@@ -60,7 +65,7 @@ export async function render(host) {
       <div class="app-top">
         <div>
           <h2>الموكلين</h2>
-          <div class="meta" style="margin:2px 0 0">${list.length} موكل</div>
+          <div class="meta" style="margin:2px 0 0" id="clients-count">${list.length}${hasMore ? '+' : ''} موكل</div>
         </div>
         <button class="btn btn-primary" data-toggle-panel="client-panel">➕ موكل جديد</button>
       </div>
@@ -101,7 +106,7 @@ export async function render(host) {
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-        <span class="meta" style="margin:0">${filtered.length} نتيجة</span>
+        <span class="meta" style="margin:0" id="clients-results">${filtered.length}${hasMore ? '+' : ''} نتيجة</span>
         <div id="clients-export"></div>
       </div>
 
@@ -116,7 +121,35 @@ export async function render(host) {
             )
         }
       </div>
+      <div id="clients-more" style="text-align:center;margin:12px 0" ${hasMore ? '' : 'hidden'}>
+        <button class="btn btn-ghost" id="clients-more-btn">⬇️ عرض أكتر</button>
+      </div>
     `;
+
+    // «عرض أكتر»: الصفحة اللي بعدها من السيرفر وتتضاف تحت
+    host.querySelector('#clients-more-btn')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true; btn.textContent = 'جاري التحميل...';
+      try {
+        const p2 = new URLSearchParams(params);
+        p2.set('offset', String(list.length));
+        const more = await apiJson(`/api/clients?${p2.toString()}`);
+        hasMore = more.length === PAGE_SIZE;
+        more.forEach(c => { if (c.account_status) statusMap[c.id] = c.account_status; });
+        const moreFiltered = more.filter(c => {
+          if (currentFilters.has_account === '') return true;
+          const has = statusMap[c.id]?.has_account;
+          return currentFilters.has_account === 'yes' ? has : !has;
+        });
+        list.push(...more); filtered.push(...moreFiltered);
+        host.querySelector('#clients-list').insertAdjacentHTML('beforeend', moreFiltered.map(c => clientItem(c, statusMap[c.id])).join(''));
+        host.querySelector('#clients-count').textContent = `${list.length}${hasMore ? '+' : ''} موكل`;
+        host.querySelector('#clients-results').textContent = `${filtered.length}${hasMore ? '+' : ''} نتيجة`;
+        if (!currentFilters.search && !hasMore) setClients(list);
+        host.querySelector('#clients-more').hidden = !hasMore;
+      } catch (e) { toast(e.message, 'bad'); }
+      btn.disabled = false; btn.textContent = '⬇️ عرض أكتر';
+    });
 
     bindPanels(host);
 

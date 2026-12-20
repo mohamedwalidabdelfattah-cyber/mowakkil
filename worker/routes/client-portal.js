@@ -6,6 +6,7 @@ import { buildStatement } from '../services/client-statement.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
 import { signJWT, verifyJWT } from '../lib/jwt.js';
 import { checkRateLimit } from '../lib/rate-limit.js';
+import { officeToday } from '../lib/today.js';
 import { audit } from '../lib/audit.js';
 import { isValidEmail, isStr, toInt, safeJson } from '../lib/validation.js';
 
@@ -60,12 +61,22 @@ async function getClientUser(request, env) {
 // توليد كود دعوة
 // ============================================================
 function generateInviteCode() {
+  // عشوائي آمن (crypto) بدل Math.random
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
   let code = '';
-  for (let i = 0; i < 8; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
+  for (let i = 0; i < 8; i++) code += chars[bytes[i] % chars.length];
   return code;
+}
+
+// كود الدعوة / الدخول السريع صالح 30 يوم من وقت ما المكتب يبعته (وبعدها المكتب يبعته تاني)
+const INVITE_DAYS = 30;
+const inviteExpiry = () => new Date(Date.now() + INVITE_DAYS * 86400000).toISOString();
+
+/** حد محاولات الكود: 10 في الدقيقة لكل IP — عشان محدش يخمّن الأكواد */
+async function codeRateLimited(env, request, kind) {
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  return !(await checkRateLimit(env, `portal_code:${kind}:${ip}`, 10, 60));
 }
 
 // ============================================================
@@ -160,9 +171,10 @@ async function clientLogin({ request, env }) {
 // ============================================================
 // الحصول على بيانات الدعوة
 // ============================================================
-async function getInvite({ env, params }) {
+async function getInvite({ env, params, request }) {
   const code = params[0];
   if (!code) return fail(env, 'الكود مش موجود', 400);
+  if (await codeRateLimited(env, request, 'info')) return fail(env, 'محاولات كتير — استنى دقيقة وجرب تاني', 429);
 
   const invite = await env.DB.prepare(
     `SELECT cu.id, cu.full_name, cu.email, cu.phone, cu.invite_expires_at,
@@ -199,6 +211,7 @@ async function acceptInvite({ request, env }) {
   const password = b.password || '';
 
   if (!code) return fail(env, 'الكود مطلوب', 400);
+  if (await codeRateLimited(env, request, 'accept')) return fail(env, 'محاولات كتير — استنى دقيقة وجرب تاني', 429);
   if (!isStr(password, 200) || password.length < 8) {
     return fail(env, 'كلمة المرور لازم 8 حروف على الأقل', 400);
   }
@@ -240,6 +253,7 @@ async function quickLogin({ request, env }) {
 
   const code = (b.code || '').trim();
   if (!code) return fail(env, 'الكود مطلوب', 400);
+  if (await codeRateLimited(env, request, 'quick')) return fail(env, 'محاولات كتير — استنى دقيقة وجرب تاني', 429);
 
   const user = await env.DB.prepare(
     `SELECT cu.*, c.name as client_name, c.phone as client_phone, o.name_ar as office_name
@@ -252,10 +266,15 @@ async function quickLogin({ request, env }) {
   ).bind(code).first();
 
   if (!user) return fail(env, 'الكود غلط أو مستخدم', 404);
+  if (user.invite_expires_at && new Date(user.invite_expires_at) < new Date()) {
+    return fail(env, 'انتهت صلاحية الكود — اطلب من المكتب يبعتلك كود جديد', 410);
+  }
 
+  // الأكواد القديمة (من غير تاريخ انتهاء) بتاخد 30 يوم من أول دخول بعد التحديث
   await env.DB.prepare(
-    `UPDATE client_users SET last_login_at = datetime('now') WHERE id = ?`
-  ).bind(user.id).run();
+    `UPDATE client_users SET last_login_at = datetime('now'),
+       invite_expires_at = COALESCE(invite_expires_at, ?) WHERE id = ?`
+  ).bind(inviteExpiry(), user.id).run();
 
   await audit(env, {
     office_id: user.office_id, user_id: user.id,
@@ -346,12 +365,13 @@ async function myCases({ request, env }) {
      ORDER BY created_at DESC`
   ).bind(user.client_id, user.office_id).all();
 
+  const today = await officeToday(env, user.office_id);
   for (const c of (cases || [])) {
     const next = await env.DB.prepare(
       `SELECT session_date, notes FROM sessions
-       WHERE case_id = ? AND session_date >= date('now')
+       WHERE case_id = ? AND session_date >= ?
        ORDER BY session_date ASC LIMIT 1`
-    ).bind(c.id).first();
+    ).bind(c.id, today).first();
     c.next_session = next || null;
   }
 
@@ -449,10 +469,10 @@ async function myAgenda({ request, env }) {
      FROM sessions s
      JOIN cases c ON c.id = s.case_id
      WHERE c.client_id = ? AND c.office_id = ?
-       AND s.session_date >= date('now')
+       AND s.session_date >= ?
      ORDER BY s.session_date ASC
      LIMIT 30`
-  ).bind(user.client_id, user.office_id).all();
+  ).bind(user.client_id, user.office_id, await officeToday(env, user.office_id)).all();
 
   return ok(env, results || []);
 }
@@ -485,9 +505,9 @@ export async function inviteClient({ request, env, authUser, officeId }) {
   if (existing) {
     await env.DB.prepare(
       `UPDATE client_users
-       SET invite_code = ?, invite_expires_at = NULL, password_hash = 'PENDING', salt = ''
+       SET invite_code = ?, invite_expires_at = ?, password_hash = 'PENDING', salt = ''
        WHERE id = ?`
-    ).bind(code, existing.id).run();
+    ).bind(code, inviteExpiry(), existing.id).run();
 
     return ok(env, {
       invite_code: code,
@@ -500,7 +520,7 @@ export async function inviteClient({ request, env, authUser, officeId }) {
     `INSERT INTO client_users
       (office_id, client_id, email, phone, password_hash, salt, full_name, invite_code, invite_expires_at)
      VALUES (?,?,?,?,?,?,?,?,?)`
-  ).bind(officeId, b.client_id, email, phone, 'PENDING', '', client.name, code, null).run();
+  ).bind(officeId, b.client_id, email, phone, 'PENDING', '', client.name, code, inviteExpiry()).run();
 
   await audit(env, {
     office_id: officeId, user_id: authUser.user_id,
@@ -581,9 +601,9 @@ export async function resendInvite({ request, env, authUser, officeId }) {
   await env.DB.prepare(
     `UPDATE client_users
      SET password_hash = 'PENDING', salt = '',
-         invite_code = ?, invite_expires_at = NULL, active = 1
+         invite_code = ?, invite_expires_at = ?, active = 1
      WHERE id = ?`
-  ).bind(code, user.id).run();
+  ).bind(code, inviteExpiry(), user.id).run();
 
   await audit(env, {
     office_id: officeId, user_id: authUser.user_id,

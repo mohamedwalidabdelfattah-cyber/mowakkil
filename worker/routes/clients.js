@@ -1,6 +1,6 @@
 import { ok, fail } from '../lib/response.js';
 import { buildStatement } from '../services/client-statement.js';
-import { can } from '../lib/permissions.js';
+import { can, clientScope, canAccessClient, caseScope } from '../lib/permissions.js';
 import { audit } from '../lib/audit.js';
 import { isStr, toInt, safeJson } from '../lib/validation.js';
 import {
@@ -33,8 +33,8 @@ export const routes = [
   { method: 'GET',    path: '/api/clients/account-status',      handler: getAccountStatus },
 ];
 
-async function list({ env, officeId, url }) {
-  const search = url.searchParams.get('search');
+async function list({ env, officeId, url, access, authUser }) {
+  const search = (url.searchParams.get('search') || '').trim();
   const from = url.searchParams.get('from');
   const to = url.searchParams.get('to');
 
@@ -48,13 +48,25 @@ async function list({ env, officeId, url }) {
   if (from) { query += ' AND created_at >= ?'; binds.push(from); }
   if (to)   { query += ' AND created_at <= ?'; binds.push(to); }
 
-  query += ' ORDER BY created_at DESC';
+  // اللي شايف "المكلّف بيها بس": موكلين قضاياه + اللي هو ضافهم
+  const scope = clientScope(access, authUser, 'id');
+  query += scope.sql;
+  binds.push(...scope.binds);
+
+  query += ' ORDER BY created_at DESC, id DESC';
+
+  // صفحات: ?limit=&offset= (من غير limit بيرجع الكل زي الأول — للأوفلاين والقوائم المنسدلة)
+  const limit = Math.min(500, Math.max(0, toInt(url.searchParams.get('limit')) || 0));
+  if (limit) {
+    query += ' LIMIT ? OFFSET ?';
+    binds.push(limit, Math.max(0, toInt(url.searchParams.get('offset')) || 0));
+  }
 
   // حالة حساب بوابة الموكل لكل الموكلين في استعلام واحد (بدل طلب منفصل لكل موكل)
   const [{ results }, { results: accounts }] = await Promise.all([
     env.DB.prepare(query).bind(...binds).all(),
     env.DB.prepare(
-      `SELECT client_id, active, password_hash, invite_code FROM client_users
+      `SELECT client_id, active, password_hash, invite_code, invite_expires_at FROM client_users
        WHERE office_id = ? ORDER BY id DESC`
     ).bind(officeId).all().catch(() => ({ results: [] })),
   ]);
@@ -73,7 +85,7 @@ async function list({ env, officeId, url }) {
         active: a.active === 1,
         has_password: !pending,
         invite_pending: pending && !!a.invite_code,
-        invite_expired: false,
+        invite_expired: !!(a.invite_expires_at && new Date(a.invite_expires_at) < new Date()),
         invite_code: a.invite_code,
       },
     };
@@ -132,19 +144,21 @@ async function create({ request, env, authUser, officeId }) {
   return ok(env, { id: r.meta.last_row_id }, 201);
 }
 
-async function profile({ env, officeId, params }) {
+async function profile({ env, officeId, params, access, authUser }) {
   const id = toInt(params[0]);
   const client = await env.DB.prepare(
     `SELECT * FROM clients WHERE id = ? AND office_id = ? AND deleted_at IS NULL`
   ).bind(id, officeId).first();
-  if (!client) return fail(env, 'not found', 404);
+  if (!client || !(await canAccessClient(env, access, authUser, id))) return fail(env, 'not found', 404);
 
+  // اللي شايف "المكلّف بيها بس" بيشوف قضاياه وجلساتها بس
+  const cScope = caseScope(access, authUser, 'id');
   const { results: cases } = await env.DB.prepare(
     `SELECT id, case_number, court, degree, case_type, status, created_at
      FROM cases
-     WHERE client_id = ? AND office_id = ? AND deleted_at IS NULL
+     WHERE client_id = ? AND office_id = ? AND deleted_at IS NULL${cScope.sql}
      ORDER BY created_at DESC`
-  ).bind(id, officeId).all();
+  ).bind(id, officeId, ...cScope.binds).all();
 
   const { results: fees } = await env.DB.prepare(
     `SELECT f.*, c.case_number
@@ -162,13 +176,14 @@ async function profile({ env, officeId, params }) {
      ORDER BY p.payment_date DESC LIMIT 20`
   ).bind(id, officeId).all();
 
+  const sScope = caseScope(access, authUser, 'c.id');
   const { results: sessions } = await env.DB.prepare(
     `SELECT s.id, s.session_date, s.notes, c.id AS case_id, c.case_number, c.court
      FROM sessions s
      JOIN cases c ON c.id = s.case_id
-     WHERE c.client_id = ? AND c.office_id = ? AND c.deleted_at IS NULL
+     WHERE c.client_id = ? AND c.office_id = ? AND c.deleted_at IS NULL${sScope.sql}
      ORDER BY s.session_date DESC LIMIT 30`
-  ).bind(id, officeId).all();
+  ).bind(id, officeId, ...sScope.binds).all();
 
   const { results: invoices } = await env.DB.prepare(
     `SELECT i.id, i.invoice_number, i.issue_date, i.total, i.paid_amount, i.status, c.case_number
@@ -177,6 +192,10 @@ async function profile({ env, officeId, params }) {
      WHERE i.client_id = ? AND i.office_id = ?
      ORDER BY i.issue_date DESC`
   ).bind(id, officeId).all();
+
+  // الفلوس (أتعاب، دفعات، فواتير) لمالك المكتب أو اللي عنده صلاحية الحسابات بس — زي ملف القضية
+  const showMoney = access?.role === 'admin' || can(access, 'fees.view');
+  if (!showMoney) { fees.length = 0; payments.length = 0; invoices.length = 0; }
 
   const totalFees = (fees || []).reduce((s, f) => s + (f.amount_due || 0), 0);
   const totalPaid = (fees || []).reduce((s, f) => s + (f.amount_paid || 0), 0);
@@ -193,6 +212,7 @@ async function profile({ env, officeId, params }) {
     sessions: sessions || [],
     invoices: invoices || [],
     upcoming_sessions: upcomingSessions,
+    hidden: { fees: !showMoney },
     stats: {
       total_cases: (cases || []).length,
       total_fees: totalFees,
@@ -208,10 +228,10 @@ async function profile({ env, officeId, params }) {
 }
 
 // تعديل بيانات الموكل: الاسم والموبايل والرقم القومي/الهوية
-async function update({ request, env, authUser, officeId, params }) {
+async function update({ request, env, authUser, officeId, params, access }) {
   const id = toInt(params[0]);
   const cur = await env.DB.prepare('SELECT * FROM clients WHERE id = ? AND office_id = ? AND deleted_at IS NULL').bind(id, officeId).first();
-  if (!cur) return fail(env, 'الموكل مش موجود', 404);
+  if (!cur || !(await canAccessClient(env, access, authUser, id))) return fail(env, 'الموكل مش موجود', 404);
   const b = await safeJson(request);
   if (!b) return fail(env, 'JSON غلط', 400);
   if (b.name !== undefined && !isStr(String(b.name).trim(), 200)) return fail(env, 'اكتب اسم الموكل', 400);
@@ -233,8 +253,9 @@ async function update({ request, env, authUser, officeId, params }) {
   return ok(env, { id, ...next });
 }
 
-async function remove({ env, authUser, officeId, params, url }) {
+async function remove({ env, authUser, officeId, params, url, access }) {
   const id = toInt(params[0]);
+  if (!(await canAccessClient(env, access, authUser, id))) return fail(env, 'الموكل مش موجود', 404);
   // عنده قضايا مفتوحة أو فلوس لسه عليه؟ → تنبيه الأول (الشاشة بتسأل، ولو أكّد بتبعت force=1)
   if (url?.searchParams.get('force') !== '1') {
     const open = await env.DB.prepare(

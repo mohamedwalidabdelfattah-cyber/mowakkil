@@ -7,6 +7,7 @@ import { autoEntryFeeCreated, recordPayment, deleteEntriesFor, REF, syncInvoiceE
 import { requireFeature } from '../middleware/feature-gate.js';
 import { cashSummary } from '../services/client-statement.js';
 import { refsError } from '../lib/ownership.js';
+import { officeToday } from '../lib/today.js';
 
 export const routes = [
   { method: 'GET',    path: '/api/fees/cash-summary', handler: cashSummaryRoute },
@@ -46,7 +47,8 @@ async function list({ env, officeId, url }) {
   } else if (status === 'pending') {
     query += ` AND f.status != 'مدفوع بالكامل'`;
   } else if (status === 'late') {
-    query += ` AND f.status != 'مدفوع بالكامل' AND f.due_date < date('now')`;
+    query += ` AND f.status != 'مدفوع بالكامل' AND f.due_date < ?`;
+    binds.push(await officeToday(env, officeId));
   }
 
   if (from) { query += ' AND f.due_date >= ?'; binds.push(from); }

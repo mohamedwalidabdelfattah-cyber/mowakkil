@@ -1,7 +1,7 @@
 // web/js/views/settings.js
 // صفحة الإعدادات الشاملة
 
-import { apiJson, getRole, clearCache } from '../api.js';
+import { apiJson, getRole, clearCache, setSession } from '../api.js';
 import { can } from '../access.js';
 import { toast, setOfficeMoneyPrefs } from '../ui.js';
 import { getAppearance, setAppearance } from '../appearance.js';
@@ -620,6 +620,10 @@ function renderAccountTab(isAdmin) {
       <button class="btn btn-primary" id="save-pw" style="margin-top:16px">
         🔒 تغيير كلمة المرور
       </button>
+      <button class="btn btn-ghost" id="logout-all" style="margin-top:16px">
+        🚪 خروج من كل الأجهزة التانية
+      </button>
+      <p class="meta" style="margin:8px 0 0">لو حسيت إن حد تاني داخل على حسابك: اكتب كلمة المرور الحالية فوق ودوس «خروج من كل الأجهزة التانية». تغيير كلمة المرور كمان بيخرّج كل الأجهزة التانية.</p>
       <div id="s-pw-status" class="status" style="margin-top:12px"></div>
     </div>
 
@@ -1218,16 +1222,32 @@ function bindTabEvents(host, tab, settings) {
       const st = host.querySelector('#s-pw-status');
       st.textContent = 'جاري التغيير...'; st.className = 'status';
       try {
-        await apiJson('/api/auth/password', {
+        const r = await apiJson('/api/auth/password', {
           method: 'PATCH',
           body: JSON.stringify({
             old_password: val('s-pw-old'),
             new_password: val('s-pw-new'),
           }),
         });
-        st.textContent = '✅ اتغيرت'; st.className = 'status ok';
+        if (r?.token) setSession({ token: r.token }); // الجهاز ده يفضل داخل، والباقي بيخرج
+        st.textContent = '✅ اتغيرت — وكل الأجهزة التانية خرجت'; st.className = 'status ok';
         host.querySelector('#s-pw-old').value = '';
         host.querySelector('#s-pw-new').value = '';
+      } catch (e) {
+        st.textContent = '❌ ' + e.message; st.className = 'status bad';
+      }
+    });
+
+    host.querySelector('#logout-all')?.addEventListener('click', async () => {
+      const st = host.querySelector('#s-pw-status');
+      const pw = val('s-pw-old');
+      if (!pw) { st.textContent = '✋ اكتب كلمة المرور الحالية الأول'; st.className = 'status bad'; return; }
+      st.textContent = 'جاري الخروج من الأجهزة التانية...'; st.className = 'status';
+      try {
+        const r = await apiJson('/api/auth/logout-all', { method: 'POST', body: JSON.stringify({ password: pw }) });
+        if (r?.token) setSession({ token: r.token });
+        host.querySelector('#s-pw-old').value = '';
+        st.textContent = '✅ كل الأجهزة التانية خرجت'; st.className = 'status ok';
       } catch (e) {
         st.textContent = '❌ ' + e.message; st.className = 'status bad';
       }

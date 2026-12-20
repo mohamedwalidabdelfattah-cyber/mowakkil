@@ -1,5 +1,5 @@
 // web/js/views/account.js
-import { apiJson, getRole } from '../api.js';
+import { apiJson, getRole, setSession } from '../api.js';
 import { can } from '../access.js';
 import { showView } from '../router.js';
 import { toast } from '../ui.js';
@@ -52,14 +52,15 @@ export async function render(host) {
     const st = document.getElementById('ac-pw-status');
     st.textContent = 'جاري التغيير...'; st.className = 'status';
     try {
-      await apiJson('/api/auth/password', {
+      const r = await apiJson('/api/auth/password', {
         method: 'PATCH',
         body: JSON.stringify({
           old_password: document.getElementById('ac-old').value,
           new_password: document.getElementById('ac-new').value,
         }),
       });
-      st.textContent = 'اتغيّرت ✓'; st.className = 'status ok';
+      if (r?.token) setSession({ token: r.token }); // الجهاز ده يفضل داخل، والباقي بيخرج
+      st.textContent = 'اتغيّرت ✓ — وكل الأجهزة التانية خرجت'; st.className = 'status ok';
       document.getElementById('ac-old').value = '';
       document.getElementById('ac-new').value = '';
     } catch (e) { st.textContent = e.message; st.className = 'status bad'; }

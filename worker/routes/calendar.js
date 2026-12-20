@@ -3,7 +3,7 @@
 
 import { ok, fail } from '../lib/response.js';
 import { audit } from '../lib/audit.js';
-import { toInt, safeJson, isStr } from '../lib/validation.js';
+import { toInt, safeJson, isStr, isRealDate, isTime } from '../lib/validation.js';
 import { caseScope, can, canAccessCase } from '../lib/permissions.js';
 
 // أنواع المواعيد الحرة في الأجندة (غير الجلسات والمهام والأتعاب)
@@ -17,7 +17,6 @@ export const EVENT_KINDS = {
   other:        'أخرى',
 };
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const cleanTime = v => (TIME_RE.test(String(v || '')) ? String(v) : null);
 
 export const routes = [
@@ -204,7 +203,7 @@ function addHour(t) {
 }
 
 // قراءة وتنضيف بيانات موعد حر
-async function readEventBody(env, officeId, access, authUser, b, partial = false) {
+async function readEventBody(env, officeId, access, authUser, b, partial = false, cur = null) {
   const out = {};
   if (!partial || b.kind !== undefined) {
     if (!EVENT_KINDS[b.kind]) return { error: 'نوع الموعد مش معروف' };
@@ -216,11 +215,20 @@ async function readEventBody(env, officeId, access, authUser, b, partial = false
   }
   const date = b.start_date ?? b.date;
   if (!partial || date !== undefined) {
-    if (!DATE_RE.test(String(date || ''))) return { error: 'اختار التاريخ' };
+    if (!date) return { error: 'اختار التاريخ' };
+    if (!isRealDate(date)) return { error: 'التاريخ غلط' };
     out.start_date = date;
+  }
+  for (const k of ['start_time', 'end_time']) {
+    if (b[k] && !isTime(b[k])) return { error: 'الوقت غلط — اكتبه بالشكل 10:30' };
   }
   if (b.start_time !== undefined || !partial) out.start_time = cleanTime(b.start_time);
   if (b.end_time !== undefined || !partial) out.end_time = cleanTime(b.end_time);
+  {
+    const st = out.start_time !== undefined ? out.start_time : cur?.start_time;
+    const en = out.end_time !== undefined ? out.end_time : cur?.end_time;
+    if (st && en && en <= st) return { error: 'وقت النهاية لازم يبقى بعد وقت البداية' };
+  }
   if (b.location !== undefined || !partial) out.location = b.location ? String(b.location).slice(0, 300) : null;
   if (b.notes !== undefined || !partial) out.notes = b.notes ? String(b.notes).slice(0, 3000) : null;
   if (b.done !== undefined) out.done = b.done ? 1 : 0;
@@ -267,6 +275,7 @@ async function createEvent({ request, env, authUser, officeId, access }) {
 
   if (type === 'task') {
     if (!isStr(title, 300)) return fail(env, 'اكتب عنوان المهمة', 400);
+    if (!isRealDate(date)) return fail(env, 'التاريخ غلط', 400);
 
     const r = await env.DB.prepare(
       `INSERT INTO tasks (office_id, title, due_date) VALUES (?,?,?)`
@@ -312,7 +321,7 @@ async function updateEvent({ request, env, authUser, officeId, params, access })
   if (type === 'event') {
     const e = await findEvent(env, officeId, access, authUser, id);
     if (!e) return fail(env, 'الموعد مش موجود', 404);
-    const r0 = await readEventBody(env, officeId, access, authUser, b, true);
+    const r0 = await readEventBody(env, officeId, access, authUser, b, true, e);
     if (r0.error) return fail(env, r0.error, 400);
     const keys = Object.keys(r0.data);
     if (!keys.length) return fail(env, 'مفيش تغييرات', 400);
@@ -327,15 +336,16 @@ async function updateEvent({ request, env, authUser, officeId, params, access })
   }
 
   const newDate = b.date;
-  if (!newDate || !DATE_RE.test(String(newDate))) return fail(env, 'التاريخ مطلوب', 400);
+  if (!newDate || !isRealDate(newDate)) return fail(env, 'التاريخ غلط', 400);
 
   if (type === 'session') {
     const s = await env.DB.prepare(
-      `SELECT s.id FROM sessions s
+      `SELECT s.id, s.case_id FROM sessions s
        JOIN cases c ON c.id = s.case_id
-       WHERE s.id = ? AND c.office_id = ?`
+       WHERE s.id = ? AND c.office_id = ? AND c.deleted_at IS NULL`
     ).bind(id, officeId).first();
-    if (!s) return fail(env, 'الجلسة مش موجودة', 404);
+    if (!s || !(await canAccessCase(env, access, authUser, s.case_id))) return fail(env, 'الجلسة مش موجودة', 404);
+    if (b.time && !isTime(b.time)) return fail(env, 'الوقت غلط — اكتبه بالشكل 10:30', 400);
 
     if (b.time !== undefined) {
       await env.DB.prepare(

@@ -1,9 +1,10 @@
 import { ok, fail } from '../lib/response.js';
 import { audit } from '../lib/audit.js';
-import { safeJson, toInt } from '../lib/validation.js';
+import { safeJson, toInt, isRealDate, isTime } from '../lib/validation.js';
 import { autoEntryExpense } from '../services/accounting.js';
 import { createNotification } from './notifications.js';
 import { canAccessCase } from '../lib/permissions.js';
+import { officeToday } from '../lib/today.js';
 
 export const routes = [
   { method: 'POST', path: '/api/sessions',                       handler: createSession },
@@ -34,10 +35,11 @@ async function updateSession({ request, env, authUser, officeId, access, params 
   if (!b) return fail(env, 'JSON غلط', 400);
 
   const date = b.session_date ?? s.session_date;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return fail(env, 'تاريخ الجلسة غلط', 400);
+  if (!isRealDate(date)) return fail(env, 'تاريخ الجلسة غلط', 400);
   let time = s.session_time;
   if (b.session_time !== undefined) {
-    time = /^([01]\d|2[0-3]):[0-5]\d$/.test(b.session_time || '') ? b.session_time : null;
+    if (b.session_time && !isTime(b.session_time)) return fail(env, 'وقت الجلسة غلط — اكتبه بالشكل 10:30', 400);
+    time = b.session_time || null;
   }
   let notes = s.notes;
   if (b.notes !== undefined) {
@@ -80,7 +82,9 @@ async function createSession({ request, env, authUser, officeId, access }) {
   ).bind(b.case_id, officeId).first();
   if (!c) return fail(env, 'القضية مش موجودة', 400);
 
-  const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(b.session_time || '') ? b.session_time : null;
+  if (!isRealDate(b.session_date)) return fail(env, 'تاريخ الجلسة غلط', 400);
+  if (b.session_time && !isTime(b.session_time)) return fail(env, 'وقت الجلسة غلط — اكتبه بالشكل 10:30', 400);
+  const time = b.session_time || null;
   const r = await env.DB.prepare(
     `INSERT INTO sessions (case_id, session_date, notes, session_time) VALUES (?,?,?,?)`
   ).bind(b.case_id, b.session_date, b.notes ?? null, time).run();
@@ -141,7 +145,7 @@ async function createExpense({ request, env, authUser, officeId }) {
       officeId,
       expenseId: r.meta.last_row_id,
       amount: b.amount,
-      date: new Date().toISOString().slice(0, 10),
+      date: await officeToday(env, officeId),
       description: b.description || 'مصروف جلسة',
       accountCode: '5301',
       refType: 'session_expense',
