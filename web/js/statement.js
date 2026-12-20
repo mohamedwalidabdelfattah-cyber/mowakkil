@@ -6,7 +6,7 @@ import { esc, toast, fmtMoney, cur, curName, localISO } from './ui.js';
 import { openModal } from './modal.js';
 import { openWhatsAppComposer } from './whatsapp.js';
 
-const KIND = { fee: 'أتعاب', invoice: 'فاتورة', tax: 'ضريبة', expense: 'مصاريف', payment: 'دفعة' };
+const KIND = { fee: 'أتعاب', invoice: 'فاتورة', tax: 'ضريبة', expense: 'مصاريف', payment: 'دفعة', refund: 'رد' };
 
 export async function openStatement(clientId) {
   document.getElementById('statement-modal')?.remove();
@@ -62,10 +62,11 @@ export async function openStatement(clientId) {
         <strong>💼 أمانة الموكل (مقدم مصاريف): ${fmtMoney(s.trust?.balance || 0)} ${cur()}</strong>
         <span><button class="btn btn-ghost btn-sm" data-st="deposit">➕ إيداع</button>${(s.trust?.balance || 0) > 0 ? ' <button class="btn btn-ghost btn-sm" data-st="refund">↩️ رد للموكل</button>' : ''}</span>
       </div>
-      ${(s.trust?.rows || []).length ? `<div class="meta">${s.trust.rows.slice(-4).map(r => `${esc(r.date)} · ${esc(r.description)} · ${r.in ? '+' + fmtMoney(r.in) : '−' + fmtMoney(r.out)}`).join('<br>')}</div>` : '<div class="meta">الأمانة: فلوس الموكل اللي دفعها مقدم للمصاريف (رسوم، دمغات…) — بتتصرف منها مصاريف قضيته ويترد الباقي.</div>'}
+      ${(s.trust?.rows || []).length ? `<div class="meta">${s.trust.rows.slice(-4).map(r => `${esc(r.date)} · ${esc(r.description)} · ${r.in ? '+' + fmtMoney(r.in) : '−' + fmtMoney(r.out)}${r.id && !r.reversed && !r.is_reversal ? ` <button class="btn btn-ghost btn-sm" data-st="trust-rev" data-id="${r.id}" title="إلغاء الحركة دي بقيد عكسي">إلغاء</button>` : r.reversed ? ' · (اتلغت)' : ''}`).join('<br>')}</div>` : '<div class="meta">الأمانة: فلوس الموكل اللي دفعها مقدم للمصاريف (رسوم، دمغات…) — بتتصرف منها مصاريف قضيته ويترد الباقي.</div>'}
     </div>` : ''}
     <div class="st-actions">
       <button class="btn btn-primary btn-sm" data-st="pay">💵 تسجيل دفعة على الحساب</button>
+      ${bal < 0 ? `<button class="btn btn-ghost btn-sm" data-st="credit-refund">↩️ رد ${fmtMoney(-bal)} للموكل</button>` : ''}
       ${client.phone ? '<button class="btn wa-send btn-sm" data-st="wa">💬 ابعته على واتساب</button>' : ''}
       <button class="btn btn-ghost btn-sm" data-st="print">🖨 طباعة / PDF</button>
     </div>`;
@@ -86,6 +87,32 @@ export async function openStatement(clientId) {
         'لو محتاج الكشف بالتفصيل بلّغنا ونبعتهولك.',
       ].filter(Boolean).join('\n');
       return openWhatsAppComposer({ kind: 'general', phone: client.phone, client_name: client.name, presetText: text });
+    }
+    if (a === 'trust-rev') {
+      const id = e.target.closest('[data-id]')?.dataset.id;
+      if (!id || !confirm('إلغاء حركة الأمانة دي؟ هتتسجل حركة عكسية بنفس المبلغ بتاريخ النهارده.')) return;
+      try { await apiJson(`/api/fees/trust/${id}/reverse`, { method: 'POST', body: '{}' }); toast('✓ اتلغت الحركة', 'ok'); close(); openStatement(clientId); }
+      catch (err) { toast(err.message, 'bad'); }
+      return;
+    }
+    if (a === 'credit-refund') {
+      const res = await openModal({
+        title: '↩️ رد رصيد للموكل',
+        submitText: 'تسجيل الرد',
+        initialData: { amount: -bal, date: localISO(), method: 'نقدي' },
+        fields: [
+          { name: 'amount', label: `المبلغ (${cur()}) — رصيده عندك ${fmtMoney(-bal)}`, type: 'number', required: true },
+          { name: 'date', label: 'التاريخ', type: 'date', required: true },
+          { name: 'method', label: 'طريقة الرد', type: 'select', options: ['نقدي', 'تحويل بنكي', 'إنستاباي', 'فودافون كاش', 'شيك'] },
+          { name: 'notes', label: 'ملاحظات', type: 'textarea' },
+        ],
+        onSubmit: async (d) => {
+          if (!(Number(d.amount) > 0)) throw new Error('اكتب المبلغ');
+          await apiJson('/api/payments/refund', { method: 'POST', body: JSON.stringify({ client_id: client.id, amount: Number(d.amount), date: d.date, method: d.method, notes: d.notes || null }) });
+        },
+      });
+      if (res) { toast('✓ اتسجل الرد', 'ok'); close(); openStatement(clientId); }
+      return;
     }
     if (a === 'deposit' || a === 'refund') {
       const res = await openModal({

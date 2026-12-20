@@ -77,8 +77,8 @@ export async function renderSimple(host) {
       <div class="card ms-have">
         <h3>👛 الفلوس اللي معاك دلوقتي</h3>
         <div class="ms-have-grid">
-          <div><span>الصندوق (كاش)</span><strong>${fmtMoney(s.cash_box)} ${cur()}</strong></div>
-          <div><span>البنك والمحافظ</span><strong>${fmtMoney(s.bank)} ${cur()}</strong></div>
+          <div><span>الصندوق (كاش)</span><strong>${fmtMoney(s.cash_box)} ${cur()}</strong>${s.cash_box < -0.009 ? '<small class="meta" style="color:var(--danger)">⚠️ بالسالب — فيه مصروف أو رد اتسجل كاش من غير ما الفلوس تدخل الصندوق، راجع طريقة الدفع</small>' : ''}</div>
+          <div><span>البنك والمحافظ</span><strong>${fmtMoney(s.bank)} ${cur()}</strong>${s.bank < -0.009 ? '<small class="meta" style="color:var(--danger)">⚠️ بالسالب — فيه مصروف أو مرتبات اتسجلت «تحويل بنكي» من غير تحصيل على البنك، راجع طريقة الدفع</small>' : ''}</div>
         </div>
         ${s.trust_held > 0 ? `<div class="meta" style="margin-bottom:6px">💼 منها أمانات للموكلين (مقدم مصاريف): <strong>${fmtMoney(s.trust_held)} ${cur()}</strong> — مش فلوسك لحد ما تتصرف عليهم.</div>` : ''}
         <div class="meta">اتفقت الشهر ده على أتعاب بـ ${fmtMoney(s.agreed_fees)} ${cur()} (${s.agreed_count} اتفاق) — بتتحسب لما تتحصّل.</div>

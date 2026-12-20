@@ -1,6 +1,6 @@
 import { ok, fail } from '../lib/response.js';
 import { assertOpen } from '../lib/period-lock.js';
-import { recordTrust, trustLedger, profitability, lockDate } from '../services/finance-advanced.js';
+import { recordTrust, reverseTrust, trustLedger, profitability, lockDate } from '../services/finance-advanced.js';
 import { audit } from '../lib/audit.js';
 import { toInt, safeJson } from '../lib/validation.js';
 import { autoEntryFeeCreated, recordPayment, deleteEntriesFor, REF, syncInvoiceEntry, recalcFee } from '../services/accounting.js';
@@ -11,6 +11,7 @@ import { refsError } from '../lib/ownership.js';
 export const routes = [
   { method: 'GET',    path: '/api/fees/cash-summary', handler: cashSummaryRoute },
   { method: 'GET',    path: /^\/api\/fees\/trust\/(\d+)$/, handler: trustGet },
+  { method: 'POST',   path: /^\/api\/fees\/trust\/(\d+)\/reverse$/, handler: trustReverse },
   { method: 'POST',   path: '/api/fees/trust', handler: trustPost },
   { method: 'GET',    path: '/api/fees/profitability', handler: profitRoute },
   { method: 'POST',   path: '/api/fees/lock', handler: lockRoute, adminOnly: true },
@@ -299,6 +300,16 @@ async function trustPost({ request, env, officeId, authUser }) {
     const r = await recordTrust(env, { officeId, userId: authUser.user_id, clientId: Number(b.client_id), caseId: b.case_id ? Number(b.case_id) : null,
       kind: b.kind, amount: b.amount, method: b.method, date: b.date, description: b.description || null });
     await audit(env, { office_id: officeId, user_id: authUser.user_id, action: 'create', entity: 'trust', entity_id: r.id, metadata: { kind: b.kind, amount: b.amount }, request });
+    return ok(env, r, 201);
+  } catch (e) { return fail(env, e.message, e.status || 400); }
+}
+
+async function trustReverse({ request, env, officeId, authUser, params }) {
+  const g = await requireFeature(env, officeId, 'accounting'); if (g) return g;
+  const b = await safeJson(request) || {};
+  try {
+    const r = await reverseTrust(env, { officeId, userId: authUser.user_id, txId: Number(params[0]), date: b.date || null });
+    await audit(env, { office_id: officeId, user_id: authUser.user_id, action: 'reverse', entity: 'trust', entity_id: Number(params[0]), metadata: { reversal_id: r.id }, request });
     return ok(env, r, 201);
   } catch (e) { return fail(env, e.message, e.status || 400); }
 }

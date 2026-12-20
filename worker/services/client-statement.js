@@ -60,10 +60,16 @@ export async function buildStatement(env, officeId, clientId) {
   for (const p of await all(env,
     `SELECT p.id, p.payment_date, p.amount, p.method, p.receipt_number, p.notes
      FROM payments p WHERE p.office_id = ? AND p.client_id = ?`, officeId, clientId)) {
-    lines.push({ date: day(p.payment_date), kind: 'payment', description: `دفعة — ${p.method || 'نقدي'}${p.receipt_number ? ' — إيصال ' + p.receipt_number : ''}`, charge: 0, paid: Number(p.amount) || 0, ref: `payment-${p.id}` });
+    const amt = Number(p.amount) || 0;
+    if (amt < 0) { // رد رصيد للموكل
+      lines.push({ date: day(p.payment_date), kind: 'refund', description: `رد رصيد للموكل — ${p.method || 'نقدي'}${p.receipt_number ? ' — ' + p.receipt_number : ''}`, charge: -amt, paid: 0, ref: `payment-${p.id}` });
+      continue;
+    }
+    lines.push({ date: day(p.payment_date), kind: 'payment', description: `دفعة — ${p.method || 'نقدي'}${p.receipt_number ? ' — إيصال ' + p.receipt_number : ''}`, charge: 0, paid: amt, ref: `payment-${p.id}` });
   }
 
-  lines.sort((a, b) => a.date.localeCompare(b.date) || (a.paid ? 1 : 0) - (b.paid ? 1 : 0));
+  const ord = (l) => (l.kind === 'refund' ? 2 : l.paid ? 1 : 0); // الرد بييجي بعد الدفعة اللي في نفس اليوم
+  lines.sort((a, b) => a.date.localeCompare(b.date) || ord(a) - ord(b));
   let trust = { rows: [], balance: 0 };
   try { const { trustLedger } = await import('./finance-advanced.js'); trust = await trustLedger(env, officeId, clientId); } catch {}
   let balance = 0;

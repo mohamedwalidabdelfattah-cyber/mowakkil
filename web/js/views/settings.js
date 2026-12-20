@@ -18,6 +18,48 @@ function hourLabel(h) {
 }
 
 // ============================================================
+// سجل الحركات: مين أضاف أو عدّل أو حذف إيه ومتى (لمالك المكتب)
+// ============================================================
+async function renderAuditTab(content) {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const money = (m) => {
+    if (!m || typeof m !== 'object') return '';
+    const v = m.amount ?? m.total ?? m.amount_due ?? m.to?.amount;
+    const parts = [];
+    if (m.from?.amount != null && m.to?.amount != null) parts.push(`${Number(m.from.amount).toLocaleString('en-US')} ← ${Number(m.to.amount).toLocaleString('en-US')}`);
+    else if (v != null && !isNaN(Number(v))) parts.push(Number(v).toLocaleString('en-US'));
+    if (m.receipt_number) parts.push(m.receipt_number);
+    if (m.invoice_number) parts.push(m.invoice_number);
+    if (m.lock_before !== undefined) parts.push(m.lock_before ? 'لحد ' + m.lock_before : 'اتفتح');
+    return parts.join(' · ');
+  };
+  let onlyMoney = true, offset = 0, rows = [];
+  const load = async (reset) => {
+    if (reset) { offset = 0; rows = []; }
+    const d = await apiJson(`/api/audit-log?limit=50&offset=${offset}${onlyMoney ? '&money=1' : ''}`, { skipCache: true });
+    rows = rows.concat(d.rows || []); offset += (d.rows || []).length;
+    content.innerHTML = `
+      <div class="card">
+        <h3>📜 سجل الحركات</h3>
+        <p class="meta" style="margin:0 0 10px;line-height:1.8">كل إضافة أو تعديل أو حذف، مين عمله ومتى. للقراءة بس — محدش يقدر يعدّل السجل ده.</p>
+        <label class="meta" style="display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="audit-money" ${onlyMoney ? 'checked' : ''}> الحركات المالية بس</label>
+        ${rows.length ? `<div class="st-table-wrap"><table class="st-table">
+          <thead><tr><th>الوقت</th><th>مين</th><th>الإجراء</th><th>التفاصيل</th></tr></thead>
+          <tbody>${rows.map(r => `<tr>
+            <td class="mono">${esc(String(r.at || '').slice(0, 16))}</td>
+            <td>${esc(r.user)}</td>
+            <td>${esc(r.action_ar)} ${esc(r.entity_ar)}${r.entity_id ? ' #' + esc(r.entity_id) : ''}</td>
+            <td class="mono">${esc(money(r.metadata))}</td></tr>`).join('')}</tbody></table></div>`
+          : '<div class="empty" style="padding:24px">مفيش حركات لسه</div>'}
+        ${(rows.length && rows.length % 50 === 0) ? '<button class="btn btn-ghost btn-sm" id="audit-more" style="margin-top:10px">عرض أكتر</button>' : ''}
+      </div>`;
+    content.querySelector('#audit-money')?.addEventListener('change', (e) => { onlyMoney = e.target.checked; load(true).catch(err => toast(err.message, 'bad')); });
+    content.querySelector('#audit-more')?.addEventListener('click', () => load(false).catch(err => toast(err.message, 'bad')));
+  };
+  await load(true);
+}
+
+// ============================================================
 // رسايل واتساب: تعديل القوالب الجاهزة
 // ============================================================
 function renderWhatsAppTab(content, settings, isAdmin, reload) {
@@ -379,6 +421,9 @@ export async function render(host) {
         <button class="settings-tab ${currentTab === 'advanced' ? 'active' : ''}" data-tab="advanced">
           <span>⚡</span> متقدم
         </button>
+        ${getRole() === 'admin' ? `<button class="settings-tab ${currentTab === 'audit' ? 'active' : ''}" data-tab="audit">
+          <span>📜</span> سجل الحركات
+        </button>` : ''}
       </aside>
 
       <div class="settings-content" id="settings-content">
@@ -446,6 +491,10 @@ async function loadTab(host, tab, isAdmin) {
       return;
     }
     else if (tab === 'advanced')      content.innerHTML = renderAdvancedTab(isAdmin);
+    else if (tab === 'audit') {
+      await renderAuditTab(content);
+      return;
+    }
 
     bindTabEvents(host, tab, settings);
   } catch (e) {

@@ -1,3 +1,4 @@
+import { clientBalances } from './client-statement.js';
 import { refsError } from '../lib/ownership.js';
 // worker/services/accounting.js
 import { assertOpen } from '../lib/period-lock.js';
@@ -471,6 +472,7 @@ export async function recordPayment(env, { officeId, userId = null, amount, meth
 // بيعيد قيدها في الحسابات بالقيم الجديدة، وبيعيد حساب المدفوع على الأتعاب والفاتورة.
 // الفترة المقفولة: لا التاريخ القديم ولا الجديد ينفع يكون فيها.
 export async function editPayment(env, officeId, payment, changes, userId = null) {
+  if (Number(payment.amount) < 0) throw new Error('ده رد رصيد للموكل — لو فيه غلط احذفه وسجّله تاني');
   const amount = changes.amount !== undefined ? Math.round(Number(changes.amount) * 100) / 100 : Number(payment.amount);
   if (!(amount > 0)) throw new Error('اكتب مبلغ صحيح');
   const day = changes.payment_date ? String(changes.payment_date).slice(0, 10) : String(payment.payment_date).slice(0, 10);
@@ -755,4 +757,43 @@ export async function getAccountingSummary(env, officeId, fromDate, toDate) {
     cash_balance: bs.assets.find(a => a.code === '1101')?.balance || 0,
     bank_balance: bs.assets.find(a => a.code === '1102')?.balance || 0,
   };
+}
+// ============================================================
+// رد رصيد للموكل (دفع أكتر من اللي عليه): فلوس خارجة من الصندوق/البنك
+//   بتتسجل في جدول الدفعات بالسالب (فكشف الحساب والتحصيل بيتظبطوا لوحدهم)
+//   القيد: مدين العملاء — دائن الصندوق أو البنك
+// ============================================================
+export async function recordClientRefund(env, { officeId, userId = null, clientId, amount, method = 'نقدي', date, notes = null }) {
+  amount = round2(amount);
+  if (!(amount > 0)) throw new Error('اكتب مبلغ صحيح');
+  const client = await env.DB.prepare('SELECT id, name FROM clients WHERE id = ? AND office_id = ?').bind(clientId, officeId).first();
+  if (!client) throw new Error('الموكل مش موجود');
+  const day = String(date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+  if (!isRealDate(day)) throw new Error('التاريخ غلط');
+  await assertOpen(env, officeId, day);
+  // نفس قواعد كشف الحساب (clientBalances)
+  const row = (await clientBalances(env, officeId)).find(r => Number(r.client_id) === Number(clientId));
+  const credit = round2(-(row?.balance || 0));
+  if (credit <= 0.009) throw new Error('الموكل ده ملوش رصيد عند المكتب');
+  if (amount > credit + 0.009) throw new Error(`رصيد الموكل عند المكتب ${fmtNum(credit)} بس`);
+  const rPrefix = `RFD-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-`;
+  const receipt = rPrefix + String(await nextReceiptSeq(env, officeId, rPrefix)).padStart(4, '0');
+  const r = await env.DB.prepare(
+    `INSERT INTO payments (office_id, fee_id, invoice_id, client_id, case_id, amount, method, payment_date, receipt_number, notes, created_by)
+     VALUES (?,NULL,NULL,?,NULL,?,?,?,?,?,?)`
+  ).bind(officeId, clientId, -amount, method || 'نقدي', day, receipt, notes || 'رد رصيد للموكل', userId).run();
+  const paymentId = r.meta.last_row_id;
+  const moneyAcc = await getAccountByCode(env, officeId, moneyAccountCode(method)) || await getAccountByCode(env, officeId, '1101');
+  const clientsAcc = await getAccountByCode(env, officeId, '1103');
+  if (moneyAcc && clientsAcc) {
+    await createJournalEntry(env, {
+      officeId, date: day, description: `رد رصيد للموكل ${client.name} - ${receipt}`,
+      lines: [
+        { account_id: clientsAcc.id, debit: amount, credit: 0, description: clientsAcc.name },
+        { account_id: moneyAcc.id, debit: 0, credit: amount, description: moneyAcc.name },
+      ],
+      referenceType: REF.payment, referenceId: paymentId, userId,
+    }).catch(e => console.error('refund entry failed:', e.message));
+  }
+  return { id: paymentId, receipt_number: receipt, amount };
 }

@@ -30,8 +30,11 @@ export async function trustBalance(env, officeId, clientId) {
 
 export async function trustLedger(env, officeId, clientId) {
   const rows = [];
-  for (const t of await all(env, `SELECT id, kind, amount, method, tx_date, description FROM trust_transactions WHERE office_id = ? AND client_id = ?`, officeId, clientId)) {
-    rows.push({ date: t.tx_date, kind: t.kind, description: t.description || (t.kind === 'deposit' ? 'إيداع أمانة' : 'رد أمانة'), in: t.kind === 'deposit' ? t.amount : 0, out: t.kind === 'deposit' ? 0 : t.amount, ref: `trust-${t.id}` });
+  const txs = await all(env, `SELECT id, kind, amount, method, tx_date, description FROM trust_transactions WHERE office_id = ? AND client_id = ?`, officeId, clientId);
+  const reversed = new Set(txs.map(t => reversalOf(t.description)).filter(Boolean));
+  for (const t of txs) {
+    rows.push({ id: t.id, date: t.tx_date, kind: t.kind, description: t.description || (t.kind === 'deposit' ? 'إيداع أمانة' : 'رد أمانة'), in: t.kind === 'deposit' ? t.amount : 0, out: t.kind === 'deposit' ? 0 : t.amount, ref: `trust-${t.id}`,
+      reversed: reversed.has(t.id), is_reversal: !!reversalOf(t.description) });
   }
   for (const e of await all(env,
     `SELECT e.id, e.expense_date, e.description, e.total_amount, c.case_number FROM expenses e LEFT JOIN cases c ON c.id = e.case_id
@@ -42,6 +45,24 @@ export async function trustLedger(env, officeId, clientId) {
   let bal = 0;
   for (const r of rows) { bal += (r.in || 0) - (r.out || 0); r.balance = round(bal); }
   return { rows, balance: round(bal) };
+}
+
+// إلغاء حركة أمانة غلط: حركة عكسية بنفس المبلغ (الإيداع يتلغي برد، والرد يتلغي بإيداع)، وقيد عكسي
+const REV_TAG = 'إلغاء حركة أمانة #';
+function reversalOf(desc) {
+  const m = String(desc || '').match(/^إلغاء حركة أمانة #(\d+)/);
+  return m ? Number(m[1]) : null;
+}
+export async function reverseTrust(env, { officeId, userId, txId, date }) {
+  const t = await one(env, 'SELECT * FROM trust_transactions WHERE id = ? AND office_id = ?', txId, officeId);
+  if (!t.id) throw Object.assign(new Error('الحركة مش موجودة'), { status: 404 });
+  if (reversalOf(t.description)) throw new Error('دي حركة إلغاء — مينفعش تتلغي');
+  const dup = await one(env, `SELECT id FROM trust_transactions WHERE office_id = ? AND client_id = ? AND description LIKE ?`, officeId, t.client_id, `${REV_TAG}${t.id} %`);
+  const dup2 = await one(env, `SELECT id FROM trust_transactions WHERE office_id = ? AND client_id = ? AND description = ?`, officeId, t.client_id, `${REV_TAG}${t.id}`);
+  if (dup.id || dup2.id) throw new Error('الحركة دي اتلغت قبل كده');
+  return recordTrust(env, { officeId, userId, clientId: t.client_id, caseId: t.case_id, kind: t.kind === 'deposit' ? 'refund' : 'deposit',
+    amount: t.amount, method: t.method, date: date || new Date().toISOString().slice(0, 10),
+    description: `${REV_TAG}${t.id} (${t.kind === 'deposit' ? 'إيداع' : 'رد'} ${t.amount} بتاريخ ${t.tx_date})` });
 }
 
 export async function recordTrust(env, { officeId, userId, clientId, caseId = null, kind, amount, method = 'نقدي', date, description = null }) {

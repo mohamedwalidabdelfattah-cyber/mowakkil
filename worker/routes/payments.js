@@ -1,12 +1,13 @@
 import { ok, fail } from '../lib/response.js';
 import { audit } from '../lib/audit.js';
 import { isStr, toInt, safeJson } from '../lib/validation.js';
-import { recordPayment, removePayment, editPayment } from '../services/accounting.js';
+import { recordPayment, removePayment, editPayment, recordClientRefund } from '../services/accounting.js';
 import { requireFeature } from '../middleware/feature-gate.js';
 import { createNotification } from './notifications.js';
 
 export const routes = [
   { method: 'GET',    path: '/api/payments',                    handler: list },
+  { method: 'POST',   path: '/api/payments/refund',             handler: refundRoute },
   { method: 'POST',   path: '/api/payments',                    handler: create },
   { method: 'GET',    path: '/api/payments/stats',              handler: stats },
   { method: 'GET',    path: /^\/api\/payments\/(\d+)$/,         handler: get },
@@ -220,4 +221,19 @@ async function stats({ env, officeId, url }) {
     by_method: byMethod.results || [],
     daily: daily.results || [],
   });
+}
+// رد رصيد للموكل اللي دفع أكتر من اللي عليه
+async function refundRoute({ request, env, authUser, officeId }) {
+  const gate = await requireFeature(env, officeId, 'finance');
+  if (gate) return gate;
+  const b = await safeJson(request);
+  if (!b || !toInt(b.client_id)) return fail(env, 'اختار الموكل', 400);
+  let r;
+  try {
+    r = await recordClientRefund(env, { officeId, userId: authUser.user_id, clientId: toInt(b.client_id), amount: b.amount,
+      method: b.method || 'نقدي', date: b.date || b.payment_date, notes: b.notes || null });
+  } catch (e) { return fail(env, e.message, e.status || 400); }
+  await audit(env, { office_id: officeId, user_id: authUser.user_id, action: 'create', entity: 'client_refund', entity_id: r.id,
+    metadata: { client_id: toInt(b.client_id), amount: r.amount, receipt_number: r.receipt_number }, request });
+  return ok(env, r, 201);
 }

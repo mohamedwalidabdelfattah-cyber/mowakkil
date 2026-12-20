@@ -8,6 +8,7 @@ export const routes = [
   { method: 'GET', path: '/api/reports/monthly-trend',  handler: trend, adminOnly: true },
   { method: 'GET', path: '/api/agenda',                 handler: agenda },
   { method: 'GET', path: '/api/dashboard',              handler: dash },
+  { method: 'GET', path: '/api/audit-log',              handler: auditLog, adminOnly: true },
 ];
 
 async function monthly({ env, officeId, url }) {
@@ -76,4 +77,39 @@ async function dash({ env, officeId, url, access, authUser }) {
     data.financial_summary = null;
   }
   return ok(env, data);
+}
+// ============================================================
+// سجل الحركات (لصاحب المكتب): مين عمل إيه ومتى — قراءة بس من audit_log
+// ============================================================
+const ENTITY_AR = {
+  payment: 'دفعة', fee: 'أتعاب', invoice: 'فاتورة', expense: 'مصروف', session_expense: 'مصروف جلسة', task_expense: 'مصروف مهمة',
+  trust: 'أمانة', client_refund: 'رد رصيد للموكل', payroll: 'مرتبات', period_lock: 'قفل الفترة', client: 'موكل', case: 'قضية',
+  session: 'جلسة', task: 'مهمة', journal: 'قيد', user: 'مستخدم', team: 'فريق', settings: 'إعدادات',
+};
+const ACTION_AR = { create: 'إضافة', update: 'تعديل', delete: 'حذف', reverse: 'إلغاء', approve: 'موافقة', reject: 'رفض', login: 'دخول' };
+
+async function auditLog({ env, officeId, url }) {
+  const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '50', 10) || 50, 1), 200);
+  const offset = Math.max(parseInt(url.searchParams.get('offset') || '0', 10) || 0, 0);
+  const entity = url.searchParams.get('entity');
+  const money = url.searchParams.get('money') === '1';
+  let where = 'WHERE a.office_id = ?';
+  const binds = [officeId];
+  if (entity && /^[a-z_]{2,30}$/.test(entity)) { where += ' AND a.entity = ?'; binds.push(entity); }
+  if (money) where += " AND a.entity IN ('payment','fee','invoice','expense','session_expense','task_expense','trust','client_refund','payroll','period_lock','journal')";
+  const { results } = await env.DB.prepare(
+    `SELECT a.id, a.action, a.entity, a.entity_id, a.metadata, a.created_at, u.full_name AS user_name, u.phone AS user_phone
+     FROM audit_log a LEFT JOIN users u ON u.id = a.user_id AND u.office_id = a.office_id
+     ${where} ORDER BY a.id DESC LIMIT ? OFFSET ?`
+  ).bind(...binds, limit + 1, offset).all();
+  const rows = (results || []).slice(0, limit).map(r => {
+    let meta = null;
+    try { meta = r.metadata ? JSON.parse(r.metadata) : null; } catch { meta = null; }
+    return {
+      id: r.id, at: r.created_at, user: r.user_name || r.user_phone || '—',
+      action: r.action, action_ar: ACTION_AR[r.action] || r.action,
+      entity: r.entity, entity_ar: ENTITY_AR[r.entity] || r.entity || '', entity_id: r.entity_id, metadata: meta,
+    };
+  });
+  return ok(env, { rows, has_more: (results || []).length > limit });
 }

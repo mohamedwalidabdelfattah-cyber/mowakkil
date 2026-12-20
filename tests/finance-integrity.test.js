@@ -327,3 +327,72 @@ describe('finance round 2', () => {
     expect((await A('POST', '/api/expenses/payroll', { month: inDays(62).slice(0, 7) })).status).toBe(400);
   });
 });
+
+// ============================================================
+// التحسينات: رد رصيد الموكل، إلغاء حركة الأمانة، سجل الحركات
+// ============================================================
+describe('finance improvements', () => {
+  it('a client credit can be refunded up to the credit, and the statement and books follow', async () => {
+    const a = await officeA(); const A = api(a.token);
+    const { clientId } = await seedClientCase(A);
+    expect((await A('POST', '/api/payments', { client_id: clientId, amount: 800, payment_date: TODAY })).status).toBe(201);
+    expect((await A('POST', '/api/payments/refund', { client_id: clientId, amount: 900, date: TODAY })).status).toBe(400);
+    const r = await A('POST', '/api/payments/refund', { client_id: clientId, amount: 500, date: TODAY });
+    expect(r.status).toBe(201);
+    expect(r.data.receipt_number).toMatch(/^RFD-/);
+    // (شاشة كشف الحساب بتعمل import ديناميكي مبيشتغلش في بيئة الاختبار، فبنقيس نفس الرصيد من cash-summary)
+    const { buildStatement } = await import('../worker/services/client-statement.js');
+    const st = await buildStatement(env, a.office_id, clientId);
+    expect(st.totals.balance).toBe(-300);
+    expect(st.lines.some(l => l.kind === 'refund' && l.charge === 500)).toBe(true);
+    const cash = await A('GET', `/api/fees/cash-summary?from=${MONTH}-01&to=${MONTH}-31`);
+    expect(cash.data.credit_clients.find(c => c.client_id === clientId).balance).toBe(-300);
+    expect(cash.data.collected).toBe(300);
+    expect((await A('PATCH', `/api/payments/${r.data.id}`, { amount: 100 })).status).toBe(400);
+    const tb = await A('GET', '/api/reports/trial-balance');
+    expect(tb.data.is_balanced).toBe(true);
+    // من غير رصيد: مفيش رد
+    const other = await A('POST', '/api/clients', { name: 'تاني' });
+    expect((await A('POST', '/api/payments/refund', { client_id: other.data.id, amount: 1, date: TODAY })).status).toBe(400);
+    // مكتب تاني مايقدرش
+    const b = await officeB();
+    expect((await api(b.token)('POST', '/api/payments/refund', { client_id: clientId, amount: 1, date: TODAY })).status).toBe(400);
+  });
+
+  it('a trust transaction can be reversed once, and a deposit reversal cannot overdraw', async () => {
+    const a = await officeA(); const A = api(a.token); await plus(a.office_id);
+    const { clientId } = await seedClientCase(A);
+    const d1 = await A('POST', '/api/fees/trust', { client_id: clientId, kind: 'deposit', amount: 1000, date: TODAY });
+    const d2 = await A('POST', '/api/fees/trust', { client_id: clientId, kind: 'deposit', amount: 400, date: TODAY });
+    expect((await A('POST', `/api/fees/trust/${d2.data.id}/reverse`, {})).status).toBe(201);
+    expect((await A('POST', `/api/fees/trust/${d2.data.id}/reverse`, {})).status).toBe(400);
+    let led = await A('GET', `/api/fees/trust/${clientId}`);
+    expect(led.data.balance).toBe(1000);
+    expect(led.data.rows.find(r => r.id === d2.data.id).reversed).toBe(true);
+    expect((await A('POST', '/api/expenses', { description: 'رسوم', amount: 700, expense_date: TODAY, client_id: clientId, paid_from_trust: 1 })).status).toBe(201);
+    expect((await A('POST', `/api/fees/trust/${d1.data.id}/reverse`, {})).status).toBe(400);
+    const tb = await A('GET', '/api/reports/trial-balance');
+    expect(tb.data.is_balanced).toBe(true);
+  });
+
+  it('the office owner can read the audit log, other roles and offices cannot see it', async () => {
+    const a = await officeA(); const A = api(a.token);
+    const { clientId } = await seedClientCase(A);
+    const p = await A('POST', '/api/payments', { client_id: clientId, amount: 250, payment_date: TODAY });
+    expect((await A('DELETE', `/api/payments/${p.data.id}`)).status).toBe(200);
+    const log = await A('GET', '/api/audit-log?money=1');
+    expect(log.status).toBe(200);
+    const del = log.data.rows.find(r => r.entity === 'payment' && r.action === 'delete');
+    expect(del.metadata.amount).toBe(250);
+    expect(del.metadata.receipt_number).toBeTruthy();
+    const b = await officeB();
+    const lb = await api(b.token)('GET', '/api/audit-log');
+    expect(lb.status).toBe(200);
+    expect(lb.data.rows.some(r => r.entity_id === p.data.id && r.entity === 'payment')).toBe(false);
+    // محامي في مكتب A
+    const { hashPassword } = await import('../worker/lib/crypto.js');
+    const { hash, salt } = await hashPassword('password123');
+    await env.DB.prepare(`INSERT INTO users (office_id, email, password_hash, salt, role) VALUES (?,?,?,?,?)`).bind(a.office_id, 'l@a.com', hash, salt, 'lawyer').run();
+    expect((await api(await login('l@a.com'))('GET', '/api/audit-log')).status).toBe(403);
+  });
+});
