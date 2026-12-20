@@ -151,3 +151,12 @@ html.mk-hidden :is(.mkfx,.mksheen) *{animation-play-state:paused!important}
   html body .chat-header .chat-new-btn{width:36px!important;height:36px!important;min-width:36px!important;padding:0!important}
   html body .chat-avatar>.mkfx{--w:82px}
 }
+
+/* ===== أيقونات مضيئة بنفس لونها: توهج ثابت (من غير أنيميشن) بلون الأيقونة نفسها. التعديل من --icon-glow بس ===== */
+:root{--icon-glow:4px}
+html body :is(.menu-btn,.icon-btn,.drawer-item .icon,.drawer-subtitle,.more-icon,.stat-icon,.qa-icon,.md-ico,.bottom-nav-icon,.af-link,.help-fab-ico,.landing-feature-icon,.gate-icon,.install-step-icon,.sf-social a,.app-top h2,.ag-title h2,.ms-top h2,.card-header h3,.section-title,.plan-card-lg .plan-icon,.chat-header)>svg,
+html body .view-page :is(h2,h3)>svg.mi{filter:drop-shadow(0 0 var(--icon-glow) currentColor)}
+/* الأيقونة الغامقة على خلفية ذهبي (العنصر المختار) ماينفعش تتوهج غامق */
+html body :is(.bottom-nav-item.active .bottom-nav-icon,.drawer-item.active .icon,.more-item.open .more-icon,.stat-icon[style*="gold"])>svg{filter:none}
+@media (prefers-reduced-motion:reduce){:root{--icon-glow:2px}}
+@media print{html body *>svg{filter:none!important}}

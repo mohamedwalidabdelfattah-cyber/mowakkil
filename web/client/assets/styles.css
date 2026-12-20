@@ -297,3 +297,7 @@ h1, h2, h3, h4 { color: var(--text); letter-spacing: 0; }
   .stat .n { font-size: 19px; }
   .stat .l { font-size: 11.5px; }
 }
+
+/* أيقونات مضيئة بنفس لونها (توهج ثابت) */
+:root{--icon-glow:4px}
+.gate-icon>svg,header svg,nav svg,.card h3>svg,.stat-icon>svg{filter:drop-shadow(0 0 var(--icon-glow) currentColor)}
