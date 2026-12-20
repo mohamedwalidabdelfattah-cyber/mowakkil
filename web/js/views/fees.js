@@ -284,7 +284,7 @@ function drawFeesStatusChart(paid, pending, late) {
       labels: ['مدفوع', 'مستحق', 'متأخر'],
       datasets: [{
         data: [paid, pending - late, late],
-        backgroundColor: ['#2F6BD8', '#E2931C', '#F04438'],
+        backgroundColor: ['#1C3666', '#E2931C', '#F04438'],
         hoverOffset: 8,
       }],
     },
@@ -666,23 +666,23 @@ function showReceipt(host, payment, fee) {
       <link href="${location.origin}/assets/fonts.css" rel="stylesheet">
       <style>
         * { box-sizing: border-box; }
-        body { font-family: 'IBM Plex Sans Arabic', sans-serif; margin: 0; padding: 40px; background: #F9FAFB; color: #111827; }
+        body { font-family: 'IBM Plex Sans Arabic', sans-serif; margin: 0; padding: 40px; background: #F9FAFB; color: #000F2E; }
         .receipt { max-width: 520px; margin: 0 auto; background: #fff; padding: 40px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
-        .header { text-align: center; border-bottom: 3px double #0F172A; padding-bottom: 20px; margin-bottom: 24px; }
-        .header h1 { margin: 0; color: #0F172A; font-size: 26px; }
-        .header .subtitle { color: #1E293B; font-size: 13px; margin-top: 4px; }
-        .receipt-number { background: #F1F5F9; padding: 10px 16px; border-radius: 8px; text-align: center; margin-bottom: 20px; font-weight: 700; color: #0F172A; font-size: 14px; }
+        .header { text-align: center; border-bottom: 3px double #000F2E; padding-bottom: 20px; margin-bottom: 24px; }
+        .header h1 { margin: 0; color: #000F2E; font-size: 26px; }
+        .header .subtitle { color: #00173D; font-size: 13px; margin-top: 4px; }
+        .receipt-number { background: #F2F4F8; padding: 10px 16px; border-radius: 8px; text-align: center; margin-bottom: 20px; font-weight: 700; color: #000F2E; font-size: 14px; }
         .info-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed #E5E7EB; font-size: 14px; }
         .info-row .label { color: #6B7280; }
         .info-row .value { font-weight: 700; }
-        .amount-box { background: linear-gradient(135deg, #0F172A, #1E293B); color: #fff; padding: 24px; border-radius: 12px; text-align: center; margin: 24px 0; }
+        .amount-box { background: linear-gradient(135deg, #000F2E, #00173D); color: #fff; padding: 24px; border-radius: 12px; text-align: center; margin: 24px 0; }
         .amount-box .label { font-size: 13px; opacity: 0.9; margin-bottom: 6px; }
         .amount-box .amount { font-size: 36px; font-weight: 900; }
         .amount-box .currency { font-size: 18px; opacity: 0.9; }
-        .footer { text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #E5E7EB; font-size: 12px; color: #1E293B; }
+        .footer { text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #E5E7EB; font-size: 12px; color: #00173D; }
         .signature { display: flex; justify-content: space-between; margin-top: 40px; padding-top: 20px; }
         .signature div { text-align: center; font-size: 13px; }
-        .signature .line { border-top: 1px solid #111827; padding-top: 8px; margin-top: 40px; min-width: 140px; }
+        .signature .line { border-top: 1px solid #000F2E; padding-top: 8px; margin-top: 40px; min-width: 140px; }
         @media print { body { background: #fff; padding: 0; } .receipt { box-shadow: none; padding: 20px; } }
       </style>
     </head>

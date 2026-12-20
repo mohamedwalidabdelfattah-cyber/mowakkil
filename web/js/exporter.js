@@ -107,24 +107,24 @@ function headerHtml(doc) {
 }
 
 const SHARED_CSS = `
-  body { direction: rtl; text-align: right; color: #0F172A; line-height: 1.6; }
-  h2 { font-size: 14pt; color: #0F172A; border-right: 4px solid #E2931C; padding-right: 8px; margin: 18px 0 8px; }
+  body { direction: rtl; text-align: right; color: #000F2E; line-height: 1.6; }
+  h2 { font-size: 14pt; color: #000F2E; border-right: 4px solid #E2931C; padding-right: 8px; margin: 18px 0 8px; }
   table { width: 100%; border-collapse: collapse; margin: 6px 0 4px; direction: rtl; }
-  th, td { border: 1px solid #CBD5E1; padding: 6px 8px; text-align: right; vertical-align: top; font-size: 10.5pt; }
-  thead th { background: #0F172A; color: #FFFFFF; font-weight: bold; }
-  tr.alt td { background: #F8FAFC; }
+  th, td { border: 1px solid #CBD3E1; padding: 6px 8px; text-align: right; vertical-align: top; font-size: 10.5pt; }
+  thead th { background: #000F2E; color: #FFFFFF; font-weight: bold; }
+  tr.alt td { background: #F9FAFB; }
   tr.total td { background: #F8E7CC; font-weight: bold; }
   td.num { direction: ltr; text-align: left; white-space: nowrap; }
-  table.kv th { background: #F1F5F9; color: #0F172A; width: 40%; }
+  table.kv th { background: #F2F4F8; color: #000F2E; width: 40%; }
   table.header td { border: none; padding: 0; vertical-align: top; }
   table.header { border-bottom: 3px solid #E2931C; margin-bottom: 14px; }
-  .brand { font-size: 18pt; font-weight: bold; color: #0F172A; }
+  .brand { font-size: 18pt; font-weight: bold; color: #000F2E; }
   .title { font-size: 15pt; font-weight: bold; color: #AF6D0A; margin-top: 2px; }
   .meta { text-align: left; font-size: 9pt; color: #475569; width: 40%; }
   .muted { color: #64748B; font-size: 9pt; }
   ul { margin: 4px 0; padding-right: 20px; }
   li { margin-bottom: 4px; }
-  .footer { margin-top: 20px; border-top: 1px solid #CBD5E1; padding-top: 6px; color: #94A3B8; font-size: 8.5pt; text-align: center; }
+  .footer { margin-top: 20px; border-top: 1px solid #CBD3E1; padding-top: 6px; color: #94A3B8; font-size: 8.5pt; text-align: center; }
 `;
 
 // ============================================================
@@ -204,7 +204,7 @@ export function toWord(doc, filename) {
   body, p, td, th, li, div { font-family: 'Arial', 'Traditional Arabic', 'Simplified Arabic', sans-serif; mso-bidi-font-family: Arial; }
   p, li, td, th, h2, div { direction: rtl; unicode-bidi: embed; mso-bidi-language: AR-SA; }
   ${SHARED_CSS}
-  thead th { mso-shading: #0F172A; }
+  thead th { mso-shading: #000F2E; }
 </style></head>
 <body dir="rtl" lang="AR-SA"><div class="WordSection1">
 ${headerHtml(doc)}
@@ -232,9 +232,9 @@ export function toPrint(doc) {
   thead { display: table-header-group; }
   tr { page-break-inside: avoid; }
   thead th, tr.alt td, tr.total td, table.kv th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .toolbar { position: sticky; top: 0; background: #fff; padding: 10px 0; display: flex; gap: 8px; border-bottom: 1px solid #E2E8F0; margin-bottom: 12px; }
-  .toolbar button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid #0F172A; background: #0F172A; color: #fff; cursor: pointer; }
-  .toolbar button.ghost { background: #fff; color: #0F172A; }
+  .toolbar { position: sticky; top: 0; background: #fff; padding: 10px 0; display: flex; gap: 8px; border-bottom: 1px solid #E3E7EF; margin-bottom: 12px; }
+  .toolbar button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid #000F2E; background: #000F2E; color: #fff; cursor: pointer; }
+  .toolbar button.ghost { background: #fff; color: #000F2E; }
   .wrap { max-width: 1000px; margin: 0 auto; padding: 0 16px; }
   @media print { .toolbar { display: none; } .wrap { padding: 0; max-width: none; } }
 </style></head>
@@ -280,7 +280,7 @@ export function mountExportMenu(container, getDoc, { formats = ['excel', 'word',
   wrap.innerHTML = `
     <button type="button" class="btn btn-ghost" id="${id}" aria-haspopup="true" aria-expanded="false">${label}</button>
     <div role="menu" hidden style="position:absolute;inset-inline-end:0;top:calc(100% + 4px);z-index:50;min-width:170px;
-         background:var(--surface, #fff);border:1px solid var(--border-soft, #E2E8F0);border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.12);padding:4px">
+         background:var(--surface, #fff);border:1px solid var(--border-soft, #E3E7EF);border-radius:10px;box-shadow:0 8px 24px rgba(0,15,46,.12);padding:4px">
       ${formats.map(f => `<button type="button" role="menuitem" data-fmt="${f}"
           style="display:block;width:100%;text-align:right;background:none;border:none;padding:9px 12px;border-radius:8px;cursor:pointer;font:inherit;color:inherit">${items[f]}</button>`).join('')}
     </div>`;
@@ -295,7 +295,7 @@ export function mountExportMenu(container, getDoc, { formats = ['excel', 'word',
     btn.setAttribute('aria-expanded', String(!menu.hidden));
   });
   document.addEventListener('click', e => { if (!wrap.contains(e.target)) close(); });
-  menu.addEventListener('mouseover', e => { const b = e.target.closest('[data-fmt]'); if (b) b.style.background = 'var(--gray-50, #F8FAFC)'; });
+  menu.addEventListener('mouseover', e => { const b = e.target.closest('[data-fmt]'); if (b) b.style.background = 'var(--gray-50, #F9FAFB)'; });
   menu.addEventListener('mouseout', e => { const b = e.target.closest('[data-fmt]'); if (b) b.style.background = 'none'; });
 
   menu.addEventListener('click', async e => {

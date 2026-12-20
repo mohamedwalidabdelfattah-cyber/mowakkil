@@ -85,7 +85,7 @@ body.pricing-page { background: var(--bg) !important; color: var(--text); font-f
   display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: var(--r-md);
   font: 700 15px var(--font); text-decoration: none; transition: filter .2s, background .2s, border-color .2s;
 }
-.plan-cta-lg.primary { background: var(--navy-gradient); color: #fff !important; box-shadow: 0 10px 22px -10px rgba(11, 18, 34, .6); }
+.plan-cta-lg.primary { background: var(--navy-gradient); color: #fff !important; box-shadow: 0 10px 22px -10px rgba(0,11,25,.6); }
 .plan-cta-lg.primary:hover { filter: brightness(1.15); }
 .plan-cta-lg.secondary { background: var(--surface); color: var(--navy-900) !important; border: 1px solid var(--border-strong); }
 .plan-cta-lg.secondary:hover { border-color: var(--gold-400); background: var(--gold-50); }
@@ -151,4 +151,4 @@ body.pricing-page { background: var(--bg) !important; color: var(--text); font-f
 
 /* الاشتراك السنوي: شارة «وفّر شهرين» جوه زرار التبديل */
 .billing-toggle .save-chip { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #dcfce7; color: #166534; }
-.billing-toggle button.active .save-chip { background: var(--gold-400, #E2931C); color: #0f172a; }
+.billing-toggle button.active .save-chip { background: var(--gold-400, #E2931C); color: #000F2E; }

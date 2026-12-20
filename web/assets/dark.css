@@ -9,23 +9,23 @@ html[data-theme="dark"] {
   color-scheme: dark;
 
   /* الأسطح: درجات كحلي-فحمي هادية، كل طبقة أفتح سنة عن اللي تحتها (خلفية ← كارت ← جوه الكارت ← نافذة) */
-  --bg: #0B0F17;
-  --surface: #121826;
-  --surface-2: #182031;
-  --surface-3: #1D2638;
-  --border: #222B3C;
+  --bg: #000B19;
+  --surface: #000F2E;
+  --surface-2: #000F2E;
+  --surface-3: #00173D;
+  --border: #00173D;
   --border-strong: #2E384C;
   /* النصوص: أبيض مكسور مش ناصع (أريح للعين) */
-  --text: #E9EDF4;
+  --text: #EAEDF3;
   --text-2: #C3CBD8;
   --text-3: #8C96A8;
   --text-4: #5F6A7D;
 
   /* الكحلي للحالات النشطة (تاب مختار، زرار ثانوي نشط) */
-  --navy-900: #1E2A43;
-  --navy-800: #24324F;
-  --navy-700: #2C3B5C;
-  --navy-gradient: linear-gradient(135deg, #141C2E 0%, #1B2640 100%);
+  --navy-900: #00173D;
+  --navy-800: #00173D;
+  --navy-700: #061E48;
+  --navy-gradient: linear-gradient(135deg, #000F2E 0%, #00173D 100%);
 
   /* الذهبي: لمسات خفيفة شفافة بدل البني الصريح */
   --gold-300: #E9AB4E;
@@ -36,9 +36,9 @@ html[data-theme="dark"] {
   --c-success: #4CC38A; --c-success-bg: rgba(76, 195, 138, .12); --c-success-bd: rgba(76, 195, 138, .30);
   --c-danger:  #F07A70; --c-danger-bg:  rgba(240, 122, 112, .12); --c-danger-bd:  rgba(240, 122, 112, .30);
   --c-warning: #EDB44F; --c-warning-bg: rgba(237, 180, 79, .12); --c-warning-bd: rgba(237, 180, 79, .30);
-  --c-info:    #6FB3F2; --c-info-bg:    rgba(111, 179, 242, .12); --c-info-bd:    rgba(111, 179, 242, .30);
+  --c-info:    #7D8DAA; --c-info-bg:    rgba(125,141,170,.12); --c-info-bd:    rgba(125,141,170,.30);
 
-  --gray-100: #1A2232;
+  --gray-100: #000F2E;
   --primary-light: rgba(226,147,28, .12);
 
   --sh-xs: 0 1px 2px rgba(0, 0, 0, .3);
@@ -58,12 +58,12 @@ html[data-theme="dark"] .topbar .brand-logo img { filter: drop-shadow(0 2px 6px 
 /* شريط التمرير */
 html[data-theme="dark"] ::-webkit-scrollbar { width: 10px; height: 10px; }
 html[data-theme="dark"] ::-webkit-scrollbar-track { background: var(--bg); }
-html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: #2A3550; border-radius: 8px; border: 2px solid var(--bg); }
+html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: #00173D; border-radius: 8px; border: 2px solid var(--bg); }
 
 /* الشريط العلوي والقائمة كانوا غامقين أصلاً: بس نفصلهم عن الخلفية */
-html[data-theme="dark"] .topbar { background: #0E131D !important; border-bottom: 1px solid var(--border) !important; box-shadow: none !important; }
-html[data-theme="dark"] .drawer { background: #0E131D !important; border-inline-start-color: var(--border) !important; }
-html[data-theme="dark"] .bottom-nav { background: rgba(14, 19, 29, .96) !important; border-top: 1px solid var(--border) !important; box-shadow: none !important; }
+html[data-theme="dark"] .topbar { background: #000B19 !important; border-bottom: 1px solid var(--border) !important; box-shadow: none !important; }
+html[data-theme="dark"] .drawer { background: #000B19 !important; border-inline-start-color: var(--border) !important; }
+html[data-theme="dark"] .bottom-nav { background: rgba(0,11,25,.96) !important; border-top: 1px solid var(--border) !important; box-shadow: none !important; }
 
 /* ---------- نصوص كانت بالكحلي (كانت على أبيض) ---------- */
 html[data-theme="dark"] :is(.stat .n.primary, .aip-title, .team-name, .role-title, .perm-matrix thead th,
@@ -78,11 +78,11 @@ html[data-theme="dark"] :is(.stat .n.primary, .aip-title, .team-name, .role-titl
 /* ---------- الأزرار ---------- */
 /* الزرار الأساسي بالذهبي في الليلي: واضح على الأسطح الغامقة ومن نفس الهوية */
 html[data-theme="dark"] .btn-primary {
-  background: #E49622 !important; border-color: #E49622 !important; color: #10141D !important;
+  background: #E49622 !important; border-color: #E49622 !important; color: #000B19 !important;
   box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset, var(--sh-xs) !important;
 }
 html[data-theme="dark"] .btn-primary:hover { background: #E69F36 !important; border-color: #E69F36 !important; }
-html[data-theme="dark"] .btn-primary .mi { color: #0B1222 !important; }
+html[data-theme="dark"] .btn-primary .mi { color: #000B19 !important; }
 html[data-theme="dark"] :is(.btn-ghost, .btn-secondary, .btn-outline, .btn-light, .btn:not([class*="btn-"])) {
   background: var(--surface-2) !important; color: var(--text-2) !important; border-color: var(--border-strong) !important;
 }
@@ -91,11 +91,11 @@ html[data-theme="dark"] .btn-danger { background: #B42318 !important; border-col
 
 /* ---------- الحقول ---------- */
 html[data-theme="dark"] :is(input, select, textarea, .input):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) {
-  background: #0F1420 !important; color: var(--text) !important; border-color: var(--border-strong) !important;
+  background: #000B19 !important; color: var(--text) !important; border-color: var(--border-strong) !important;
 }
 html[data-theme="dark"] :is(input, select, textarea, .input):focus { border-color: rgba(226,147,28, .6) !important; box-shadow: var(--ring) !important; }
 html[data-theme="dark"] :is(input, textarea, .input)::placeholder { color: var(--text-4) !important; }
-html[data-theme="dark"] select option { background: #111827; color: var(--text); }
+html[data-theme="dark"] select option { background: #000F2E; color: var(--text); }
 html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
 html[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(.85); }
 
@@ -116,12 +116,12 @@ html[data-theme="dark"] .more-item:hover .more-icon,
 html[data-theme="dark"] .more-item.open .more-icon { background: #3A3218 !important; }
 html[data-theme="dark"] .skeleton,
 html[data-theme="dark"] [class*="skeleton"] {
-  background: linear-gradient(90deg, #172034 0%, #1E2943 50%, #172034 100%) !important; background-size: 200% 100% !important;
+  background: linear-gradient(90deg, #000F2E 0%, #00173D 50%, #000F2E 100%) !important; background-size: 200% 100% !important;
 }
 html[data-theme="dark"] .fu-not_started { background: #3A1512; color: #FDA29B; }
 html[data-theme="dark"] .fu-stalled { background: #3A2A0E; color: #FEAE37; }
-html[data-theme="dark"] .fu-expired { background: #1B2438; color: #98A2B6; }
-html[data-theme="dark"] .nt-slider { background: #33415E; }
+html[data-theme="dark"] .fu-expired { background: #00173D; color: #98A2B6; }
+html[data-theme="dark"] .nt-slider { background: #061E48; }
 html[data-theme="dark"] .period-btn:not(.active), html[data-theme="dark"] .chip:not(.active) { background: var(--surface-2) !important; color: var(--text-2) !important; }
 
 /* ---------- ستايلات مكتوبة جوه الصفحات (inline) بألوان فاتحة ---------- */
@@ -150,7 +150,7 @@ html[data-theme="dark"] [style*="color:#6"], html[data-theme="dark"] [style*="co
 }
 
 /* ---------- محرر المستندات: الورقة تفضل فاتحة زي الطباعة ---------- */
-html[data-theme="dark"] :is(.doc-paper, .ds-paper, .doc-editor-paper) { background: #FBF9F7 !important; color: #101828 !important; }
+html[data-theme="dark"] :is(.doc-paper, .ds-paper, .doc-editor-paper) { background: #FBF9F7 !important; color: #000F2E !important; }
 
 /* ==========================================================================
    حجم الخط (الإعدادات ← المظهر) — بيكبّر/يصغّر محتوى الصفحات كله بنسبة ثابتة
@@ -197,7 +197,7 @@ html[data-theme="dark"] .chat-history-title { color: var(--text) !important; }
 html[data-theme="dark"] .chat-history-delete { color: hsl(0, 72%, 72%) !important; }
 
 /* ---------- تابات (segmented) وأزرار الفترة ---------- */
-html[data-theme="dark"] :is(.filter-tabs, .case-tabs, .tabs, .money-tabs, .accounting-tabs) { background: #0D1422 !important; box-shadow: inset 0 0 0 1px var(--border); }
+html[data-theme="dark"] :is(.filter-tabs, .case-tabs, .tabs, .money-tabs, .accounting-tabs) { background: #000B19 !important; box-shadow: inset 0 0 0 1px var(--border); }
 html[data-theme="dark"] :is(.filter-tabs button, .case-tab, .tabs button, .money-tabs button, .accounting-tabs button).active { background: var(--surface-2) !important; box-shadow: 0 0 0 1px var(--border-strong) !important; }
 html[data-theme="dark"] .period-btn { background: var(--surface-2) !important; }
 html[data-theme="dark"] .period-btn.active { background: var(--navy-800) !important; color: #fff !important; }
@@ -230,7 +230,7 @@ html[data-theme="dark"] .stat-icon { background: rgba(226,147,28, .10) !importan
 html[data-theme="dark"] h2 .mi, html[data-theme="dark"] h3 .mi, html[data-theme="dark"] h4 .mi { color: #E49622; }
 /* كارت الترحيب في الرئيسية */
 html[data-theme="dark"] .welcome-hero {
-  background: linear-gradient(135deg, #161F33 0%, #111827 100%) !important; border: 1px solid var(--border) !important; box-shadow: none !important;
+  background: linear-gradient(135deg, #000F2E 0%, #000F2E 100%) !important; border: 1px solid var(--border) !important; box-shadow: none !important;
 }
 html[data-theme="dark"] .onb-card { background: var(--surface) !important; border-color: rgba(226,147,28, .22) !important; }
 html[data-theme="dark"] .onb-step { background: var(--surface-2) !important; border-color: var(--border) !important; }

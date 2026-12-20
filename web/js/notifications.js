@@ -19,13 +19,13 @@ let lastUnread = null;
 let panelState = { filter: 'all', items: [], more: false, loading: false };
 
 const CAT = {
-  session: { label: 'جلسة',   color: '#0F172A', icon: 'landmark' },
-  event:   { label: 'موعد',   color: '#2E90FA', icon: 'calendar' },
-  task:    { label: 'مهمة',   color: '#2F6BD8', icon: 'check' },
+  session: { label: 'جلسة',   color: '#000F2E', icon: 'landmark' },
+  event:   { label: 'موعد',   color: '#1C3666', icon: 'calendar' },
+  task:    { label: 'مهمة',   color: '#1C3666', icon: 'check' },
   fee:     { label: 'أتعاب',  color: '#E2931C', icon: 'money' },
   payment: { label: 'تحصيل',  color: '#039855', icon: 'money' },
-  case:    { label: 'قضية',   color: '#6172F3', icon: 'file' },
-  client:  { label: 'موكل',   color: '#7A5AF8', icon: 'user' },
+  case:    { label: 'قضية',   color: '#7D8DAA', icon: 'file' },
+  client:  { label: 'موكل',   color: '#7D8DAA', icon: 'user' },
   system:  { label: 'النظام', color: '#667085', icon: 'bell' },
 };
 const ICON_SVG = {

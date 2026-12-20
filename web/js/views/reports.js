@@ -136,7 +136,7 @@ async function load(host) {
               d.expenses || 0,
               d.net || 0,
             ],
-            backgroundColor: ['#2A3654', '#E2931C', '#98A2B3', '#667085', d.net >= 0 ? '#2F6BD8' : '#F04438'],
+            backgroundColor: ['#061E48', '#E2931C', '#98A2B3', '#667085', d.net >= 0 ? '#1C3666' : '#F04438'],
             maxBarThickness: 44,
           }],
         },

@@ -14,16 +14,16 @@ import { dateLocale, fmtDay, hijriDate, isSaudi, dateMode, showsHijri } from '..
 // ============================================================
 // cal = calendarId في التقويم، create = الصلاحية المطلوبة للإضافة
 export const AGENDA_KINDS = [
-  { key: 'session',      cal: 'sessions',         label: 'جلسة',                 icon: '⚖️', bg: '#0F172A', fg: '#ffffff', create: 'agenda.create' },
-  { key: 'task',         cal: 'tasks',            label: 'مهمة',                 icon: '☑️', bg: '#4F5BD5', fg: '#ffffff', create: 'tasks.create' },
-  { key: 'meeting',      cal: 'ev-meeting',       label: 'اجتماع / مقابلة موكل', icon: '🤝', bg: '#2E90FA', fg: '#ffffff', create: 'agenda.create', ev: true },
+  { key: 'session',      cal: 'sessions',         label: 'جلسة',                 icon: '⚖️', bg: '#000F2E', fg: '#ffffff', create: 'agenda.create' },
+  { key: 'task',         cal: 'tasks',            label: 'مهمة',                 icon: '☑️', bg: '#1C3666', fg: '#ffffff', create: 'tasks.create' },
+  { key: 'meeting',      cal: 'ev-meeting',       label: 'اجتماع / مقابلة موكل', icon: '🤝', bg: '#3D5A8A', fg: '#ffffff', create: 'agenda.create', ev: true },
   { key: 'consultation', cal: 'ev-consultation',  label: 'استشارة',              icon: '💬', bg: '#7A5AF8', fg: '#ffffff', create: 'agenda.create', ev: true },
   { key: 'deadline',     cal: 'ev-deadline',      label: 'موعد نهائي / طعن',     icon: '⏰', bg: '#D92D20', fg: '#ffffff', create: 'agenda.create', ev: true },
   { key: 'procedure',    cal: 'ev-procedure',     label: 'إجراء (إعلان، شهر عقاري…)', icon: '📋', bg: '#DC6803', fg: '#ffffff', create: 'agenda.create', ev: true },
   { key: 'reminder',     cal: 'ev-reminder',      label: 'تذكير',                icon: '🔔', bg: '#0BA5EC', fg: '#ffffff', create: 'agenda.create', ev: true },
   { key: 'personal',     cal: 'ev-personal',      label: 'شخصي',                 icon: '🙂', bg: '#DD2590', fg: '#ffffff', create: 'agenda.create', ev: true },
   { key: 'other',        cal: 'ev-other',         label: 'أخرى',                 icon: '📌', bg: '#667085', fg: '#ffffff', create: 'agenda.create', ev: true },
-  { key: 'fee',          cal: 'fees',             label: 'أتعاب مستحقة',         icon: '💰', bg: '#E2931C', fg: '#0B1222', create: 'fees.create' },
+  { key: 'fee',          cal: 'fees',             label: 'أتعاب مستحقة',         icon: '💰', bg: '#E2931C', fg: '#000B19', create: 'fees.create' },
 ];
 const KIND_BY_KEY = Object.fromEntries(AGENDA_KINDS.map(k => [k.key, k]));
 const KIND_BY_CAL = Object.fromEntries(AGENDA_KINDS.map(k => [k.cal, k]));

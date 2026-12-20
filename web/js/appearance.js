@@ -34,7 +34,7 @@ export function applyAppearance(inApp = appMode) {
   root.setAttribute('data-fs', getAppearance().font);
   // لون شريط المتصفح/الحالة في الموبايل
   applyChartColors();
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#070B15' : '#070C18');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#000B19' : '#000B19');
 }
 
 export function setAppearance({ theme, font } = {}) {

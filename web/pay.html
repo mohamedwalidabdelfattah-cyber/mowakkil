@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0F172A">
+  <meta name="theme-color" content="#000F2E">
   <title>إتمام الدفع وتأكيد الاشتراك — مُوكِّل</title>
 
   <link rel="stylesheet" href="/assets/fonts.css">
@@ -14,19 +14,19 @@
   <style>
     /* اختيارات الباقة وطريقة الدفع: كارت واضح، والمختار بحدود ذهبية وخلفية فاتحة (مش شريط كحلي) */
     .pay-plan-options, .pay-method-options { display: grid; gap: 10px; }
-    .pay-option { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1.5px solid var(--border, #e2e8f0); border-radius: 14px; background: var(--surface, #fff); cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
+    .pay-option { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1.5px solid var(--border, #E3E7EF); border-radius: 14px; background: var(--surface, #fff); cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
     .pay-option:hover { border-color: var(--brand-gold, #E2931C); }
-    .pay-option input[type="radio"] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--brand-navy, #0f172a); }
+    .pay-option input[type="radio"] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--brand-navy, #000F2E); }
     .pay-option-body { flex: 1; min-width: 0; }
-    .pay-option-title { font-weight: 800; font-size: 15px; color: var(--text, #0f172a); }
+    .pay-option-title { font-weight: 800; font-size: 15px; color: var(--text, #000F2E); }
     .pay-option-price { font-size: 13.5px; color: var(--text-soft, #475569); margin-top: 2px; }
     .pay-option-save { font-size: 12.5px; font-weight: 700; color: #15803d; margin-top: 2px; }
     .pay-option.selected { border-color: var(--brand-gold, #E2931C); background: #FDF7ED; box-shadow: 0 0 0 3px rgba(226,147,28, .18); }
-    .pay-period { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--border, #e2e8f0); border-radius: 999px; background: var(--surface, #fff); justify-self: center; margin-bottom: 4px; }
+    .pay-period { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--border, #E3E7EF); border-radius: 999px; background: var(--surface, #fff); justify-self: center; margin-bottom: 4px; }
     .pay-period button { border: 0 !important; background: transparent !important; color: var(--text-soft, #475569) !important; box-shadow: none !important; padding: 8px 18px; border-radius: 999px; font: 700 14px var(--font, inherit); cursor: pointer; min-height: 0 !important; }
-    .pay-period button.active { background: var(--brand-navy, #0f172a) !important; color: #fff !important; }
+    .pay-period button.active { background: var(--brand-navy, #000F2E) !important; color: #fff !important; }
     .pay-period .save-chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #dcfce7; color: #166534; margin-inline-start: 4px; }
-    .pay-period button.active .save-chip { background: var(--brand-gold, #E2931C); color: #0f172a; }
+    .pay-period button.active .save-chip { background: var(--brand-gold, #E2931C); color: #000F2E; }
   </style>
   <link rel="stylesheet" href="/assets/pro-site.css">
   <link rel="stylesheet" href="/assets/logo-fx.css">

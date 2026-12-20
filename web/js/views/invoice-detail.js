@@ -225,14 +225,14 @@ function printInvoice(inv, lines, office) {
       <link href="${location.origin}/assets/fonts.css" rel="stylesheet">
       <style>
         * { box-sizing: border-box; }
-        body { font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif; margin: 0; padding: 40px; background: #F5F2ED; color: #101b28; }
+        body { font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif; margin: 0; padding: 40px; background: #F5F2ED; color: #000F2E; }
         .invoice { max-width: 800px; margin: 0 auto; background: #fff; padding: 50px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
         .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px double #CF871A; padding-bottom: 24px; margin-bottom: 30px; }
         .office-info h1 { margin: 0; color: #CF871A; font-size: 28px; }
         .office-info p { margin: 6px 0 0; color: #835510; font-size: 13px; }
         .office-logo { max-height: 80px; max-width: 200px; }
         .invoice-info { text-align: left; }
-        .invoice-info h2 { margin: 0; font-size: 22px; color: #101b28; }
+        .invoice-info h2 { margin: 0; font-size: 22px; color: #000F2E; }
         .invoice-info .num { color: #CF871A; font-weight: 700; margin-top: 6px; font-size: 16px; }
         .invoice-info .date { color: #48586b; font-size: 13px; margin-top: 4px; }
         .parties { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 30px; }
@@ -240,12 +240,12 @@ function printInvoice(inv, lines, office) {
         .party h3 { margin: 0 0 8px; font-size: 13px; color: #835510; }
         .party p { margin: 4px 0; font-size: 14px; }
         table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-        th { background: #101b28; color: #fff; padding: 12px; text-align: right; font-size: 13px; }
+        th { background: #000F2E; color: #fff; padding: 12px; text-align: right; font-size: 13px; }
         td { padding: 12px; border-bottom: 1px solid #F3BA5E; font-size: 14px; }
         td.num { text-align: left; }
         .totals { margin-left: auto; max-width: 320px; }
         .totals .row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; }
-        .totals .row.total { border-top: 2px solid #101b28; margin-top: 8px; padding-top: 14px; font-weight: 900; font-size: 18px; color: #CF871A; }
+        .totals .row.total { border-top: 2px solid #000F2E; margin-top: 8px; padding-top: 14px; font-weight: 900; font-size: 18px; color: #CF871A; }
         .totals .row.discount { color: #a13d2f; }
         .notes { background: #F1ECE4; padding: 16px; border-radius: 8px; margin-bottom: 20px; font-size: 13px; line-height: 1.7; }
         .footer { text-align: center; color: #835510; font-size: 12px; margin-top: 40px; padding-top: 20px; border-top: 1px solid #F3BA5E; }

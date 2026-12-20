@@ -5,14 +5,14 @@
   position: fixed; inset-inline-end: 20px; bottom: 88px; z-index: 140;
   display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px 0 14px;
   border-radius: 999px; border: 1px solid rgba(226,147,28, .55); cursor: pointer;
-  background: linear-gradient(135deg, #0B1222 0%, #18233D 100%); color: #fff;
+  background: linear-gradient(135deg, #000B19 0%, #00173D 100%); color: #fff;
   font: 700 15px var(--font, 'IBM Plex Sans Arabic', system-ui, sans-serif);
-  box-shadow: 0 10px 24px -8px rgba(7, 12, 24, .6), 0 2px 6px rgba(0, 0, 0, .18);
+  box-shadow: 0 10px 24px -8px rgba(0,11,25,.6), 0 2px 6px rgba(0, 0, 0, .18);
   transition: bottom .25s ease, transform .2s ease, box-shadow .2s ease, border-color .2s ease;
   -webkit-tap-highlight-color: transparent;
 }
 .help-fab[hidden] { display: none; }
-.help-fab:hover { transform: translateY(-2px); border-color: var(--brand-gold, #E2931C); box-shadow: 0 14px 28px -8px rgba(7, 12, 24, .7), 0 0 0 3px rgba(226,147,28, .18); }
+.help-fab:hover { transform: translateY(-2px); border-color: var(--brand-gold, #E2931C); box-shadow: 0 14px 28px -8px rgba(0,11,25,.7), 0 0 0 3px rgba(226,147,28, .18); }
 .help-fab:focus-visible { outline: 3px solid var(--brand-gold, #E2931C); outline-offset: 3px; }
 .help-fab-ico { display: inline-flex; width: 24px; height: 24px; color: var(--brand-gold, #E2931C); }
 .help-fab-ico svg { width: 100%; height: 100%; }
@@ -31,7 +31,7 @@
 
 /* ---------- القايمة ---------- */
 .help-menu {
-  position: fixed; z-index: 10050; width: 280px; background: var(--surface, #fff); color: var(--text, #101828);
+  position: fixed; z-index: 10050; width: 280px; background: var(--surface, #fff); color: var(--text, #000F2E);
   border: 1px solid var(--border, #E4E7EC); border-radius: 14px; box-shadow: var(--sh-lg); padding: 8px;
   animation: tourPop .18s var(--ease, ease);
 }
@@ -47,7 +47,7 @@
 
 /* ---------- تلميح أول زيارة ---------- */
 .help-hint {
-  position: fixed; z-index: 10040; width: 260px; background: var(--navy-900, #0B1222); color: #fff;
+  position: fixed; z-index: 10040; width: 260px; background: var(--navy-900, #000B19); color: #fff;
   border-radius: 14px; padding: 14px; box-shadow: var(--sh-lg); font-size: 14px; line-height: 1.6;
   animation: tourPop .25s var(--ease, ease);
 }
@@ -64,18 +64,18 @@
 .tour-block { position: fixed; inset: 0; pointer-events: auto; }
 .tour-spot {
   position: fixed; border-radius: 12px; pointer-events: none;
-  box-shadow: 0 0 0 9999px rgba(7, 12, 24, .66), 0 0 0 3px var(--brand-gold, #E2931C), 0 0 24px 6px rgba(226,147,28, .55);
+  box-shadow: 0 0 0 9999px rgba(0,11,25,.66), 0 0 0 3px var(--brand-gold, #E2931C), 0 0 24px 6px rgba(226,147,28, .55);
   transition: top .35s var(--ease, ease), left .35s var(--ease, ease), width .35s var(--ease, ease), height .35s var(--ease, ease);
   animation: tourPulse 1.6s ease-in-out infinite;
 }
-.tour-center .tour-spot { animation: none; box-shadow: 0 0 0 9999px rgba(7, 12, 24, .72); }
+.tour-center .tour-spot { animation: none; box-shadow: 0 0 0 9999px rgba(0,11,25,.72); }
 .tour-arrow {
   position: fixed; width: 44px; height: 44px; color: var(--brand-gold, #E2931C);
   filter: drop-shadow(0 2px 6px rgba(0,0,0,.45)); pointer-events: none; transition: top .35s, left .35s;
 }
 .tour-arrow path { animation: tourBounce 1s ease-in-out infinite; transform-origin: center; }
 .tour-bubble {
-  position: fixed; pointer-events: auto; background: var(--surface, #fff); color: var(--text, #101828);
+  position: fixed; pointer-events: auto; background: var(--surface, #fff); color: var(--text, #000F2E);
   border-radius: 16px; padding: 16px 18px 14px; box-shadow: 0 24px 60px rgba(0,0,0,.35);
   border-top: 4px solid var(--brand-gold, #E2931C); transition: top .35s var(--ease, ease), left .35s var(--ease, ease);
   animation: tourPop .25s var(--ease, ease);
@@ -107,7 +107,7 @@
 
 /* ---------- فيديو الشرح ---------- */
 .help-video-backdrop {
-  position: fixed; inset: 0; z-index: 10070; background: rgba(7, 12, 24, .8);
+  position: fixed; inset: 0; z-index: 10070; background: rgba(0,11,25,.8);
   display: flex; align-items: center; justify-content: center; padding: 16px;
 }
 .help-video { position: relative; width: min(960px, 100%); }
@@ -120,8 +120,8 @@
 
 @keyframes tourPop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes tourPulse {
-  0%, 100% { box-shadow: 0 0 0 9999px rgba(7,12,24,.66), 0 0 0 3px var(--brand-gold, #E2931C), 0 0 18px 4px rgba(226,147,28,.45); }
-  50%      { box-shadow: 0 0 0 9999px rgba(7,12,24,.66), 0 0 0 5px var(--brand-gold, #E2931C), 0 0 30px 10px rgba(226,147,28,.6); }
+  0%, 100% { box-shadow: 0 0 0 9999px rgba(0,11,25,.66), 0 0 0 3px var(--brand-gold, #E2931C), 0 0 18px 4px rgba(226,147,28,.45); }
+  50%      { box-shadow: 0 0 0 9999px rgba(0,11,25,.66), 0 0 0 5px var(--brand-gold, #E2931C), 0 0 30px 10px rgba(226,147,28,.6); }
 }
 @keyframes tourBounce { 0%, 100% { transform: translateY(-4px); } 50% { transform: translateY(5px); } }
 @keyframes tourRipple { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }

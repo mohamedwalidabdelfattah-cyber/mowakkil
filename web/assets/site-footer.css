@@ -9,7 +9,7 @@
   background:
     radial-gradient(600px 300px at 100% 0%, rgba(226,147,28, .10), transparent 70%),
     radial-gradient(520px 280px at 0% 100%, rgba(92, 214, 240, .07), transparent 70%),
-    linear-gradient(180deg, #111B35 0%, #0A1124 100%);
+    linear-gradient(180deg, #000F2E 0%, #000B19 100%);
   color: rgba(255, 255, 255, .62);
   font-size: 14.5px;
   text-align: start;
@@ -78,8 +78,8 @@
   padding: 20px; border-radius: 16px;
   border: 1px solid transparent;
   background:
-    linear-gradient(160deg, #0E1730, #0A1020) padding-box,
-    linear-gradient(135deg, rgba(0, 229, 255, .7), rgba(124, 92, 255, .7)) border-box;
+    linear-gradient(160deg, #000F2E, #000B19) padding-box,
+    linear-gradient(135deg, rgba(0, 229, 255, .7), rgba(125,141,170,.7)) border-box;
   box-shadow: 0 18px 40px -24px rgba(0, 229, 255, .45);
   transition: border-color .2s ease, transform .2s ease, background .2s ease;
 }
@@ -130,9 +130,9 @@
   padding: 20px 24px; border-radius: 18px;
   background:
     radial-gradient(420px 180px at 100% 0%, rgba(226,147,28, .16), transparent 70%),
-    linear-gradient(135deg, #0B1222 0%, #16223F 100%);
+    linear-gradient(135deg, #000B19 0%, #00173D 100%);
   border: 1px solid rgba(226,147,28, .28);
-  box-shadow: 0 14px 34px -20px rgba(11, 18, 34, .55);
+  box-shadow: 0 14px 34px -20px rgba(0,11,25,.55);
 }
 .af-card::before {
   content: ''; position: absolute; top: 0; inset-inline: 0; height: 3px;
@@ -175,7 +175,7 @@
 html[data-theme="dark"] .af-card {
   background:
     radial-gradient(420px 180px at 100% 0%, rgba(226,147,28, .14), transparent 70%),
-    linear-gradient(135deg, #141C2E 0%, #1B2540 100%);
+    linear-gradient(135deg, #000F2E 0%, #00173D 100%);
   box-shadow: none;
 }
 html[data-theme="dark"] .af-bottom { color: #8C96A8; }

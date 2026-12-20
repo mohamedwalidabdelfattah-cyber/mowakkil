@@ -140,14 +140,14 @@ function renderPlanCard(plan, currentPlan) {
     <div class="plan-card ${isPopular ? 'popular' : ''} ${isCurrent ? 'current' : ''}">
       ${isPopular ? '<div class="plan-badge">الأكثر شعبية</div>' : ''}
       ${isCurrent ? '<div class="plan-badge current-badge"> باقتك الحالية</div>' : ''}
-      ${isLifetime ? '<div class="plan-badge" style="background:#E2931C;color:#0F172A">💎 مدى الحياة</div>' : ''}
+      ${isLifetime ? '<div class="plan-badge" style="background:#E2931C;color:#000F2E">💎 مدى الحياة</div>' : ''}
 
       <div class="plan-name">${esc(plan.display_name)}</div>
       <div class="plan-price">
         <span class="plan-price-num">${planPrice(plan) == null ? '—' : Number(planPrice(plan)).toLocaleString('en-US')}</span>
         <span class="plan-price-cur">${isSaudi() ? 'ر.س' : 'ج'} / ${isLifetime ? 'مرة واحدة' : 'شهر'}</span>
       </div>
-      ${!isLifetime && planYear(plan) ? `<div style="font-size:12.5px;color:#1F54C7;font-weight:700;margin:-4px 0 10px">أو ${Number(planYear(plan)).toLocaleString('en-US')} ${isSaudi() ? 'ر.س' : 'ج'} سنوياً (وفّر شهرين)</div>` : ''}
+      ${!isLifetime && planYear(plan) ? `<div style="font-size:12.5px;color:#0C2755;font-weight:700;margin:-4px 0 10px">أو ${Number(planYear(plan)).toLocaleString('en-US')} ${isSaudi() ? 'ر.س' : 'ج'} سنوياً (وفّر شهرين)</div>` : ''}
 
       <ul class="plan-features-list">
         ${includedFeatures.map(f => `<li>✅ ${esc(f)}</li>`).join('')}

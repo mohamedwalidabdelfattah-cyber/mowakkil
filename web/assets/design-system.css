@@ -14,15 +14,15 @@
   --gray-500: #6B7280;
   --gray-600: #4B5563;
   --gray-700: #374151;
-  --gray-800: #1F2937;
-  --gray-900: #111827;
+  --gray-800: #00173D;
+  --gray-900: #000F2E;
 
   /* Primary */
-  --primary-50: #EEF2FF;
-  --primary-100: #E0E7FF;
+  --primary-50: #F4F6F9;
+  --primary-100: #EBEEF4;
   --primary-500: #E2931C;
   --primary-600: #AF6D0A;
-  --primary-700: #4338CA;
+  --primary-700: #1C3666;
 
   /* Success */
   --success-50: #ECFDF5;
@@ -696,7 +696,7 @@ textarea {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(17, 24, 39, 0.5);
+  background: rgba(0,15,46,0.5);
   backdrop-filter: blur(4px);
   z-index: 1000;
   display: flex;

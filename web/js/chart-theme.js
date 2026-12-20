@@ -2,21 +2,21 @@
 // إعدادات موحدة لكل الرسوم البيانية (Chart.js) بهوية مُوكِّل
 
 export const PALETTE = {
-  navy: '#0B1222',
-  navy2: '#2A3654',
+  navy: '#000F2E',
+  navy2: '#0C2755',
   gold: '#E2931C',
   gold2: '#EBB15B',
   slate: '#98A2B3',
-  success: '#2F6BD8',
+  success: '#1C3666',
   danger: '#F04438',
   warning: '#F79009',
   info: '#2E90FA',
 };
 // ترتيب الألوان للفئات (doughnut / bar متعدد)
-export const SERIES = ['#0B1222', '#E2931C', '#2A3654', '#EBB15B', '#667085', '#A86D15', '#98A2B3', '#475467'];
+export const SERIES = ['#000F2E', '#E2931C', '#1C3666', '#EBB15B', '#667085', '#A86D15', '#98A2B3', '#475467'];
 const LIGHT_SERIES = [...SERIES];
 // في الوضع الليلي الكحلي الغامق مش بيبان على الخلفية — درجات أفتح من نفس العيلة
-const DARK_SERIES = ['#6F8FD0', '#E2931C', '#9DB2DD', '#EBB15B', '#98A2B6', '#A86D15', '#5B6B8C', '#C3CAD9'];
+const DARK_SERIES = ['#8C9CB8', '#E2931C', '#B4C0D3', '#EBB15B', '#98A2B6', '#A86D15', '#5B6B8C', '#C3CAD9'];
 
 const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
 
@@ -60,7 +60,7 @@ export function applyChartTheme() {
   Object.assign(p.tooltip, {
     rtl: true,
     textDirection: 'rtl',
-    backgroundColor: '#0B1222',
+    backgroundColor: '#000F2E',
     borderColor: 'rgba(226,147,28,.45)',
     borderWidth: 1,
     titleColor: '#EBB15B',
@@ -99,18 +99,18 @@ export function applyChartColors() {
   const C = window.Chart;
   const dark = isDark();
   SERIES.splice(0, SERIES.length, ...(dark ? DARK_SERIES : LIGHT_SERIES));
-  PALETTE.navy = dark ? '#6F8FD0' : '#0B1222';
-  PALETTE.navy2 = dark ? '#9DB2DD' : '#2A3654';
+  PALETTE.navy = dark ? '#8C9CB8' : '#000F2E';
+  PALETTE.navy2 = dark ? '#B4C0D3' : '#0C2755';
   if (!C) return;
   const d = C.defaults;
   d.color = dark ? '#98A2B6' : '#667085';
-  d.borderColor = dark ? '#243049' : '#EAECF0';
+  d.borderColor = dark ? '#1C2A44' : '#EAECF0';
   if (d.plugins?.legend?.labels) d.plugins.legend.labels.color = dark ? '#CDD4E0' : '#344054';
   if (d.elements?.arc) d.elements.arc.borderColor = dark ? '#111827' : '#FFFFFF';
   for (const type of ['category', 'linear']) {
     const s = d.scales?.[type];
     if (!s) continue;
-    s.grid = { ...(s.grid || {}), color: dark ? '#1E2840' : '#F2F4F7' };
+    s.grid = { ...(s.grid || {}), color: dark ? '#14213A' : '#F2F4F7' };
     s.ticks = { ...(s.ticks || {}), color: dark ? '#6E7991' : '#98A2B3' };
   }
 }

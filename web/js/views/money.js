@@ -252,7 +252,7 @@ async function drawMoneyOverviewChart() {
           {
             label: 'مصاريف',
             data: expenses,
-            borderColor: '#2A3654',
+            borderColor: '#061E48',
             backgroundColor: 'transparent',
             borderDash: [5, 4],
             fill: false,

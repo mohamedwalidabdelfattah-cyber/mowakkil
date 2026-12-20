@@ -88,7 +88,7 @@ function renderWhatsAppTab(content, settings, isAdmin, reload) {
               ${custom[k] ? '<span class="badge" style="margin-inline-start:6px">معدّلة</span>' : ''}</label>
             <textarea id="wa-tpl-${k}" class="wa-text" data-kind="${k}" ${isAdmin ? '' : 'readonly'}>${esc(custom[k] || WA_DEFAULTS[k])}</textarea>
             <details style="margin-top:6px"><summary class="meta" style="cursor:pointer">معاينة</summary>
-              <pre class="wa-preview" data-preview="${k}" style="white-space:pre-wrap;font:inherit;background:var(--surface-2, #f8fafc);padding:10px;border-radius:10px;margin:6px 0 0"></pre>
+              <pre class="wa-preview" data-preview="${k}" style="white-space:pre-wrap;font:inherit;background:var(--surface-2, #F9FAFB);padding:10px;border-radius:10px;margin:6px 0 0"></pre>
             </details>
           </div>`).join('')}
       </div>

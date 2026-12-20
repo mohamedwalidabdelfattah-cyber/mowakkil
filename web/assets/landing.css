@@ -43,7 +43,7 @@
   position: sticky; top: 0; z-index: 100;
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   height: 68px; padding: 0 max(20px, calc((100% - 1160px) / 2));
-  background: rgba(7, 12, 24, .86);
+  background: rgba(0,11,25,.86);
   backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px);
   border-bottom: 1px solid rgba(226,147,28, .14);
 }
@@ -84,7 +84,7 @@
   position: relative; isolation: isolate;
   background:
     radial-gradient(900px 480px at 15% 10%, rgba(226,147,28,.16), transparent 60%),
-    radial-gradient(700px 420px at 90% 90%, rgba(42,54,84,.9), transparent 70%),
+    radial-gradient(700px 420px at 90% 90%, rgba(6,30,72,.9), transparent 70%),
     linear-gradient(160deg, var(--navy-950) 0%, var(--navy-900) 55%, var(--navy-800) 100%);
   color: #fff;
   padding: 72px 20px 96px;
@@ -270,7 +270,7 @@
 #login-gate-view .btn-block { width: 100%; }
 #login-gate-view .btn-primary {
   height: 48px; background: var(--navy-gradient) !important; color: #fff !important; border: 0 !important;
-  font-weight: 700; box-shadow: 0 10px 22px -10px rgba(11,18,34,.6);
+  font-weight: 700; box-shadow: 0 10px 22px -10px rgba(0,11,25,.6);
 }
 #login-gate-view .btn-primary:hover { filter: brightness(1.15); }
 /* الأزرار الثانوية: صف أنيق بدل 4 أزرار فوق بعض */
@@ -338,7 +338,7 @@ body.auth-page { margin: 0; background: var(--bg) !important; }
 .auth-page .signup-terms a { color: var(--gold-600) !important; font-weight: 600; }
 .auth-page #signup-btn {
   height: 50px; background: var(--navy-gradient) !important; color: #fff !important; border: 0 !important;
-  font-weight: 700; box-shadow: 0 10px 22px -10px rgba(11,18,34,.6);
+  font-weight: 700; box-shadow: 0 10px 22px -10px rgba(0,11,25,.6);
 }
 .auth-page .signup-footer a { color: var(--navy-900) !important; }
 

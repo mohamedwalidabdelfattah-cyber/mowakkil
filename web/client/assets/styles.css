@@ -4,21 +4,21 @@
    ========================================================== */
 
 :root {
-  --navy-950: #070C18; --navy-900: #0B1222; --navy-800: #121B30; --navy-700: #1C2640;
+  --navy-950: #000B19; --navy-900: #000B19; --navy-800: #000F2E; --navy-700: #00173D;
   --gold-600: #A86D15; --gold-500: #CB8419; --gold-400: #E2931C; --gold-300: #EBB15B;
   --gold-100: #F7EEE0; --gold-50: #FCF8F1;
   --gold-gradient: linear-gradient(135deg, #F3BA5E 0%, #E2931C 42%, #A86D15 100%);
-  --navy-gradient: linear-gradient(135deg, #0B1222 0%, #18233D 100%);
+  --navy-gradient: linear-gradient(135deg, #000B19 0%, #00173D 100%);
   --bg: #F4F5F7; --surface: #FFFFFF; --surface-2: #F8F9FB;
   --border: #E4E7EC; --border-strong: #D0D5DD;
-  --text: #101828; --text-2: #344054; --text-3: #667085; --text-4: #98A2B3;
+  --text: #000F2E; --text-2: #344054; --text-3: #667085; --text-4: #98A2B3;
   --c-success: #067647; --c-success-bg: #ECFDF3; --c-success-bd: #ABEFC6;
   --c-danger: #B42318;  --c-danger-bg: #FEF3F2;  --c-danger-bd: #FECDCA;
   --c-warning: #B54708; --c-warning-bg: #FDF7ED; --c-warning-bd: #F3BA5E;
   --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px;
-  --sh-xs: 0 1px 2px rgba(16,24,40,.05);
-  --sh-md: 0 12px 24px -8px rgba(16,24,40,.14), 0 4px 8px -4px rgba(16,24,40,.06);
-  --sh-lg: 0 24px 48px -12px rgba(16,24,40,.22);
+  --sh-xs: 0 1px 2px rgba(0,15,46,.05);
+  --sh-md: 0 12px 24px -8px rgba(0,15,46,.14), 0 4px 8px -4px rgba(0,15,46,.06);
+  --sh-lg: 0 24px 48px -12px rgba(0,15,46,.22);
   --ring: 0 0 0 4px rgba(226,147,28,.22);
   --ease: cubic-bezier(.2,.7,.2,1);
   --font: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif;
@@ -47,7 +47,7 @@ h1, h2, h3, h4 { color: var(--text); letter-spacing: 0; }
   position: sticky; top: 0; z-index: 100;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   height: 60px; padding: 0 16px;
-  background: rgba(7,12,24,.92); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px);
+  background: rgba(0,11,25,.92); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px);
   border-bottom: 1px solid rgba(226,147,28,.16); color: #fff;
 }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -101,7 +101,7 @@ h1, h2, h3, h4 { color: var(--text); letter-spacing: 0; }
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 48px; padding: 0 24px; border: 0; border-radius: var(--r-md);
   background: var(--navy-gradient); color: #fff; font-weight: 700; font-size: 15px; cursor: pointer;
-  box-shadow: 0 10px 22px -10px rgba(11,18,34,.6); transition: filter .2s;
+  box-shadow: 0 10px 22px -10px rgba(0,11,25,.6); transition: filter .2s;
 }
 .primary:hover { filter: brightness(1.15); }
 .primary:disabled { opacity: .55; cursor: not-allowed; }
@@ -198,7 +198,7 @@ h1, h2, h3, h4 { color: var(--text); letter-spacing: 0; }
 
 /* ============ Install Sheet ============ */
 .install-sheet-backdrop {
-  position: fixed; inset: 0; background: rgba(7,12,24,.6); backdrop-filter: blur(6px);
+  position: fixed; inset: 0; background: rgba(0,11,25,.6); backdrop-filter: blur(6px);
   z-index: 9998; opacity: 0; pointer-events: none; transition: opacity .25s ease;
 }
 .install-sheet-backdrop.show { opacity: 1; pointer-events: auto; }
@@ -262,7 +262,7 @@ h1, h2, h3, h4 { color: var(--text); letter-spacing: 0; }
 /* ============ Settings Modal ============ */
 .settings-modal-backdrop {
   position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px;
-  background: rgba(7,12,24,.6); backdrop-filter: blur(6px); opacity: 0; pointer-events: none; transition: opacity .2s ease;
+  background: rgba(0,11,25,.6); backdrop-filter: blur(6px); opacity: 0; pointer-events: none; transition: opacity .2s ease;
 }
 .settings-modal-backdrop.show { opacity: 1; pointer-events: auto; }
 .settings-modal {
