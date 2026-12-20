@@ -94,11 +94,20 @@ export async function showView(name, opts = {}) {
   const page = document.createElement('div');
   page.className = 'view-page';
   host.replaceChildren(page);
+  toTop(host);
   try {
     await module.render(page, { subView: name });
   } catch (e) {
     if (page.isConnected) page.innerHTML = `<div class="card"><div class="empty">خطأ: ${e.message}</div></div>`;
   }
+}
+
+// كل شاشة جديدة تفتح من أولها، مش من مكان السكرول بتاع الشاشة اللي قبلها
+// (الصفحة نفسها + أي حاوية فوق الشاشة بتعمل سكرول لوحدها)
+try { history.scrollRestoration = 'manual'; } catch {}
+function toTop(host) {
+  window.scrollTo(0, 0);
+  for (let el = host; el && el !== document.documentElement; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0;
 }
 
 // زرار الرجوع (الموبايل والمتصفح): كل تنقّل بيتسجل في تاريخ المتصفح من غير ما نغيّر العنوان،

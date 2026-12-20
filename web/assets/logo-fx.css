@@ -65,7 +65,10 @@ body .signup-side>.mkfx{--w:290px;margin:0 auto 14px}
 body .pricing-hero>.mkfx{--w:190px;margin:0 auto 6px}
 /* القائمة الجانبية وصفحة «المزيد» */
 body .drawer .drawer-header>.mkfx{--w:104px;margin-inline-start:auto}
-body #view-host .app-top>.mkfx{--w:130px;margin-inline-start:auto}
+/* «المزيد»: العنوان في ناحية واللوجو في الناحية التانية، على سطر واحد حتى على الموبايل */
+body #view-host .app-top:has(>.mkfx){flex-wrap:nowrap!important;flex-direction:row!important;justify-content:space-between!important;align-items:center!important;padding-block:10px!important;padding-left:18px!important;background-image:radial-gradient(ellipse 55% 120% at 0 0,rgba(245,175,71,.48),transparent 68%),radial-gradient(ellipse 50% 110% at 100% 100%,rgba(124,92,230,.55),transparent 70%),linear-gradient(120deg,#0A1033 0%,#182766 42%,#2A44A6 74%,#4C5BD0 100%)!important}
+body #view-host .app-top>.mkfx{--w:130px;order:99;margin:0 auto 0 0!important}
+@media (max-width:480px){body #view-host .app-top>.mkfx{--w:112px}}
 @media (max-width:768px){body .signup-side>.mkfx{--w:230px}body .pricing-hero>.mkfx{--w:160px}}
 
 /* الأداء وراحة العين */
