@@ -231,6 +231,7 @@ export function mountDocStudio(host) {
         if (data.error) { out.innerHTML = `<div class="warn">${esc(data.error)}</div>`; return; }
         mountEditor(out, { title: doc_type, body: data.document, source: 'ai', case_id });
         if (data.note) out.insertAdjacentHTML('afterbegin', `<div class="warn" style="margin-bottom:8px">${esc(data.note)}</div>`);
+        out.insertAdjacentHTML('beforeend', `<div class="meta" style="margin-top:8px;font-size:12px">⚠️ مسودة من الذكاء الاصطناعي للمراجعة — مش بديل عن رأي المحامي. راجع المواد والمواعيد من مصدرها قبل الاعتماد عليها.</div>`);
       } catch (e) {
         out.innerHTML = `<div class="warn">${esc(e.message)}</div>`;
       } finally { btn.disabled = false; }

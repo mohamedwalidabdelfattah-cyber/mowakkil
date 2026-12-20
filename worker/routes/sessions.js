@@ -1,6 +1,7 @@
 import { ok, fail } from '../lib/response.js';
 import { audit } from '../lib/audit.js';
 import { safeJson, toInt, isRealDate, isTime } from '../lib/validation.js';
+import { sessionWarnings } from '../lib/conflicts.js';
 import { autoEntryExpense } from '../services/accounting.js';
 import { createNotification } from './notifications.js';
 import { canAccessCase } from '../lib/permissions.js';
@@ -52,7 +53,12 @@ async function updateSession({ request, env, authUser, officeId, access, params 
     office_id: officeId, user_id: authUser.user_id, action: 'update', entity: 'session', entity_id: id, request,
     metadata: { from: { date: s.session_date, time: s.session_time }, to: { date, time } },
   });
-  return ok(env, { id, session_date: date, session_time: time, notes });
+  let warnings = [];
+  if (date !== s.session_date || time !== s.session_time) {
+    try { warnings = await sessionWarnings(env, officeId, { caseId: s.case_id, date, time, excludeId: id }); }
+    catch (e) { console.warn('session warnings failed:', e.message); }
+  }
+  return ok(env, { id, session_date: date, session_time: time, notes, ...(warnings.length ? { warnings } : {}) });
 }
 
 // حذف جلسة — لو عليها مصاريف متسجلة (ليها قيود في الحسابات) لازم تتمسح الأول
@@ -110,7 +116,12 @@ async function createSession({ request, env, authUser, officeId, access }) {
     dueAt: b.session_date,
   });
 
-  return ok(env, { id: r.meta.last_row_id }, 201);
+  // تنبيه (مش بيمنع): نفس المحامي عنده جلسة تانية نفس اليوم والساعة
+  let warnings = [];
+  try { warnings = await sessionWarnings(env, officeId, { caseId: toInt(b.case_id), date: b.session_date, time, excludeId: r.meta.last_row_id }); }
+  catch (e) { console.warn('session warnings failed:', e.message); }
+
+  return ok(env, { id: r.meta.last_row_id, ...(warnings.length ? { warnings } : {}) }, 201);
 }
 
 async function listExpenses({ env, officeId }) {

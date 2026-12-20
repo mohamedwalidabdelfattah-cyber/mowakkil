@@ -15,6 +15,7 @@ import { createNotification } from './notifications.js';
 import { requireLimit } from '../middleware/feature-gate.js';
 import { afterResponse } from '../lib/push-queue.js';
 import { pushNewClient } from '../services/target-sync.js';
+import { clientConflicts } from '../lib/conflicts.js';
 
 export const routes = [
   { method: 'GET',    path: '/api/clients',                     handler: list },
@@ -141,7 +142,11 @@ async function create({ request, env, authUser, officeId }) {
   const newId = r.meta.last_row_id;
   afterResponse(() => pushNewClient(env, officeId, newId));
 
-  return ok(env, { id: r.meta.last_row_id }, 201);
+  // تنبيه تعارض مصالح (مش بيمنع): الموكل الجديد خصم في قضية عندنا؟
+  let warnings = [];
+  try { warnings = await clientConflicts(env, officeId, b.name.trim()); } catch (e) { console.warn('conflict check failed:', e.message); }
+
+  return ok(env, { id: r.meta.last_row_id, ...(warnings.length ? { warnings } : {}) }, 201);
 }
 
 async function profile({ env, officeId, params, access, authUser }) {

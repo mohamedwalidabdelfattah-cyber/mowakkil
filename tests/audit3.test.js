@@ -251,4 +251,59 @@ describe('audit 3', () => {
     expect(aiUserError(new Error('رصيد الذكاء الاصطناعي خلص'))).toBe('رصيد الذكاء الاصطناعي خلص');
     expect(aiUserError(new Error('Invalid api_key sk-123'))).not.toContain('sk-123');
   });
+
+  it('improvements: conflict of interest, duplicate case number and same-time sessions warn without blocking', async () => {
+    const A = await officeA();
+    const own = api(A.token);
+    const c = (await own('POST', '/api/clients', { name: 'محمد أحمد علي', phone: '01011110101' })).data.id;
+    const k = await own('POST', '/api/cases', { client_id: c, case_number: '55/2026', court: 'شمال', opponent_name: 'شركة النور للمقاولات' });
+    expect(k.status).toBe(201);
+    expect(k.data.warnings).toBeUndefined();
+
+    // الخصم موكل عندنا (همزة مختلفة) + نفس رقم القضية في نفس المحكمة
+    const k2 = await own('POST', '/api/cases', { client_id: c, case_number: '55/2026', court: 'شمال', opponent_name: 'محمد احمد علي' });
+    expect(k2.status).toBe(201);
+    expect(k2.data.warnings.join(' ')).toContain('تعارض مصالح');
+    expect(k2.data.warnings.join(' ')).toContain('بنفس الرقم');
+
+    // موكل جديد اسمه زي خصم في قضية عندنا
+    const c2 = await own('POST', '/api/clients', { name: 'النور للمقاولات', phone: '01011110102' });
+    expect(c2.status).toBe(201);
+    expect(c2.data.warnings?.[0]).toContain('55/2026');
+
+    // جلستين نفس الوقت لنفس المحامي (عضو في القضيتين)
+    const s1 = await own('POST', '/api/sessions', { case_id: k.data.id, session_date: '2026-05-10', session_time: '10:00' });
+    expect(s1.data.warnings).toBeUndefined();
+    const s2 = await own('POST', '/api/sessions', { case_id: k2.data.id, session_date: '2026-05-10', session_time: '10:00' });
+    expect(s2.status).toBe(201);
+    expect(s2.data.warnings?.[0]).toContain('نفس الوقت');
+    const s3 = await own('POST', '/api/sessions', { case_id: k2.data.id, session_date: '2026-05-10', session_time: '12:00' });
+    expect(s3.data.warnings).toBeUndefined();
+  });
+
+  it('improvements: deleting a case with money asks first, and lawyers do not get internal settings', async () => {
+    const A = await officeA();
+    const own = api(A.token);
+    const c = (await own('POST', '/api/clients', { name: 'م', phone: '01011110201' })).data.id;
+    const k = (await own('POST', '/api/cases', { client_id: c, case_number: '9/2026', court: 'x' })).data.id;
+    await own('POST', '/api/fees', { client_id: c, case_id: k, amount_due: 700 });
+    const d1 = await own('DELETE', `/api/cases/${k}`);
+    expect(d1.status).toBe(409);
+    expect(d1.data.code).toBe('CASE_HAS_MONEY');
+    expect((await own('DELETE', `/api/cases/${k}?force=1`)).status).toBe(200);
+    const empty = (await own('POST', '/api/cases', { client_id: c, case_number: '10/2026', court: 'x' })).data.id;
+    expect((await own('DELETE', `/api/cases/${empty}`)).status).toBe(200);
+
+    await own('GET', '/api/settings');
+    await env.DB.prepare(`UPDATE office_settings SET lock_before = '2026-01-01' WHERE office_id = ?`).bind(A.office_id).run();
+    const L = await addUser(A.office_id, 'l2@a.com', 'lawyer');
+    clearAccessCache(L.id);
+    const sl = await api(L.token)('GET', '/api/settings');
+    expect(sl.status).toBe(200);
+    expect('lock_before' in sl.data).toBe(false);
+    expect('ai_privacy_accepted_by' in sl.data).toBe(false);
+    expect('currency' in sl.data).toBe(true);
+    const so = await own('GET', '/api/settings');
+    expect(so.data.lock_before).toBe('2026-01-01');
+  });
 });

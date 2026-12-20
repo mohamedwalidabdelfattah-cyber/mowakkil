@@ -6,6 +6,7 @@ import { createNotification } from './notifications.js';
 import { requireLimit } from '../middleware/feature-gate.js';
 import { caseScope, can } from '../lib/permissions.js';
 import { officeToday } from '../lib/today.js';
+import { caseWarnings } from '../lib/conflicts.js';
 
 export const routes = [
   { method: 'GET',    path: '/api/cases',                    handler: list },
@@ -135,7 +136,13 @@ async function create({ request, env, authUser, officeId }) {
     referenceId: r.meta.last_row_id,
   });
 
-  return ok(env, { id: r.meta.last_row_id }, 201);
+  // تنبيهات (مش بتمنع): تعارض مصالح ورقم قضية متكرر
+  let warnings = [];
+  try {
+    warnings = await caseWarnings(env, officeId, { id: r.meta.last_row_id, opponent_name: b.opponent_name, case_number: b.case_number, court: b.court });
+  } catch (e) { console.warn('case warnings failed:', e.message); }
+
+  return ok(env, { id: r.meta.last_row_id, ...(warnings.length ? { warnings } : {}) }, 201);
 }
 
 async function profile({ env, officeId, params, access }) {
@@ -275,12 +282,29 @@ async function updateStatus({ request, env, authUser, officeId, params }) {
   return ok(env, { updated: true });
 }
 
-async function remove({ request, env, authUser, officeId, params }) {
+async function remove({ request, env, authUser, officeId, params, url }) {
   const id = toInt(params[0]);
   const c = await env.DB.prepare(
-    `SELECT id FROM cases WHERE id = ? AND office_id = ?`
+    `SELECT id FROM cases WHERE id = ? AND office_id = ? AND deleted_at IS NULL`
   ).bind(id, officeId).first();
   if (!c) return fail(env, 'not found', 404);
+
+  // القضية عليها فلوس؟ → تنبيه الأول (الشاشة بتسأل، ولو أكّد بتبعت force=1) — والأرشفة أحسن من الحذف
+  if (url?.searchParams.get('force') !== '1') {
+    const m = await env.DB.prepare(
+      `SELECT COALESCE(SUM(amount_due - amount_paid), 0) AS due, COALESCE(SUM(amount_paid), 0) AS paid
+       FROM fees WHERE case_id = ? AND office_id = ?`
+    ).bind(id, officeId).first();
+    const due = Math.max(0, Math.round((m?.due || 0) * 100) / 100);
+    const paid = Math.round((m?.paid || 0) * 100) / 100;
+    if (due > 0 || paid > 0) {
+      const parts = [];
+      if (due > 0) parts.push(`مستحقات لسه متدفعتش ${due}`);
+      if (paid > 0) parts.push(`دفعات اتحصّلت ${paid}`);
+      return fail(env, `القضية دي عليها فلوس (${parts.join('، ')}). الأفضل تأرشفها بدل ما تحذفها — الحذف بيخفيها من القوايم والفلوس بتفضل في الحسابات.`, 409,
+        { code: 'CASE_HAS_MONEY', due, paid });
+    }
+  }
 
   await env.DB.batch([
     env.DB.prepare(

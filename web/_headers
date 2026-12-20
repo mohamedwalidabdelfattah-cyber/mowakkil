@@ -1,4 +1,11 @@
 # Cloudflare Pages headers
+# حماية: الموقع مينفعش يتحط جوه موقع تاني (clickjacking)، والمتصفح ميخمّنش نوع الملفات، والاتصال HTTPS دايماً
+/*
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: camera=(self), microphone=(self), geolocation=()
+
 # الكود: المتصفح يتأكد من السيرفر كل مرة (رد 304 سريع لو متغيرش) → التعديلات بتوصل فوراً من غير رقم كاش يدوي
 /*.html
   Cache-Control: no-cache

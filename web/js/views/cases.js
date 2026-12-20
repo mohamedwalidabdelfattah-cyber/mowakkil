@@ -306,7 +306,17 @@ export async function render(host) {
       }
       if (action === 'archive')  { await apiJson(`/api/cases/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'مؤرشفة' }) }); loadAndRender(); }
       if (action === 'restore')  { await apiJson(`/api/cases/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'مفتوحة' }) }); loadAndRender(); }
-      if (action === 'delete')   { if (confirm('متأكد من الحذف؟')) { await apiJson(`/api/cases/${id}`, { method: 'DELETE' }); loadAndRender(); toast('اتحذفت', 'ok'); } }
+      if (action === 'delete')   {
+        if (!confirm('متأكد من الحذف؟')) return;
+        try { await apiJson(`/api/cases/${id}`, { method: 'DELETE' }); }
+        catch (err) {
+          // القضية عليها فلوس → نسأل تاني (والأرشفة أحسن)
+          if (err.code !== 'CASE_HAS_MONEY') return toast(err.message, 'bad');
+          if (!confirm(`${err.message}\n\nتحذفها برضه؟`)) return;
+          await apiJson(`/api/cases/${id}?force=1`, { method: 'DELETE' });
+        }
+        loadAndRender(); toast('اتحذفت', 'ok');
+      }
     });
   };
 

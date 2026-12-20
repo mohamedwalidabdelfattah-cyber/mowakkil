@@ -226,6 +226,11 @@ export async function apiJson(path, opts = {}) {
 
   const data = await res.json();
 
+  // تنبيهات من السيرفر بعد الحفظ (تعارض مصالح، رقم قضية متكرر، جلستين في نفس الوقت) — الحفظ تم، والتنبيه للعلم
+  if (!isGet && Array.isArray(data?.warnings) && data.warnings.length) {
+    setTimeout(() => alert('⚠️ تنبيه — اتحفظ، بس خد بالك:\n\n' + data.warnings.join('\n')), 50);
+  }
+
   // طلب ذكاء اصطناعي نجح → العدّاد ينقص
   if (!isGet && /^\/api\/(chat|legal-search|generate-doc|analyze\/(contract|case|document)|cases\/\d+\/analyze)$/.test(path.split('?')[0])) {
     import('./ai-usage.js').then(m => m.notifyAiUsed()).catch(() => {});

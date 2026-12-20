@@ -53,7 +53,12 @@ async function setAiPrivacySetting({ request, env, authUser, officeId }) {
 // ============================================================
 // جلب الإعدادات (أو إنشاء افتراضية)
 // ============================================================
-async function get({ env, officeId }) {
+// إعدادات داخلية: بتظهر للي بيدير الإعدادات بس (مين وافق على الخصوصية، علامات الإصلاح)،
+// والمالية (قفل الفترات، حد اعتماد المصروفات) للي بيدير الإعدادات أو بيشوف الحسابات
+const OWNER_ONLY_SETTINGS = ['ai_privacy_accepted_by', 'ai_privacy_accepted_at', 'finance_repair_v1'];
+const FINANCE_SETTINGS = ['lock_before', 'expense_approval_limit'];
+
+async function get({ env, officeId, access }) {
   let row = await env.DB.prepare(
     `SELECT * FROM office_settings WHERE office_id = ?`
   ).bind(officeId).first();
@@ -67,7 +72,13 @@ async function get({ env, officeId }) {
     ).bind(officeId).first();
   }
 
-  return ok(env, row || {});
+  const out = { ...(row || {}) };
+  const manager = access?.role === 'admin' || can(access, 'settings.manage');
+  if (!manager) {
+    for (const k of OWNER_ONLY_SETTINGS) delete out[k];
+    if (!can(access, 'fees.view') && !can(access, 'accounting.view')) for (const k of FINANCE_SETTINGS) delete out[k];
+  }
+  return ok(env, out);
 }
 
 // ============================================================

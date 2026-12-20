@@ -345,7 +345,7 @@ export async function render(host) {
         const bar = document.createElement('div');
         bar.className = 'chat-answer-actions';
         bar.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px;padding-top:8px;border-top:1px dashed var(--border-soft)';
-        bar.innerHTML = '<button class="ghost" data-a="copy" style="padding:3px 10px;font-size:12px">📋 نسخ</button><span data-a="export"></span><button class="ghost" data-a="save" style="padding:3px 10px;font-size:12px">💾 حفظ في القضية</button>';
+        bar.innerHTML = '<button class="ghost" data-a="copy" style="padding:3px 10px;font-size:12px">📋 نسخ</button><span data-a="export"></span><button class="ghost" data-a="save" style="padding:3px 10px;font-size:12px">💾 حفظ في القضية</button><div class="meta" style="flex-basis:100%;margin:4px 0 0;font-size:11.5px">⚠️ مسودة من الذكاء الاصطناعي للمراجعة — مش بديل عن رأي المحامي. راجع المواد والمواعيد من مصدرها قبل الاعتماد عليها.</div>';
         const plain = String(content).replace(/\*\*/g, '');
         const question = opts.question || '';
         bar.querySelector('[data-a="copy"]').addEventListener('click', async () => {
@@ -914,8 +914,12 @@ export function renderAnalysisResult(data) {
     if (Array.isArray(r[s.key]) && r[s.key].length) html += renderListSection(s.icon, s.title, r[s.key], 'neutral');
   });
 
+  html += AI_DRAFT_NOTE;
   return html;
 }
+
+// تحذير ثابت تحت أي نتيجة من الذكاء الاصطناعي
+export const AI_DRAFT_NOTE = `<div class="meta ai-draft-note" style="margin-top:10px;font-size:12px">⚠️ مسودة من الذكاء الاصطناعي للمراجعة — مش بديل عن رأي المحامي. راجع المواد والمواعيد من مصدرها قبل الاعتماد عليها.</div>`;
 
 function renderListSection(icon, title, items, variant = 'neutral') {
   return `<div class="ai-result-card ai-result-${variant}"><div class="ai-result-header"><span class="ai-result-icon">${icon}</span><span class="ai-result-title">${title}</span></div><div class="ai-result-body"><ul class="ai-result-list">${items.map(x => `<li>${esc(typeof x === 'string' ? x : JSON.stringify(x))}</li>`).join('')}</ul></div></div>`;
