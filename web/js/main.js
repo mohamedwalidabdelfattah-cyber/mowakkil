@@ -279,10 +279,29 @@ initHelp();
 initFeatureTips(); // شريط «هل تعلم؟» لمميزات كل صفحة (للفترة التجريبية)
 loginView.bindForm();
 
+// السطر اللي تحت اسم المكتب في القائمة الجانبية: من حالة الاشتراك الحقيقية، مش نص ثابت
+// تجربة → الأيام الباقية · مشترك → اسم الباقة · غير كده (أو مفيش بيانات) → مفيش سطر
+const PLAN_NAMES = { free: 'المجانية', starter: 'الأساسية', pro: 'الاحترافية', plus: 'المتقدمة',
+  lifetime_basic: 'التأسيس', lifetime_pro: 'المكتب المتكامل' };
+function drawerPlanLabel(sub) {
+  const el = document.getElementById('drawer-trial');
+  if (!el) return;
+  let text = '';
+  if (sub?.status === 'trial') {
+    const d = sub.days_remaining;
+    text = d == null ? '🎁 فترة تجربة مجانية' : d > 0 ? `🎁 باقي ${d} يوم تجربة` : '🎁 التجربة خلصت النهارده';
+  } else if (sub?.status === 'active' && PLAN_NAMES[sub.plan] && sub.plan !== 'free') {
+    text = `💎 الباقة ${PLAN_NAMES[sub.plan]}`;
+  }
+  el.textContent = text;
+  el.hidden = !text;
+}
+
 async function initSubscription() {
   const sub = await fetchSubscription(true);
   // القايمة الجانبية تتظبط على ميزات الباقة (مثلاً المحاسبة الكاملة)
   document.dispatchEvent(new CustomEvent('mowakkil:access-changed'));
+  drawerPlanLabel(sub);
   if (sub) {
     if (sub.status === 'trial' && sub.days_remaining <= 7) {
       showTrialBanner(sub.days_remaining, sub.plan);
