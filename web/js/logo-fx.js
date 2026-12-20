@@ -30,8 +30,8 @@
     ? new IntersectionObserver(list => list.forEach(e => e.target.classList.toggle('off', !e.isIntersecting)))
     : null;
   // لمعة متحركة على الهيدر والفوتر وكروت العناوين: transform بس علشان متتقلش الموقع
-  const SHEEN = '.topbar,.landing-topbar,.site-footer,.app-footer .af-card,.welcome-hero,#view-host .app-top,.drawer .drawer-header,.landing-stats,.landing-cta-section,.pricing-hero,.signup-side,.chat-header,.plan-card-lg,.landing-feature-card';
-  // على الموبايل: الهيدر وكروت العناوين بس، وكله بيقف وقت السكرول
+  const SHEEN = '.topbar,.landing-topbar,.site-footer,.app-footer .af-card,.welcome-hero,#view-host :is(.app-top,.ag-title,.ms-top),.drawer .drawer-header,.landing-stats,.landing-cta-section,.pricing-hero,.signup-side,.chat-header,.plan-card-lg,.landing-feature-card';
+  // على الموبايل: الهيدر وكروت العناوين بس (ومنها كارت الأجندة والمالية)، وكله بيقف وقت السكرول
   const TOUCH = matchMedia('(hover: none)').matches;
   let idle;
   addEventListener('scroll', () => {
@@ -42,7 +42,7 @@
   }, { passive: true, capture: true });
 
   function sheen() {
-    const list = TOUCH ? '.topbar,.landing-topbar,.welcome-hero,#view-host .app-top,.chat-header,.pricing-hero' : SHEEN;
+    const list = TOUCH ? '.topbar,.landing-topbar,.welcome-hero,#view-host :is(.app-top,.ag-title,.ms-top),.chat-header,.pricing-hero' : SHEEN;
     let hosts; try { hosts = document.querySelectorAll(list); } catch { return; }
     hosts.forEach(host => {
       if (host.querySelector(':scope > .mksheen')) return;

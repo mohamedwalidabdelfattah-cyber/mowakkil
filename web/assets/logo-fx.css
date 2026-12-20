@@ -77,11 +77,7 @@ body #view-host .app-top>.mkfx{--w:130px;order:99;margin:0 auto 0 0!important}
 @media (prefers-reduced-motion:reduce){.mkfx *{animation:none!important}.mkfx-node,.mkfx-spark,.mkfx-shine{display:none}}
 @media print{.mkfx{display:none}}
 
-/* ===== اللاندنج فاتحة: أول حاجة العميل بيشوفها. الكحلي في لوحة اللوجو والأرقام والفوتر بس ===== */
-html body #landing-view .landing-topbar{background:linear-gradient(90deg,transparent,#B07216 18%,#EAAD51 50%,#B07216 82%,transparent) bottom/100% 2px no-repeat,rgba(255,255,255,.97)!important;box-shadow:0 8px 24px -18px rgba(0,23,61,.45)!important}
-html body #landing-view .landing-brand-name{color:#00173D!important}
-html body #landing-view .landing-nav a{color:#061E48!important}
-html body #landing-view .landing-btn-ghost{background:#fff!important;border:1px solid #CCD5E3!important;color:#00173D!important}
+/* ===== اللاندنج فاتحة: أول حاجة العميل بيشوفها. الهيدر كحلي زي باقي الصفحات، والكحلي كمان في لوحة اللوجو والأرقام والفوتر ===== */
 html body #landing-view .landing-hero{background:radial-gradient(ellipse 60% 70% at 100% 0,rgba(245,175,71,.22),transparent 70%),radial-gradient(ellipse 60% 70% at 0 100%,rgba(125,141,170,.16),transparent 70%),linear-gradient(180deg,#FFFFFF,#F2F4F7)!important;color:#00173D!important}
 html body #landing-view .landing-hero-title{color:#00173D!important;text-shadow:none!important}
 html body #landing-view .landing-hero-highlight{background:linear-gradient(90deg,#936012,#AF6D0A)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important}
