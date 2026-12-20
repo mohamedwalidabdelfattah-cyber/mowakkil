@@ -46,6 +46,29 @@
   </main>
 
   <div id="toast-host" class="toast-host" aria-live="polite"></div>
+  <script>
+  // حماية الفتح: لو التطبيق اتقفل قبل ما يكمّل فتحه 3 مرات ورا بعض (نسخة محفوظة بايظة مثلاً)،
+  // بنمسح النسخة المحفوظة وملف التخزين ونفتح من النت مرة واحدة بس (من غير لفّ).
+  (function () {
+    var K = 'adm_boot_fails';
+    try {
+      var n = +(localStorage.getItem(K) || 0);
+      if (n >= 2 && !sessionStorage.getItem(K + '_fixed')) {
+        sessionStorage.setItem(K + '_fixed', '1');
+        localStorage.setItem(K, '0');
+        var jobs = [];
+        if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+        if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+        console.error('[boot] تم مسح النسخة المحفوظة بعد ' + (n + 1) + ' محاولات فتح فاشلة');
+        Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+        return;
+      }
+      localStorage.setItem(K, String(n + 1));
+      // اتفتح وفضل شغال 4 ثواني من غير مشاكل → نرجّع العداد صفر
+      window.addEventListener('load', function () { setTimeout(function () { try { localStorage.setItem(K, '0'); } catch (e) {} }, 4000); });
+    } catch (e) {}
+  })();
+  </script>
   <script type="module" src="/js/app.js"></script>
 </body>
 </html>
