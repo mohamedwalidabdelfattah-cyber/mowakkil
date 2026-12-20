@@ -1,6 +1,7 @@
 import { ok, fail } from '../lib/response.js';
 import { dashboard, monthlyTrend, getPeriodRange } from '../services/dashboard.js';
 import { caseScope, can } from '../lib/permissions.js';
+import { cashSummary } from '../services/client-statement.js';
 
 export const routes = [
   { method: 'GET', path: '/api/reports/monthly',        handler: monthly, adminOnly: true },
@@ -15,34 +16,29 @@ async function monthly({ env, officeId, url }) {
     return fail(env, 'month مطلوب (YYYY-MM)', 400);
   }
 
-  const [fees, salaries, expenses] = await env.DB.batch([
-    env.DB.prepare(
-      `SELECT COALESCE(SUM(amount_due),0) as due, COALESCE(SUM(amount_paid),0) as paid
-       FROM fees WHERE office_id = ? AND substr(due_date,1,7) = ?`
-    ).bind(officeId, month),
-    env.DB.prepare(
-      `SELECT COALESCE(SUM(salary),0) as total FROM lawyers WHERE office_id = ? AND active = 1`
-    ).bind(officeId),
-    env.DB.prepare(
-      `SELECT COALESCE(SUM(se.amount),0) as total FROM session_expenses se
-       JOIN sessions s ON s.id = se.session_id
-       JOIN cases c ON c.id = s.case_id
-       WHERE c.office_id = ? AND substr(se.created_at,1,7) = ?`
-    ).bind(officeId, month),
-  ]);
+  // نفس تعريف «فلوس المكتب»: المتحصّل = الدفعات اللي دخلت فعلاً بتاريخ الدفعة،
+  // والمصاريف = مصاريف المكتب العامة + الجلسات + المهام (cashSummary)، والمرتبات = المسير اللي اتصرف فعلاً.
+  const from = `${month}-01`;
+  const to = `${month}-31`;
+  const cs = await cashSummary(env, officeId, from, to);
+  const due = await env.DB.prepare(
+    `SELECT COALESCE(SUM(amount_due),0) as due FROM fees WHERE office_id = ? AND substr(due_date,1,7) = ?`
+  ).bind(officeId, month).first();
+  const pay = await env.DB.prepare(
+    `SELECT COALESCE(SUM(e.total_amount),0) as total FROM expenses e JOIN accounts a ON a.id = e.account_id
+     WHERE e.office_id = ? AND a.code = '5101' AND e.approval_status = 'approved' AND e.expense_date BETWEEN ? AND ?`
+  ).bind(officeId, from, to).first().catch(() => ({ total: 0 }));
 
-  const f = fees.results?.[0] || { due: 0, paid: 0 };
-  const sal = salaries.results?.[0]?.total || 0;
-  const exp = expenses.results?.[0]?.total || 0;
-  const net = (f.paid || 0) - sal - exp;
-
+  const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
+  const sal = r2(pay?.total);
+  const allSpent = r2(cs.spent_office + cs.spent_for_clients);
   return ok(env, {
     month,
-    fees_due: f.due,
-    fees_paid: f.paid,
+    fees_due: r2(due?.due),
+    fees_paid: r2(cs.collected),
     salaries: sal,
-    expenses: exp,
-    net,
+    expenses: r2(allSpent - sal),
+    net: r2(cs.collected - allSpent),
   });
 }
 

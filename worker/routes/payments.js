@@ -94,6 +94,7 @@ async function create({ request, env, authUser, officeId }) {
   const amount = Number(b.amount);
   if (!amount || amount <= 0) return fail(env, 'اكتب مبلغ صحيح', 400);
   if (!b.payment_date) return fail(env, 'اكتب تاريخ الدفعة', 400);
+  if (!toInt(b.fee_id) && !toInt(b.invoice_id) && !toInt(b.client_id)) return fail(env, 'اختار الموكل أو الأتعاب أو الفاتورة اللي الدفعة عليها', 400);
 
   // الدفعة ممكن تبقى على أتعاب، أو على فاتورة، أو دفعة مقدمة لموكل
   let rec;

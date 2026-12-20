@@ -4,6 +4,7 @@ import { isStr, toInt, safeJson } from '../lib/validation.js';
 import { autoEntryExpense } from '../services/accounting.js';
 import { createNotification } from './notifications.js';
 import { canAccessCase } from '../lib/permissions.js';
+import { refsError } from '../lib/ownership.js';
 
 export const routes = [
   { method: 'GET',   path: '/api/tasks',                 handler: list },
@@ -59,6 +60,7 @@ async function create({ request, env, authUser, officeId, access }) {
   const b = await safeJson(request);
   if (!b || !isStr(b.title, 300)) return fail(env, 'اكتب عنوان المهمة', 400);
   if (b.case_id && !(await canAccessCase(env, access, authUser, toInt(b.case_id)))) return fail(env, 'القضية مش موجودة', 400);
+  { const refErr = await refsError(env, officeId, { caseId: b.case_id, lawyerId: b.lawyer_id }); if (refErr) return fail(env, refErr, 400); }
 
   const r = await env.DB.prepare(
     `INSERT INTO tasks (office_id, lawyer_id, case_id, title, due_date, notes)
@@ -123,6 +125,12 @@ async function update({ request, env, authUser, officeId, params }) {
   const due_date = b.due_date !== undefined ? (b.due_date || null) : task.due_date;
   const lawyer_id = b.lawyer_id !== undefined ? (b.lawyer_id || null) : task.lawyer_id;
   const case_id = b.case_id !== undefined ? (b.case_id || null) : task.case_id;
+  if ((b.case_id && Number(b.case_id) !== Number(task.case_id)) || (b.lawyer_id && Number(b.lawyer_id) !== Number(task.lawyer_id))) {
+    const refErr = await refsError(env, officeId, {
+      caseId: b.case_id && Number(b.case_id) !== Number(task.case_id) ? b.case_id : null,
+      lawyerId: b.lawyer_id && Number(b.lawyer_id) !== Number(task.lawyer_id) ? b.lawyer_id : null });
+    if (refErr) return fail(env, refErr, 400);
+  }
   const status = b.status !== undefined ? b.status : task.status;
   const notes = b.notes !== undefined ? (b.notes ? String(b.notes).trim().slice(0, 2000) : null) : task.notes;
 

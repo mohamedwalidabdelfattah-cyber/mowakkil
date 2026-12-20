@@ -9,6 +9,7 @@ import { createNotification } from './notifications.js';
 import { checkFeature } from '../middleware/feature-gate.js';
 import { trustBalance, autoEntryTrustExpense, payrollPreview, runPayroll, generateRecurring } from '../services/finance-advanced.js';
 import { requireFeature as needFeature } from '../middleware/feature-gate.js';
+import { refsError } from '../lib/ownership.js';
 import { audit } from '../lib/audit.js';
 import { toInt, safeJson, isStr } from '../lib/validation.js';
 import { autoEntryExpense, deleteEntriesFor, REF } from '../services/accounting.js';
@@ -198,6 +199,7 @@ async function create({ request, env, authUser, officeId, access }) {
     const c = await env.DB.prepare('SELECT client_id FROM cases WHERE id = ? AND office_id = ?').bind(b.case_id, officeId).first();
     if (c?.client_id) b.client_id = c.client_id;
   }
+  { const refErr = await refsError(env, officeId, { clientId: b.client_id, caseId: b.case_id }); if (refErr) return fail(env, refErr, 400); }
   if (b.is_reimbursable && !b.client_id) return fail(env, 'المصروف على حساب الموكل محتاج قضية أو موكل', 400);
   try { await assertOpen(env, officeId, b.expense_date); } catch (e) { return fail(env, e.message, 423); }
   // الصرف من أمانة الموكل (الاحترافية وفوق)
@@ -392,6 +394,7 @@ async function update({ request, env, authUser, officeId, params }) {
   const fields = [];
   const binds = [];
 
+  if (b.case_id || b.client_id) { const refErr = await refsError(env, officeId, { clientId: b.client_id || null, caseId: b.case_id || null }); if (refErr) return fail(env, refErr, 400); }
   if (b.expense_date !== undefined)       { fields.push('expense_date = ?'); binds.push(b.expense_date); }
   if (b.description !== undefined)        { fields.push('description = ?'); binds.push(b.description); }
   if (b.account_id !== undefined)         { fields.push('account_id = ?'); binds.push(b.account_id || null); }

@@ -42,7 +42,7 @@ export async function render(host) {
       [fees, payments, stats, clients, cases] = await Promise.all([
         apiJson(`/api/fees${query}`),
         apiJson('/api/payments'),
-        apiJson('/api/payments/stats'),
+        apiJson(`/api/payments/stats?from=${monthStartISO()}&to=${monthEndISO()}`),
         getClients().length ? Promise.resolve(getClients()) : apiJson('/api/clients'),
         getCases().length ? Promise.resolve(getCases()) : apiJson('/api/cases'),
       ]);

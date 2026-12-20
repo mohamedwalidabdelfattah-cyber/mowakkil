@@ -1,0 +1,207 @@
+// tests/finance-integrity.test.js
+// مراجعة 2026-12-20: عزل المكاتب في الإضافة + سلامة أرقام الفلوس (البنود 1 لـ 6 في docs/AUDIT-2026-12-20.md)
+import { describe, it, expect, beforeEach } from 'vitest';
+import { env, SELF } from './setup.js';
+
+const SETUP_KEY = 'test-setup-key';
+const TODAY = new Date().toISOString().slice(0, 10);
+const MONTH = TODAY.slice(0, 7);
+
+async function login(email) {
+  const r = await SELF.fetch('https://x/api/auth/login', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password: 'password123' }),
+  });
+  return (await r.json()).token;
+}
+
+async function officeA() {
+  const r = await SELF.fetch('https://x/api/auth/setup', {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-setup-key': SETUP_KEY },
+    body: JSON.stringify({ office_name: 'A', email: 'a@a.com', password: 'password123' }),
+  });
+  const d = await r.json();
+  await env.DB.prepare(`INSERT OR REPLACE INTO subscriptions (office_id, plan, status) VALUES (?, 'pro', 'active')`).bind(d.office_id).run();
+  return { office_id: d.office_id, token: await login('a@a.com') };
+}
+
+async function officeB() {
+  await env.DB.prepare(`INSERT INTO offices (name, status) VALUES ('B', 'active')`).run();
+  const off = await env.DB.prepare(`SELECT id FROM offices WHERE name='B'`).first();
+  const { hashPassword } = await import('../worker/lib/crypto.js');
+  const { hash, salt } = await hashPassword('password123');
+  await env.DB.prepare(`INSERT INTO users (office_id, email, password_hash, salt, role) VALUES (?,?,?,?,?)`)
+    .bind(off.id, 'b@b.com', hash, salt, 'admin').run();
+  await env.DB.prepare(`INSERT OR REPLACE INTO subscriptions (office_id, plan, status) VALUES (?, 'pro', 'active')`).bind(off.id).run();
+  return { office_id: off.id, token: await login('b@b.com') };
+}
+
+function api(token) {
+  return async (method, path, body) => {
+    const r = await SELF.fetch('https://x' + path, {
+      method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    let data = null;
+    try { data = await r.json(); } catch {}
+    return { status: r.status, data };
+  };
+}
+
+async function seedClientCase(call, name = 'موكل أ') {
+  const c = await call('POST', '/api/clients', { name, phone: '01011112222' });
+  const clientId = c.data.id ?? c.data.client_id;
+  const k = await call('POST', '/api/cases', { client_id: clientId, case_number: '1/2026', court: 'محكمة', type: 'مدني' });
+  const caseId = k.data.id ?? k.data.case_id;
+  return { clientId, caseId };
+}
+
+beforeEach(() => {
+  env.SETUP_KEY = SETUP_KEY;
+  env.JWT_SECRET = 'test-jwt-secret';
+});
+
+describe('cross-office references on create', () => {
+  it('office B cannot attach fees/payments/expenses/tasks/invoices to office A records', async () => {
+    const a = await officeA();
+    const A = api(a.token);
+    const { clientId, caseId } = await seedClientCase(A);
+    expect(clientId).toBeTruthy();
+    expect(caseId).toBeTruthy();
+
+    const b = await officeB();
+    const B = api(b.token);
+
+    const tries = [
+      ['POST', '/api/fees', { client_id: clientId, case_id: caseId, amount_due: 777 }],
+      ['POST', '/api/fees', { client_id: clientId, amount_due: 777 }],
+      ['POST', '/api/payments', { client_id: clientId, amount: 100, payment_date: TODAY }],
+      ['POST', '/api/expenses', { description: 'x', amount: 50, expense_date: TODAY, case_id: caseId }],
+      ['POST', '/api/tasks', { title: 'x', case_id: caseId }],
+      ['POST', '/api/invoices', { client_id: clientId, issue_date: TODAY, lines: [{ description: 'x', amount: 100 }] }],
+    ];
+    for (const [m, p, body] of tries) {
+      const r = await B(m, p, body);
+      expect([400, 403, 404], `${p} ${JSON.stringify(body)}`).toContain(r.status);
+    }
+
+    // ولا حاجة من بيانات A ظهرت عند B
+    for (const p of ['/api/fees', '/api/payments', '/api/tasks', '/api/invoices', '/api/notifications']) {
+      const r = await B('GET', p);
+      expect(JSON.stringify(r.data || '')).not.toContain('موكل أ');
+    }
+  });
+
+  it('a case of another client in the same office is refused', async () => {
+    const a = await officeA();
+    const A = api(a.token);
+    const one = await seedClientCase(A, 'الأول');
+    const two = await A('POST', '/api/clients', { name: 'التاني' });
+    const r = await A('POST', '/api/fees', { client_id: two.data.id ?? two.data.client_id, case_id: one.caseId, amount_due: 100 });
+    expect(r.status).toBe(400);
+  });
+
+  it('same-office references still work', async () => {
+    const a = await officeA();
+    const A = api(a.token);
+    const { clientId, caseId } = await seedClientCase(A);
+    expect((await A('POST', '/api/fees', { client_id: clientId, case_id: caseId, amount_due: 1000 })).status).toBe(201);
+    expect((await A('POST', '/api/tasks', { title: 'مذكرة', case_id: caseId })).status).toBe(201);
+  });
+});
+
+describe('money integrity', () => {
+  it('fee created with amount_paid gets a real payment and receipt (not a bare number)', async () => {
+    const a = await officeA();
+    const A = api(a.token);
+    const { clientId, caseId } = await seedClientCase(A);
+    const f = await A('POST', '/api/fees', { client_id: clientId, case_id: caseId, amount_due: 5000, amount_paid: 2000 });
+    expect(f.status).toBe(201);
+    const fee = await env.DB.prepare('SELECT amount_paid, status FROM fees WHERE id = ?').bind(f.data.id).first();
+    const pays = await env.DB.prepare('SELECT amount, receipt_number FROM payments WHERE fee_id = ?').bind(f.data.id).all();
+    expect(pays.results.length).toBe(1);
+    expect(pays.results[0].amount).toBe(2000);
+    expect(pays.results[0].receipt_number).toBeTruthy();
+    expect(fee.amount_paid).toBe(2000);
+    expect(fee.status).toBe('مدفوع جزئياً');
+  });
+
+  it('refuses paying more than what is left on a fee, and paying a fully paid fee', async () => {
+    const a = await officeA();
+    const A = api(a.token);
+    const { clientId } = await seedClientCase(A);
+    const f = await A('POST', '/api/fees', { client_id: clientId, amount_due: 10000 });
+    expect((await A('POST', '/api/payments', { fee_id: f.data.id, amount: 50000, payment_date: TODAY })).status).toBe(400);
+    expect((await A('POST', '/api/payments', { fee_id: f.data.id, amount: 10000, payment_date: TODAY })).status).toBe(201);
+    expect((await A('POST', '/api/payments', { fee_id: f.data.id, amount: 1, payment_date: TODAY })).status).toBe(400);
+    const fee = await env.DB.prepare('SELECT amount_paid FROM fees WHERE id = ?').bind(f.data.id).first();
+    expect(fee.amount_paid).toBe(10000);
+  });
+
+  it('refuses payments on draft or fully paid invoices, and over the invoice remainder', async () => {
+    const a = await officeA();
+    const A = api(a.token);
+    const { clientId } = await seedClientCase(A);
+    const inv = await A('POST', '/api/invoices', { client_id: clientId, issue_date: TODAY, lines: [{ description: 'أتعاب', amount: 1000 }] });
+    expect(inv.status).toBe(201);
+    const id = inv.data.id;
+    await env.DB.prepare(`UPDATE invoices SET status = 'مسودة' WHERE id = ?`).bind(id).run();
+    expect((await A('POST', '/api/payments', { invoice_id: id, amount: 100, payment_date: TODAY })).status).toBe(400);
+
+    await env.DB.prepare(`UPDATE invoices SET status = 'مرسلة' WHERE id = ?`).bind(id).run();
+    const total = (await env.DB.prepare('SELECT total FROM invoices WHERE id = ?').bind(id).first()).total;
+    expect((await A('POST', '/api/payments', { invoice_id: id, amount: total + 500, payment_date: TODAY })).status).toBe(400);
+    expect((await A('POST', '/api/payments', { invoice_id: id, amount: total, payment_date: TODAY })).status).toBe(201);
+    expect((await A('POST', '/api/payments', { invoice_id: id, amount: 10, payment_date: TODAY })).status).toBe(400);
+  });
+
+  it('refuses impossible payment dates and payments attached to nothing', async () => {
+    const a = await officeA();
+    const A = api(a.token);
+    const { clientId } = await seedClientCase(A);
+    expect((await A('POST', '/api/payments', { client_id: clientId, amount: 100, payment_date: 'not-a-date' })).status).toBe(400);
+    expect((await A('POST', '/api/payments', { client_id: clientId, amount: 100, payment_date: '2026-02-30' })).status).toBe(400);
+    expect((await A('POST', '/api/payments', { amount: 100, payment_date: TODAY })).status).toBe(400);
+    expect((await A('POST', '/api/payments', { client_id: clientId, amount: 100, payment_date: TODAY })).status).toBe(201);
+  });
+
+  it('receipt numbers are never reused after a receipt is deleted', async () => {
+    const a = await officeA();
+    const A = api(a.token);
+    const { clientId } = await seedClientCase(A);
+    const nums = [];
+    for (let i = 0; i < 3; i++) {
+      const r = await A('POST', '/api/payments', { client_id: clientId, amount: 100, payment_date: TODAY });
+      expect(r.status).toBe(201);
+      nums.push(r.data.receipt_number ?? (await env.DB.prepare('SELECT receipt_number FROM payments WHERE id = ?').bind(r.data.id).first()).receipt_number);
+    }
+    const last = await env.DB.prepare('SELECT id FROM payments WHERE receipt_number = ?').bind(nums[2]).first();
+    expect((await A('DELETE', `/api/payments/${last.id}`)).status).toBe(200);
+    const again = await A('POST', '/api/payments', { client_id: clientId, amount: 100, payment_date: TODAY });
+    const n4 = again.data.receipt_number ?? (await env.DB.prepare('SELECT receipt_number FROM payments WHERE id = ?').bind(again.data.id).first()).receipt_number;
+    expect(nums).not.toContain(n4);
+    expect(new Set(nums).size).toBe(3);
+  });
+
+  it('monthly report counts actual payments by payment date and includes office expenses', async () => {
+    const a = await officeA();
+    const A = api(a.token);
+    const { clientId } = await seedClientCase(A);
+    // أتعاب ميعادها الشهر الجاي بس اتدفع منها النهارده
+    const f = await A('POST', '/api/fees', { client_id: clientId, amount_due: 5000, due_date: '2099-01-01' });
+    expect((await A('POST', '/api/payments', { fee_id: f.data.id, amount: 1500, payment_date: TODAY })).status).toBe(201);
+    const e = await A('POST', '/api/expenses', { description: 'إيجار', amount: 400, expense_date: TODAY });
+    expect(e.status).toBe(201);
+
+    const rep = await A('GET', `/api/reports/monthly?month=${MONTH}`);
+    expect(rep.status).toBe(200);
+    expect(rep.data.fees_paid).toBe(1500);
+    expect(rep.data.salaries + rep.data.expenses).toBe(400);
+    expect(rep.data.net).toBe(1100);
+
+    const cash = await A('GET', `/api/fees/cash-summary?from=${MONTH}-01&to=${MONTH}-31`);
+    expect(cash.data.collected).toBe(rep.data.fees_paid);
+    const st = await A('GET', `/api/payments/stats?from=${MONTH}-01&to=${MONTH}-31`);
+    expect(st.data.totals.total_collected).toBe(rep.data.fees_paid);
+  });
+});

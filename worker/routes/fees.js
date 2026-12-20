@@ -6,6 +6,7 @@ import { toInt, safeJson } from '../lib/validation.js';
 import { autoEntryFeeCreated, recordPayment, deleteEntriesFor, REF, syncInvoiceEntry, recalcFee } from '../services/accounting.js';
 import { requireFeature } from '../middleware/feature-gate.js';
 import { cashSummary } from '../services/client-statement.js';
+import { refsError } from '../lib/ownership.js';
 
 export const routes = [
   { method: 'GET',    path: '/api/fees/cash-summary', handler: cashSummaryRoute },
@@ -62,6 +63,10 @@ async function create({ request, env, authUser, officeId }) {
 
   const b = await safeJson(request);
   if (!b || !(Number(b.amount_due) > 0)) return fail(env, 'اكتب المبلغ', 400);
+  const refErr = await refsError(env, officeId, { clientId: b.client_id, caseId: b.case_id });
+  if (refErr) return fail(env, refErr, 400);
+  // «المدفوع» مبيتكتبش مباشرة: لو اتبعت مبلغ مدفوع بيتسجل دفعة حقيقية بإيصال (تحت)
+  const paidNow = Math.min(Number(b.amount_paid) || 0, Number(b.amount_due));
 
   const r = await env.DB.prepare(
     `INSERT INTO fees (office_id, case_id, client_id, amount_due, amount_paid, due_date, notes)
@@ -71,7 +76,7 @@ async function create({ request, env, authUser, officeId }) {
     b.case_id ?? null,
     b.client_id ?? null,
     b.amount_due,
-    b.amount_paid ?? 0,
+    0,
     b.due_date ?? null,
     b.notes ?? null
   ).run();
@@ -87,6 +92,13 @@ async function create({ request, env, authUser, officeId }) {
     });
   } catch (e) {
     console.error('auto journal entry failed:', e.message);
+  }
+
+  if (paidNow > 0.009) {
+    try {
+      await recordPayment(env, { officeId, userId: authUser.user_id, amount: paidNow, method: b.method || 'نقدي',
+        date: b.payment_date || new Date().toISOString().slice(0, 10), feeId: r.meta.last_row_id });
+    } catch (e) { console.error('fee upfront payment failed:', e.message); }
   }
 
   await audit(env, {

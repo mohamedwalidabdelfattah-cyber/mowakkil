@@ -45,7 +45,7 @@ export async function render(host) {
           ['الأتعاب المستحقة', d.fees_due, 'money'],
           ['الأتعاب المتحصّلة', d.fees_paid, 'money'],
           ['إجمالي المرتبات', d.salaries, 'money'],
-          ['مصاريف الجلسات', d.expenses, 'money'],
+          ['المصاريف (المكتب والجلسات والمهام)', d.expenses, 'money'],
           ['الصافي', d.net, 'money'],
         ],
       }],
@@ -104,7 +104,7 @@ async function load(host) {
           <span style="font-weight:700;color:var(--danger)">${fmtMoney(d.salaries)} ${cur()}</span>
         </div>
         <div class="report-row">
-          <span>مصاريف الجلسات</span>
+          <span>المصاريف (المكتب والجلسات والمهام)</span>
           <span style="font-weight:700;color:var(--danger)">${fmtMoney(d.expenses)} ${cur()}</span>
         </div>
         <div class="report-row total" style="border-top:2px solid var(--primary);margin-top:8px;padding-top:12px">

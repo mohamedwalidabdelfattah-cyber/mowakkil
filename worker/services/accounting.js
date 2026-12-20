@@ -1,3 +1,4 @@
+import { refsError } from '../lib/ownership.js';
 // worker/services/accounting.js
 import { assertOpen } from '../lib/period-lock.js';
 // خدمة محاسبية كاملة — دفتر اليومية + التقارير
@@ -11,6 +12,34 @@ export async function nextSeq(env, table, column, officeId, prefix) {
     `SELECT MAX(CAST(substr(${column}, ?) AS INTEGER)) AS m FROM ${table} WHERE office_id = ? AND ${column} LIKE ?`
   ).bind(prefix.length + 1, officeId, prefix + '%').first();
   return (Number(row?.m) || 0) + 1;
+}
+
+// رقم الإيصال: عدّاد محفوظ لكل مكتب (accounting_settings) مبيرجعش لورا حتى لو إيصال اتحذف،
+// وفي خطوة واحدة (UPSERT … RETURNING) فدفعتين في نفس اللحظة ميخدوش نفس الرقم.
+// أقل رقم = أكبر رقم موجود في الدفعات + 1 (علشان المكاتب اللي عندها إيصالات من قبل العدّاد).
+export async function nextReceiptSeq(env, officeId, prefix) {
+  const floor = await nextSeq(env, 'payments', 'receipt_number', officeId, prefix);
+  try {
+    const row = await env.DB.prepare(
+      `INSERT INTO accounting_settings (office_id, setting_key, setting_value) VALUES (?, ?, ?)
+       ON CONFLICT(office_id, setting_key) DO UPDATE SET
+         setting_value = CAST(MAX(CAST(setting_value AS INTEGER) + 1, ?) AS TEXT), updated_at = datetime('now')
+       RETURNING setting_value`
+    ).bind(officeId, 'receipt_seq:' + prefix, String(floor), floor).first();
+    const n = Number(row?.setting_value);
+    if (n >= floor) return n;
+  } catch (e) {
+    console.error('receipt counter failed:', e.message);
+  }
+  return floor;
+}
+
+const round2 = n => Math.round((Number(n) || 0) * 100) / 100;
+const fmtNum = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+function isRealDate(day) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const d = new Date(day + 'T00:00:00Z');
+  return !isNaN(d) && d.toISOString().slice(0, 10) === day;
 }
 
 export async function generateEntryNumber(env, officeId) {
@@ -357,7 +386,8 @@ export async function recalcInvoice(env, officeId, invoiceId) {
 // تسجيل دفعة حقيقية (المكان الوحيد اللي بيسجّل فلوس داخلة)
 //   بيستخدمه: شاشة الدفعات، تحصيل الفاتورة، "مدفوع" في الأتعاب، وتصليح البيانات القديمة
 // ============================================================
-export async function recordPayment(env, { officeId, userId = null, amount, method = 'نقدي', date, feeId = null, invoiceId = null, clientId = null, caseId = null, notes = null }) {
+// strict=false بس لتصليح البيانات القديمة (finance-repair): من غير فحص المتبقي وحالة الفاتورة
+export async function recordPayment(env, { officeId, userId = null, amount, method = 'نقدي', date, feeId = null, invoiceId = null, clientId = null, caseId = null, notes = null, strict = true }) {
   amount = Math.round(Number(amount) * 100) / 100;
   if (!(amount > 0)) throw new Error('اكتب مبلغ صحيح');
   let fee = null, inv = null;
@@ -370,10 +400,30 @@ export async function recordPayment(env, { officeId, userId = null, amount, meth
     fee = await env.DB.prepare('SELECT * FROM fees WHERE id = ? AND office_id = ?').bind(feeId, officeId).first();
     if (!fee) throw new Error('الأتعاب مش موجودة');
   }
+  // الموكل والقضية لازم يكونوا تبع المكتب ده (ومتطابقين)
+  if (clientId || caseId) {
+    const refErr = await refsError(env, officeId, { clientId, caseId, allowDeleted: true });
+    if (refErr) throw new Error(refErr);
+  }
+  if (strict) {
+    if (inv) {
+      if (inv.status === 'مسودة') throw new Error('الفاتورة لسه مسودة — ابعتها (غيّر حالتها لـ«مرسلة») الأول وبعدين سجّل الدفعة');
+      if (inv.status === 'ملغاة') throw new Error('الفاتورة دي ملغاة');
+      const left = round2((Number(inv.total) || 0) - (Number(inv.paid_amount) || 0));
+      if (left <= 0.009) throw new Error('الفاتورة دي مدفوعة بالكامل');
+      if (amount > left + 0.009) throw new Error(`المبلغ أكبر من المتبقي على الفاتورة (${fmtNum(left)}) — لو الموكل دافع زيادة سجّلها دفعة مقدمة على الموكل`);
+    }
+    if (fee && !inv) { // الفاتورة (فيها الضريبة) هي اللي بتحكم لو الدفعة عليها
+      const left = round2((Number(fee.amount_due) || 0) - (Number(fee.amount_paid) || 0));
+      if (left <= 0.009) throw new Error('الأتعاب دي مدفوعة بالكامل');
+      if (amount > left + 0.009) throw new Error(`المبلغ أكبر من المتبقي على الأتعاب (${fmtNum(left)}) — لو الموكل دافع زيادة سجّلها دفعة مقدمة على الموكل`);
+    }
+  }
   const day = String(date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+  if (!isRealDate(day)) throw new Error('تاريخ الدفعة غلط');
   await assertOpen(env, officeId, day);
   const rPrefix = `INV-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-`;
-  const receipt = rPrefix + String(await nextSeq(env, 'payments', 'receipt_number', officeId, rPrefix)).padStart(4, '0');
+  const receipt = rPrefix + String(await nextReceiptSeq(env, officeId, rPrefix)).padStart(4, '0');
   const client = clientId ?? inv?.client_id ?? fee?.client_id ?? null;
   const caseRef = caseId ?? inv?.case_id ?? fee?.case_id ?? null;
 

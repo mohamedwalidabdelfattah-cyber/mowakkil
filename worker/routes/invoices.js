@@ -8,6 +8,7 @@ import { toInt, safeJson, isStr } from '../lib/validation.js';
 import { syncInvoiceEntry, recordPayment } from '../services/accounting.js';
 import { requireFeature } from '../middleware/feature-gate.js';
 import { createNotification } from './notifications.js';
+import { refsError } from '../lib/ownership.js';
 
 export const routes = [
   { method: 'GET',    path: '/api/invoices',                    handler: list },
@@ -114,6 +115,7 @@ async function create({ request, env, authUser, officeId }) {
     if (!b.client_id) b.client_id = linkedFee.client_id;
     if (!b.case_id) b.case_id = linkedFee.case_id;
   }
+  { const refErr = await refsError(env, officeId, { clientId: b.client_id, caseId: b.case_id }); if (refErr) return fail(env, refErr, 400); }
 
   const subtotal = b.lines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
   const taxRate = Number(b.tax_rate) || 0;
@@ -214,6 +216,10 @@ async function update({ request, env, authUser, officeId, params }) {
   const fields = [];
   const binds = [];
 
+  if (b.client_id || b.case_id) {
+    const refErr = await refsError(env, officeId, { clientId: b.client_id || null, caseId: b.case_id || null });
+    if (refErr) return fail(env, refErr, 400);
+  }
   if (b.issue_date !== undefined)    { fields.push('issue_date = ?'); binds.push(b.issue_date); }
   if (b.due_date !== undefined)      { fields.push('due_date = ?'); binds.push(b.due_date); }
   if (b.client_id !== undefined)     { fields.push('client_id = ?'); binds.push(b.client_id || null); }

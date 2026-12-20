@@ -73,7 +73,7 @@ export async function repairOffice(env, officeId) {
      FROM fees f WHERE f.office_id = ?`, officeId)) {
     const diff = (Number(f.amount_paid) || 0) - (Number(f.real_paid) || 0);
     if (diff > 0.009) {
-      await recordPayment(env, { officeId, amount: diff, method: 'نقدي', date: f.due_date || String(f.created_at || '').slice(0, 10) || null,
+      await recordPayment(env, { officeId, strict: false, amount: diff, method: 'نقدي', date: f.due_date || String(f.created_at || '').slice(0, 10) || null,
         feeId: f.id, notes: 'تسوية تلقائية: مبلغ اتسجل مدفوع يدوياً قبل تحديث النظام' });
       report.fee_adjustments++;
     }
@@ -87,7 +87,7 @@ export async function repairOffice(env, officeId) {
      FROM invoices i WHERE i.office_id = ?`, officeId)) {
     const diff = (Number(inv.paid_amount) || 0) - (Number(inv.real_paid) || 0);
     if (diff > 0.009) {
-      await recordPayment(env, { officeId, amount: diff, method: 'نقدي', date: inv.issue_date,
+      await recordPayment(env, { officeId, strict: false, amount: diff, method: 'نقدي', date: inv.issue_date,
         invoiceId: inv.id, notes: 'تسوية تلقائية: الفاتورة اتعلّمت مدفوعة يدوياً قبل تحديث النظام' });
       report.invoice_adjustments++;
     }
