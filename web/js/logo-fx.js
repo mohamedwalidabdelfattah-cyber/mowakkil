@@ -12,7 +12,7 @@
   ];
   const html = `<div class="mkfx" aria-hidden="true">
     <i class="mkfx-rays"></i><i class="mkfx-halo"></i>
-    <i class="mkfx-orbit o1"><b></b></i><i class="mkfx-orbit o2"><b></b></i>
+    <i class="mkfx-orbit o1"><b><u></u></b></i><i class="mkfx-orbit o2"><b><u></u></b></i>
     <div class="mkfx-body">
       <div class="mkfx-emblem">
         <img src="/assets/logos/fx-emblem.webp" alt="" width="720" height="389" decoding="async">
@@ -66,10 +66,14 @@
     }
   }
   mount();
-  let queued = false;
-  new MutationObserver(() => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => { queued = false; mount(); });
+  // التاب في الخلفية: نوقف كل الحركة
+  const vis = () => document.documentElement.classList.toggle('mk-hidden', document.hidden);
+  document.addEventListener('visibilitychange', vis); vis();
+  // بنركّب اللوجو/اللمعة بس لما تتضاف عناصر جديدة (مش مع كل تغيير نص أو تحديث رقم)، ومرة واحدة لكل دفعة تغييرات
+  let queued = 0;
+  const isOurs = n => n.nodeType !== 1 || n.classList.contains('mkfx') || n.classList.contains('mksheen');
+  new MutationObserver(records => {
+    if (queued || !records.some(r => [...r.addedNodes].some(n => !isOurs(n)))) return;
+    queued = setTimeout(() => { queued = 0; mount(); }, 60);
   }).observe(document.getElementById('view-host') || document.body, { childList: true, subtree: true });
 })();

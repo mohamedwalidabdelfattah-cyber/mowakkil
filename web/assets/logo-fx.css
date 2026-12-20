@@ -1,13 +1,19 @@
 /* لوجو مُوكِّل المتحرك (js/logo-fx.js) */
-.mkfx{--w:300px;position:relative;width:var(--w);aspect-ratio:720/596;flex:none;pointer-events:none;isolation:isolate;direction:ltr}
+/* contain:layout = اللوجو جزيرة مستقلة: حركته متخليش المتصفح يعيد حساب الصفحة حواليه كل فريم (مبيقصّش أي حاجة من الشكل) */
+.mkfx{--w:300px;position:relative;width:var(--w);aspect-ratio:720/596;flex:none;pointer-events:none;isolation:isolate;direction:ltr;contain:layout}
 .mkfx>i{position:absolute;display:block}
 .mkfx-rays{inset:-22% -10%;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(243,186,94,.22) 0 5deg,transparent 5deg 18deg);-webkit-mask-image:radial-gradient(closest-side,#000 25%,transparent 78%);mask-image:radial-gradient(closest-side,#000 25%,transparent 78%);animation:mkfx-spin 40s linear infinite;z-index:-2}
 .mkfx-halo{inset:4% 6% 18%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,182,72,.55),rgba(255,186,60,.16) 55%,transparent);animation:mkfx-breathe 3.6s ease-in-out infinite;z-index:-2}
 .mkfx-orbit{left:-4%;right:-4%;top:20%;height:40%;z-index:-1;animation:mkfx-tilt-a 9s ease-in-out infinite alternate}
 .mkfx-orbit.o2{animation-name:mkfx-tilt-b;animation-duration:11s;left:2%;right:2%}
 .mkfx-orbit::before{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid rgba(243,186,94,.38)}
-.mkfx-orbit b{position:absolute;inset:0;animation:mkfx-run 6s linear infinite;offset-path:ellipse(50% 50% at 50% 50%);width:7px;height:7px;inset:auto;border-radius:50%;background:#FAEBD4;box-shadow:0 0 10px 3px rgba(255,181,70,.85)}
-.mkfx-orbit.o2 b{animation-duration:8s;animation-direction:reverse;width:5px;height:5px}
+/* النقطة اللي بتلف على المدار: حركتين transform (أفقي ورأسي بفرق ربع لفة) بدل offset-path اللي كان بيشغّل المعالج كل فريم */
+.mkfx-orbit b{position:absolute;inset:0;animation:mkfx-ox 3s ease-in-out -1.5s infinite alternate}
+.mkfx-orbit u{position:absolute;left:50%;top:0;width:7px;height:100%;margin-left:-3.5px;animation:mkfx-oy 3s ease-in-out infinite alternate}
+.mkfx-orbit u::after{content:"";position:absolute;left:0;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#FAEBD4;box-shadow:0 0 10px 3px rgba(255,181,70,.85)}
+.mkfx-orbit.o2 b{animation-duration:4s;animation-delay:-2s}
+.mkfx-orbit.o2 u{animation-duration:4s;animation-delay:-4s}
+.mkfx-orbit.o2 u::after{width:5px;height:5px;margin:-2.5px 0 0 1px}
 .mkfx-body{position:absolute;inset:0;animation:mkfx-float 5.5s ease-in-out infinite;transform-style:preserve-3d}
 .mkfx-emblem,.mkfx-word{position:relative}
 .mkfx-emblem{animation:mkfx-in 1s cubic-bezier(.2,1.3,.35,1) both}
@@ -24,7 +30,8 @@
 @keyframes mkfx-breathe{0%,100%{opacity:.6;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}
 @keyframes mkfx-tilt-a{from{transform:rotate(-16deg)}to{transform:rotate(-6deg)}}
 @keyframes mkfx-tilt-b{from{transform:rotate(18deg)}to{transform:rotate(7deg)}}
-@keyframes mkfx-run{from{offset-distance:0%}to{offset-distance:100%}}
+@keyframes mkfx-ox{from{transform:translateX(-50%)}to{transform:translateX(50%)}}
+@keyframes mkfx-oy{from{transform:translateY(-50%)}to{transform:translateY(50%)}}
 @keyframes mkfx-float{0%,100%{transform:perspective(700px) translateY(0) rotateY(-9deg)}50%{transform:perspective(700px) translateY(-7px) rotateY(9deg)}}
 @keyframes mkfx-in{from{opacity:0;transform:scale(.55) rotate(-8deg)}to{opacity:1;transform:none}}
 @keyframes mkfx-up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
@@ -32,7 +39,6 @@
 @keyframes mkfx-node{0%,55%,100%{opacity:0;transform:scale(.4)}25%{opacity:1;transform:scale(1.5)}}
 @keyframes mkfx-spark{0%,70%,100%{opacity:0;transform:scale(0) rotate(0)}82%{opacity:1;transform:scale(1) rotate(45deg)}}
 
-@supports not (offset-path:ellipse(50% 50% at 50% 50%)){.mkfx-orbit b{display:none}}
 
 /* أماكنه */
 body .welcome-hero>.mkfx{--w:270px;position:absolute;left:36px;top:50%;margin:-112px 0 0}
@@ -110,8 +116,8 @@ html body .welcome-label{color:#F0B548!important;opacity:1!important;font-weight
 @keyframes mksheen{0%{transform:translateX(-110%)}42%,100%{transform:translateX(330%)}}
 .mksheen.off>i{animation-play-state:paused}
 /* ===== التحية بتدرج اللوجو وحركة هادية ===== */
-html body .welcome-label{display:inline-block;font-size:21px!important;font-weight:800!important;background:linear-gradient(100deg,#D48C12 0%,#F2B441 22%,#FFE8AE 38%,#F2B441 54%,#C27A08 72%,#D48C12 100%)!important;background-size:220% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;animation:mk-greet 6s linear infinite}
-@keyframes mk-greet{from{background-position:220% 0}to{background-position:0 0}}
+html body .welcome-label{display:inline-block;font-size:21px!important;font-weight:800!important;background:linear-gradient(100deg,#D48C12 0%,#F2B441 22%,#FFE8AE 38%,#F2B441 54%,#C27A08 72%,#D48C12 100%)!important;background-size:220% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}
+/* كانت عليها حركة background-position بتتعاد كل فريم، لكن الـ !important اللي فوق كان مثبّت التدرج فمكانتش بتبان أصلاً: اتشالت والشكل زي ما هو */
 /* ===== الأزرار السريعة: كحلي الهوية وأيقونة ذهبية ===== */
 html body .quick-actions{background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
 html body .quick-actions .quick-action-btn{background:linear-gradient(135deg,#101C52,#22388A 60%,#3550B8)!important;border:1px solid rgba(242,180,65,.55)!important;box-shadow:0 14px 24px -16px rgba(16,30,90,.8)!important;color:#fff!important}
@@ -130,13 +136,15 @@ html body .chat-avatar>.mkfx{--w:108px}
 html body .chat-send-btn{background:linear-gradient(135deg,#F2B441,#D48C12 55%,#AD6D06)!important;color:#111B4A!important}
 /* الأزرار الأساسية بكحلي الهوية */
 html body :is(#view-host,.signup-card,.modal) .btn-primary{background:linear-gradient(135deg,#132350,#2A44A6)!important;color:#fff!important}
-@media (prefers-reduced-motion:reduce){.mksheen{display:none!important}html body .welcome-label{animation:none}}
+@media (prefers-reduced-motion:reduce){.mksheen{display:none!important}}
 html body .chat-header .chat-avatar{border:0!important}
 html body #view-host .tab-btn:is(.primary,.active){background:linear-gradient(135deg,#132350,#2A44A6)!important;color:#fff!important;-webkit-text-fill-color:#fff}
 html body #view-host .tab-btn:is(.primary,.active) *{color:#fff!important;stroke:#fff}
 /* وقت السكرول كل الحركة الإضافية بتقف */
 html.mk-scrolling .mksheen{visibility:hidden}
-html.mk-scrolling .mksheen>i,html.mk-scrolling .welcome-label{animation-play-state:paused!important}
+html.mk-scrolling .mksheen>i{animation-play-state:paused!important}
+/* التاب مخفي: كل حركة اللوجو واللمعة واقفة */
+html.mk-hidden :is(.mkfx,.mksheen) *{animation-play-state:paused!important}
 @media (max-width:480px){
   html body .chat-header{gap:8px!important;padding:12px 10px!important}
   html body .chat-header .chat-title{font-size:15px!important;line-height:1.5}
