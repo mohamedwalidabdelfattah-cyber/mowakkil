@@ -351,8 +351,14 @@ export async function recalcFee(env, officeId, feeId) {
   if (!feeId) return;
   const fee = await env.DB.prepare('SELECT amount_due FROM fees WHERE id = ? AND office_id = ?').bind(feeId, officeId).first();
   if (!fee) return;
-  const t = await env.DB.prepare('SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE fee_id = ? AND office_id = ?').bind(feeId, officeId).first();
-  const paid = Number(t?.total) || 0;
+  // الدفعة على فاتورة فيها ضريبة: نصيب الضريبة (بالنسبة) مش أتعاب، فمبيتحسبش «مدفوع» على الأتعاب
+  const t = await env.DB.prepare(
+    `SELECT COALESCE(SUM(CASE WHEN p.invoice_id IS NOT NULL AND i.total > 0 AND COALESCE(i.tax_amount, 0) > 0
+                              THEN p.amount * (i.total - i.tax_amount) / i.total ELSE p.amount END), 0) AS total
+     FROM payments p LEFT JOIN invoices i ON i.id = p.invoice_id AND i.office_id = p.office_id
+     WHERE p.fee_id = ? AND p.office_id = ?`
+  ).bind(feeId, officeId).first();
+  const paid = round2(t?.total);
   const status = paid >= (fee.amount_due || 0) && paid > 0 ? 'مدفوع بالكامل' : paid > 0 ? 'مدفوع جزئياً' : 'مستحق';
   await env.DB.prepare('UPDATE fees SET amount_paid = ?, status = ? WHERE id = ? AND office_id = ?').bind(paid, status, feeId, officeId).run();
 }
@@ -364,15 +370,32 @@ export async function recalcInvoicesForFee(env, officeId, feeId) {
   for (const r of results || []) await recalcInvoice(env, officeId, r.id);
 }
 
+// المدفوع على الفاتورة = الدفعات عليها مباشرة
+//  + (لو مربوطة بأتعاب) نصيبها من الدفعات اللي على الأتعاب من غير فاتورة،
+//    بتتوزع على فواتير نفس الأتعاب بالترتيب (الأقدم الأول) — علشان نفس الفلوس متتحسبش على فاتورتين
+async function invoicePaid(env, officeId, invoiceId, inv) {
+  const direct = async (id) => Number((await env.DB.prepare(
+    'SELECT COALESCE(SUM(amount), 0) AS t FROM payments WHERE office_id = ? AND invoice_id = ?').bind(officeId, id).first())?.t) || 0;
+  if (!inv.fee_id) return round2(Math.min(await direct(invoiceId), Number(inv.total) || 0));
+  let pool = Number((await env.DB.prepare(
+    'SELECT COALESCE(SUM(amount), 0) AS t FROM payments WHERE office_id = ? AND fee_id = ? AND invoice_id IS NULL').bind(officeId, inv.fee_id).first())?.t) || 0;
+  const { results } = await env.DB.prepare(
+    `SELECT id, total FROM invoices WHERE office_id = ? AND fee_id = ? AND status != 'ملغاة' ORDER BY id`).bind(officeId, inv.fee_id).all();
+  for (const row of results || []) {
+    const own = await direct(row.id);
+    const need = Math.max((Number(row.total) || 0) - own, 0);
+    const share = Math.min(pool, need);
+    pool -= share;
+    if (row.id === invoiceId) return round2(Math.min(own + share, Number(row.total) || 0));
+  }
+  return round2(Math.min(await direct(invoiceId), Number(inv.total) || 0));
+}
+
 export async function recalcInvoice(env, officeId, invoiceId) {
   if (!invoiceId) return;
   const inv = await env.DB.prepare('SELECT total, status, due_date, fee_id FROM invoices WHERE id = ? AND office_id = ?').bind(invoiceId, officeId).first();
   if (!inv) return;
-  // الفاتورة المربوطة بأتعاب: أي دفعة على الأتعاب (حتى قبل الفاتورة) بتتحسب منها
-  const t = await env.DB.prepare(
-    'SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE office_id = ? AND (invoice_id = ? OR (? IS NOT NULL AND fee_id = ?))'
-  ).bind(officeId, invoiceId, inv.fee_id, inv.fee_id).first();
-  const paid = Math.min(Number(t?.total) || 0, Number(inv.total) || 0);
+  const paid = await invoicePaid(env, officeId, invoiceId, inv);
   let status = inv.status;
   if (inv.status !== 'ملغاة') {
     if (paid > 0 && paid + 0.01 >= (inv.total || 0)) status = 'مدفوعة';
@@ -451,7 +474,20 @@ export async function editPayment(env, officeId, payment, changes, userId = null
   const amount = changes.amount !== undefined ? Math.round(Number(changes.amount) * 100) / 100 : Number(payment.amount);
   if (!(amount > 0)) throw new Error('اكتب مبلغ صحيح');
   const day = changes.payment_date ? String(changes.payment_date).slice(0, 10) : String(payment.payment_date).slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('تاريخ غلط');
+  if (!isRealDate(day)) throw new Error('تاريخ غلط');
+  // الزيادة في المبلغ لازم تبقى في حدود المتبقي (زي الدفعة الجديدة)
+  const extra = round2(amount - (Number(payment.amount) || 0));
+  if (extra > 0.009) {
+    if (payment.invoice_id) {
+      const inv = await env.DB.prepare('SELECT total, paid_amount FROM invoices WHERE id = ? AND office_id = ?').bind(payment.invoice_id, officeId).first();
+      const left = round2((Number(inv?.total) || 0) - (Number(inv?.paid_amount) || 0));
+      if (inv && extra > left + 0.009) throw new Error(`الزيادة أكبر من المتبقي على الفاتورة (${fmtNum(Math.max(left, 0))})`);
+    } else if (payment.fee_id) {
+      const fee = await env.DB.prepare('SELECT amount_due, amount_paid FROM fees WHERE id = ? AND office_id = ?').bind(payment.fee_id, officeId).first();
+      const left = round2((Number(fee?.amount_due) || 0) - (Number(fee?.amount_paid) || 0));
+      if (fee && extra > left + 0.009) throw new Error(`الزيادة أكبر من المتبقي على الأتعاب (${fmtNum(Math.max(left, 0))})`);
+    }
+  }
   const method = changes.method !== undefined ? (String(changes.method || '').trim().slice(0, 50) || 'نقدي') : (payment.method || 'نقدي');
   const notes = changes.notes !== undefined ? (String(changes.notes || '').trim().slice(0, 1000) || null) : payment.notes;
   await assertOpen(env, officeId, payment.payment_date);

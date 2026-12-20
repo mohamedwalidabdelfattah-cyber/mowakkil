@@ -179,6 +179,7 @@ async function remove({ request, env, authUser, officeId, params }) {
   await audit(env, {
     office_id: officeId, user_id: authUser.user_id,
     action: 'delete', entity: 'payment', entity_id: id, request,
+    metadata: { amount: p.amount, payment_date: p.payment_date, method: p.method, receipt_number: p.receipt_number, fee_id: p.fee_id, invoice_id: p.invoice_id, client_id: p.client_id },
   });
 
   return ok(env, { deleted: true });

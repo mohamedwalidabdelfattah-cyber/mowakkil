@@ -194,7 +194,8 @@ async function create({ request, env, authUser, officeId, access }) {
   if (!amount || amount <= 0) return fail(env, 'اكتب مبلغ صحيح', 400);
 
   const tax = Number(b.tax_amount) || 0;
-  const total = amount + tax;
+  if (tax < 0) return fail(env, 'الضريبة مينفعش تبقى بالسالب', 400);
+  const total = Math.round((amount + tax) * 100) / 100;
   if (b.case_id && !b.client_id) {
     const c = await env.DB.prepare('SELECT client_id FROM cases WHERE id = ? AND office_id = ?').bind(b.case_id, officeId).first();
     if (c?.client_id) b.client_id = c.client_id;
@@ -395,12 +396,28 @@ async function update({ request, env, authUser, officeId, params }) {
   const binds = [];
 
   if (b.case_id || b.client_id) { const refErr = await refsError(env, officeId, { clientId: b.client_id || null, caseId: b.case_id || null }); if (refErr) return fail(env, refErr, 400); }
+  // المبلغ والضريبة لازم يبقوا منطقيين، والإجمالي = المبلغ + الضريبة (مبيتكتبش لوحده)
+  const newAmount = b.amount !== undefined ? Number(b.amount) : Number(existing.amount);
+  const newTax = b.tax_amount !== undefined ? (Number(b.tax_amount) || 0) : (Number(existing.tax_amount) || 0);
+  if (!(newAmount > 0)) return fail(env, 'اكتب مبلغ صحيح', 400);
+  if (newTax < 0) return fail(env, 'الضريبة مينفعش تبقى بالسالب', 400);
+  const newTotal = Math.round((newAmount + newTax) * 100) / 100;
+  // المصروف المدفوع من الأمانة: الزيادة لازم تبقى في حدود رصيد أمانة الموكل
+  if (existing.paid_from_trust && newTotal > (Number(existing.total_amount) || 0) + 0.009) {
+    const bal = await trustBalance(env, officeId, b.client_id || existing.client_id);
+    const room = bal + (Number(existing.total_amount) || 0);
+    if (newTotal > room + 0.009) return fail(env, `رصيد أمانة الموكل يكفي لحد ${Math.round(room * 100) / 100} بس`, 400);
+  }
+  if (b.account_id) {
+    const acc = await env.DB.prepare(`SELECT id FROM accounts WHERE id = ? AND office_id = ? AND category = 'expense'`).bind(b.account_id, officeId).first();
+    if (!acc) return fail(env, 'الحساب مش موجود أو مش من نوع مصروف', 400);
+  }
   if (b.expense_date !== undefined)       { fields.push('expense_date = ?'); binds.push(b.expense_date); }
   if (b.description !== undefined)        { fields.push('description = ?'); binds.push(b.description); }
   if (b.account_id !== undefined)         { fields.push('account_id = ?'); binds.push(b.account_id || null); }
-  if (b.amount !== undefined)             { fields.push('amount = ?'); binds.push(Number(b.amount)); }
-  if (b.tax_amount !== undefined)         { fields.push('tax_amount = ?'); binds.push(Number(b.tax_amount) || 0); }
-  if (b.total_amount !== undefined)       { fields.push('total_amount = ?'); binds.push(Number(b.total_amount)); }
+  if (b.amount !== undefined || b.tax_amount !== undefined || b.total_amount !== undefined) {
+    fields.push('amount = ?', 'tax_amount = ?', 'total_amount = ?'); binds.push(newAmount, newTax, newTotal);
+  }
   if (b.payment_method !== undefined)     { fields.push('payment_method = ?'); binds.push(b.payment_method); }
   if (b.vendor !== undefined)             { fields.push('vendor = ?'); binds.push(b.vendor); }
   if (b.case_id !== undefined)            { fields.push('case_id = ?'); binds.push(b.case_id || null); }

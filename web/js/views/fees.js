@@ -546,7 +546,7 @@ function attachFeeEvents(host, fees, onDone) {
 
   host.querySelectorAll('[data-del-fee]').forEach(b => b.addEventListener('click', async () => {
     const feeId = Number(b.dataset.delFee);
-    if (!confirm('⚠️ متأكد من حذف الأتعاب؟\n\nهيتم حذف كل المدفوعات والقيود المحاسبية المرتبطة بها. الإجراء ده لا يمكن التراجع عنه.')) return;
+    if (!confirm('⚠️ متأكد من حذف الأتعاب؟\n\nلو عليها دفعات لازم تحذفها الأول من سجل الدفعات. الإجراء ده لا يمكن التراجع عنه.')) return;
 
     try {
       await apiJson(`/api/fees/${feeId}`, { method: 'DELETE' });

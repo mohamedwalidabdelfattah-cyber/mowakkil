@@ -200,6 +200,18 @@ async function removeFee({ request, env, authUser, officeId, params }) {
   ).bind(id, officeId).first();
   if (!fee) return fail(env, 'الأتعاب مش موجودة', 404);
 
+  // فلوس اتقبضت مبتتمسحش مع الأتعاب: لازم الدفعات تتحذف (أو تترد) لوحدها الأول — وده بيعدّي على قفل الفترة
+  const paid = await env.DB.prepare(
+    `SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS total FROM payments WHERE fee_id = ? AND office_id = ?`
+  ).bind(id, officeId).first();
+  if (paid?.n) {
+    return fail(env, `الأتعاب دي عليها ${paid.n} دفعة بإجمالي ${Number(paid.total).toLocaleString('en-US')} — احذف الدفعات الأول من سجل الدفعات، وبعدين احذف الأتعاب`, 400);
+  }
+  try {
+    const fe = await env.DB.prepare(`SELECT entry_date FROM journal_entries WHERE reference_type = 'fee' AND reference_id = ? AND office_id = ? ORDER BY id LIMIT 1`).bind(id, officeId).first();
+    await assertOpen(env, officeId, fe?.entry_date || String(fee.created_at || '').slice(0, 10));
+  } catch (e) { return fail(env, e.message, 423); }
+
   try {
     const { results: payments } = await env.DB.prepare(
       `SELECT id FROM payments WHERE fee_id = ? AND office_id = ? AND invoice_id IS NULL`

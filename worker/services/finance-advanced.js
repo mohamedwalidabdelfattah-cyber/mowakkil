@@ -172,7 +172,11 @@ export async function payrollPreview(env, officeId, month) {
 
 export async function runPayroll(env, { officeId, userId, month, method = 'تحويل بنكي', date }) {
   if (!/^\d{4}-\d{2}$/.test(month || '')) throw new Error('اختار الشهر');
-  const day = String(date || `${month}-28`).slice(0, 10);
+  // التاريخ الافتراضي: النهارده لو الشهر ده، وآخر يوم في الشهر لو شهر فات (مش يوم 28 في المستقبل)
+  const nowDay = new Date().toISOString().slice(0, 10);
+  const lastDay = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
+  if (!date && month > nowDay.slice(0, 7)) throw new Error('مينفعش تصرف مرتبات شهر لسه مجاش');
+  const day = String(date || (month === nowDay.slice(0, 7) ? nowDay : lastDay)).slice(0, 10);
   await assertOpen(env, officeId, day);
   const acc = await one(env, `SELECT id, code FROM accounts WHERE office_id = ? AND code = '5101'`, officeId);
   let created = 0, total = 0;

@@ -34,7 +34,9 @@ export function openModal({ title, fields, submitText = 'حفظ', onSubmit, init
     backdrop.querySelector('.modal-cancel').addEventListener('click', () => close(null));
     backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(null); });
 
-    backdrop.querySelector('.modal-submit').addEventListener('click', async () => {
+    backdrop.querySelector('.modal-submit').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      if (btn.dataset.busy) return; // ضغطة مزدوجة: الطلب الأول لسه شغال
       const form = backdrop.querySelector('#modal-form');
       const data = {};
       for (const f of fields) {
@@ -49,11 +51,14 @@ export function openModal({ title, fields, submitText = 'حفظ', onSubmit, init
         }
         data[f.name] = val;
       }
+      btn.dataset.busy = '1'; btn.disabled = true;
       try {
         await onSubmit(data);
         close(data);
       } catch (e) {
         alert('خطأ: ' + e.message);
+      } finally {
+        delete btn.dataset.busy; btn.disabled = false;
       }
     });
 

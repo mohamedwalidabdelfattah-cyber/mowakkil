@@ -121,7 +121,7 @@ export async function cashSummary(env, officeId, from, to) {
      FROM payments WHERE office_id = ? AND payment_date BETWEEN ? AND ?`, officeId, from, to);
   const office = await one(
     `SELECT
-       (SELECT COALESCE(SUM(total_amount), 0) FROM expenses WHERE office_id = ?1 AND approval_status = 'approved' AND COALESCE(is_reimbursable, 0) = 0 AND expense_date BETWEEN ?2 AND ?3)
+       (SELECT COALESCE(SUM(total_amount), 0) FROM expenses WHERE office_id = ?1 AND approval_status = 'approved' AND COALESCE(is_reimbursable, 0) = 0 AND COALESCE(paid_from_trust, 0) = 0 AND expense_date BETWEEN ?2 AND ?3)
      + (SELECT COALESCE(SUM(se.amount), 0) FROM session_expenses se JOIN sessions s ON s.id = se.session_id JOIN cases c ON c.id = s.case_id
           WHERE c.office_id = ?1 AND se.billable = 0 AND substr(se.created_at, 1, 10) BETWEEN ?2 AND ?3)
      + (SELECT COALESCE(SUM(amount), 0) FROM task_expenses WHERE office_id = ?1 AND billable = 0 AND substr(created_at, 1, 10) BETWEEN ?2 AND ?3) AS total`,

@@ -10,6 +10,8 @@ import { requireFeature } from '../middleware/feature-gate.js';
 import { createNotification } from './notifications.js';
 import { refsError } from '../lib/ownership.js';
 
+const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
+
 export const routes = [
   { method: 'GET',    path: '/api/invoices',                    handler: list },
   { method: 'POST',   path: '/api/invoices',                    handler: create },
@@ -117,11 +119,16 @@ async function create({ request, env, authUser, officeId }) {
   }
   { const refErr = await refsError(env, officeId, { clientId: b.client_id, caseId: b.case_id }); if (refErr) return fail(env, refErr, 400); }
 
-  const subtotal = b.lines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+  // البند: المبلغ، أو الكمية × السعر — ومفيش أرقام سالبة
+  const lineAmount = (l) => Number(l.amount) || (Number(l.quantity || 1) * Number(l.rate || 0));
+  if (b.lines.some(l => lineAmount(l) < 0 || Number(l.quantity) < 0 || Number(l.rate) < 0)) return fail(env, 'مفيش بند بمبلغ أو كمية بالسالب', 400);
+  const subtotal = r2(b.lines.reduce((s, l) => s + (lineAmount(l) || 0), 0));
   const taxRate = Number(b.tax_rate) || 0;
-  const discount = Number(b.discount) || 0;
-  const taxAmount = (subtotal - discount) * (taxRate / 100);
-  const total = subtotal - discount + taxAmount;
+  const discount = r2(b.discount);
+  if (taxRate < 0 || taxRate > 100) return fail(env, 'نسبة الضريبة غلط', 400);
+  if (discount < 0 || discount > subtotal) return fail(env, 'الخصم لازم يكون بين صفر وإجمالي البنود', 400);
+  const taxAmount = r2((subtotal - discount) * (taxRate / 100));
+  const total = r2(subtotal - discount + taxAmount);
 
   const invoiceNumber = await generateInvoiceNumber(env, officeId);
 
@@ -152,7 +159,7 @@ async function create({ request, env, authUser, officeId }) {
   const invoiceId = r.meta.last_row_id;
 
   for (const line of b.lines) {
-    const amount = Number(line.amount) || (Number(line.quantity || 1) * Number(line.rate || 0));
+    const amount = r2(lineAmount(line));
     await env.DB.prepare(
       `INSERT INTO invoice_lines (invoice_id, description, quantity, rate, amount)
        VALUES (?,?,?,?,?)`
@@ -226,6 +233,11 @@ async function update({ request, env, authUser, officeId, params }) {
   if (b.case_id !== undefined)       { fields.push('case_id = ?'); binds.push(b.case_id || null); }
   if (b.tax_rate !== undefined)      { fields.push('tax_rate = ?'); binds.push(Number(b.tax_rate) || 0); }
   if (b.discount !== undefined)      { fields.push('discount = ?'); binds.push(Number(b.discount) || 0); }
+  // الإلغاء: الفاتورة اللي اتدفع عليها فلوس مبتتلغيش والفلوس تفضل معلّقة على الموكل
+  if (b.status === 'ملغاة' && existing.status !== 'ملغاة') {
+    const pd = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS t FROM payments WHERE invoice_id = ? AND office_id = ?').bind(id, officeId).first();
+    if (pd?.n) return fail(env, `الفاتورة دي عليها دفعات بإجمالي ${Number(pd.t).toLocaleString('en-US')} — احذف الدفعات (أو ردّها للموكل) الأول وبعدين ألغيها`, 400);
+  }
   // "مدفوعة" و"المدفوع" بيتحسبوا من الدفعات الحقيقية — متتكتبش بإيدك
   if (b.status !== undefined && !['مدفوعة', 'مدفوعة جزئياً'].includes(b.status)) { fields.push('status = ?'); binds.push(b.status); }
   if (b.fee_id !== undefined) {
@@ -237,8 +249,11 @@ async function update({ request, env, authUser, officeId, params }) {
   if (b.tax_rate !== undefined || b.discount !== undefined) {
     const rate = b.tax_rate !== undefined ? (Number(b.tax_rate) || 0) : (Number(existing.tax_rate) || 0);
     const disc = b.discount !== undefined ? (Number(b.discount) || 0) : (Number(existing.discount) || 0);
-    const taxAmt = ((Number(existing.subtotal) || 0) - disc) * rate / 100;
-    fields.push('tax_amount = ?', 'total = ?'); binds.push(taxAmt, (Number(existing.subtotal) || 0) - disc + taxAmt);
+    const sub = Number(existing.subtotal) || 0;
+    if (rate < 0 || rate > 100) return fail(env, 'نسبة الضريبة غلط', 400);
+    if (disc < 0 || disc > sub) return fail(env, 'الخصم لازم يكون بين صفر وإجمالي البنود', 400);
+    const taxAmt = r2((sub - disc) * rate / 100);
+    fields.push('tax_amount = ?', 'total = ?'); binds.push(taxAmt, r2(sub - disc + taxAmt));
   }
 
   // تحصيل: "مدفوعة" أو مبلغ مدفوع أكبر → بيتسجل كدفعة حقيقية (بتدخل الصندوق/البنك)
