@@ -23,8 +23,10 @@ async function boot() {
     $('adm-app').hidden = false;
     await start(me);
   } catch (e) {
-    clearSAToken();
-    showLogin(e.status === 401 || e.status === 403 ? 'سجّل دخول تاني' : e.message);
+    // بنخرج بس لو السيرفر قال إن الجلسة مش صالحة. أي عطل تاني (نت، ملف ماتحمّلش) مايمسحش الدخول
+    const auth = e.status === 401 || e.status === 403;
+    if (auth) clearSAToken();
+    showLogin(auth ? 'سجّل دخول تاني' : 'حصلت مشكلة في الفتح، جرّب تحدّث الصفحة: ' + (e.message || ''));
   }
 }
 
