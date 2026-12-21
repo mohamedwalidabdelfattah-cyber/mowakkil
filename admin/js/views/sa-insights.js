@@ -122,6 +122,7 @@ const ACTIONS = {
   sa_login: ['🔐', 'سجّل دخول للوحة', () => ''],
   sa_staff_create: ['➕', 'أضاف موظف', () => ''],
   sa_staff_update: ['✏️', 'عدّل موظف', () => ''],
+  sa_password_change: ['🔐', 'غيّر كلمة سر حسابه', () => ''],
   sa_assign: ['📌', 'وزّع مكاتب', () => ''],
   sa_unassign: ['📤', 'سحب توزيع', () => ''],
   plan_price_update: ['💲', 'عدّل أسعار باقة', m => `${PLAN[m?.plan] || m?.plan || ''}: ${m?.from?.price_egp ?? ''} ← ${m?.to?.price_egp ?? ''} ج/شهر`],

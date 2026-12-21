@@ -1,3 +1,4 @@
+import { passwordVersion } from './auth.js';
 // worker/lib/sa-permissions.js
 // صلاحيات فريق لوحة الإدارة (المالك + موظفين السيلز/التليسيلز).
 // كل طلب على /api/superadmin/* بيعدّي على saPermFor() في worker/index.js — أي مسار مش متعرّف هنا = للمالك بس.
@@ -36,6 +37,7 @@ const ANY = '*', OWNER = 'owner';
 const P = '/api/superadmin';
 const RULES = [
   ['GET',    `${P}/me`, ANY],
+  ['POST',   `${P}/me/password`, ANY], // كل واحد بيغيّر كلمة سره هو بس (بالقديمة)
   ['GET',    `${P}/stats`, 'sources.view'],
   // العملاء المحتملين (المستوردين من Excel): الموظف بيشوف المتوزّع عليه بس، والاستيراد والتوزيع بصلاحية توزيع الشغل
   // إشعارات الفريق: الجهاز لأي عضو، والإعدادات للمالك
@@ -143,12 +145,14 @@ export async function loadSuperAdmin(env, payload) {
   if (hit && hit.exp > Date.now()) row = hit.row;
   else {
     row = await env.DB.prepare(
-      `SELECT id, full_name, email, job_title, role, permissions, active FROM super_admins WHERE id = ?`
+      `SELECT id, full_name, email, job_title, role, permissions, active, salt FROM super_admins WHERE id = ?`
     ).bind(id).first();
     if (SA_CACHE.size > 200) SA_CACHE.clear();
     SA_CACHE.set(id, { row, exp: Date.now() + 20_000 });
   }
   if (!row || row.active === 0) return null;
+  // كلمة السر اتغيّرت بعد التوكن ده → يبطل (التوكنات القديمة اللي مفيهاش pv بتفضل شغالة لحد ما تخلص)
+  if (payload.pv !== undefined && payload.pv !== passwordVersion(row.salt)) return null;
   const isOwner = (row.role || 'owner') === 'owner';
   let perms = [];
   try { perms = cleanPermissions(JSON.parse(row.permissions || '[]')); } catch {}

@@ -15,7 +15,7 @@ import { activatePlan, extendTrial, setEndDate, suspendOffice, resumeOffice, isL
 import { providersHealth } from '../services/llm.js';
 import { alertOwner, recentAlerts, channels, linkTelegram } from '../lib/monitor.js';
 import { loadSuperAdmin, forgetSuperAdmin, officeScope, canSeeOffice, maskContact, SA_PERMISSIONS } from '../lib/sa-permissions.js';
-import { revokeTokensBefore } from '../lib/auth.js';
+import { revokeTokensBefore, passwordVersion } from '../lib/auth.js';
 
 // 🚨 التنبيهات: القنوات المتظبطة + آخر التنبيهات
 async function listAlerts({ env }) {
@@ -287,6 +287,7 @@ async function updatePlanPrices({ request, env, params, superAdmin }) {
 
 export const protectedRoutes = [
   { method: 'GET',    path: '/api/superadmin/me',                                handler: me },
+  { method: 'POST',   path: '/api/superadmin/me/password',                       handler: changeMyPassword },
   { method: 'GET',    path: '/api/superadmin/stats',                             handler: getStats },
   { method: 'GET',    path: '/api/superadmin/revenue',                           handler: getRevenue },
   { method: 'GET',    path: '/api/superadmin/plans',                             handler: listPlanPrices },
@@ -358,7 +359,7 @@ async function login({ request, env }) {
   }
   if (sa.active === 0) return fail(env, 'الحساب موقوف', 403);
 
-  const token = await signJWT({ super: true, admin_id: sa.id, name: sa.full_name }, env.JWT_SECRET);
+  const token = await signJWT({ super: true, admin_id: sa.id, name: sa.full_name, pv: passwordVersion(sa.salt) }, env.JWT_SECRET);
   await env.DB.prepare(`UPDATE super_admins SET last_login_at = datetime('now') WHERE id = ?`)
     .bind(sa.id).run();
   forgetSuperAdmin(sa.id);
@@ -366,6 +367,28 @@ async function login({ request, env }) {
   await audit(env, { action: 'sa_login', entity: 'super_admin', entity_id: sa.id, request });
 
   return ok(env, { token, name: sa.full_name, role: who?.role, permissions: who?.perms || [] });
+}
+
+// ============================================================
+// تغيير كلمة سر حسابي (أي حد في فريق الإدارة، لنفسه بس، بكلمة السر الحالية)
+// بعدها كل الأجهزة التانية بتخرج، والجهاز ده بياخد توكن جديد
+// ============================================================
+async function changeMyPassword({ request, env, superAdmin }) {
+  const id = superAdmin.admin_id;
+  if (!(await checkRateLimit(env, `sa_pw:${id}`, 5, 600))) return fail(env, 'محاولات كتير، جرّب بعد 10 دقايق', 429);
+  const b = await safeJson(request);
+  if (!b || !isStr(b.current_password, 200) || !isStr(b.new_password, 200)) return fail(env, 'اكتب كلمة السر الحالية والجديدة', 400);
+  if (b.new_password.length < 8) return fail(env, 'كلمة السر الجديدة لازم 8 حروف على الأقل', 400);
+  if (b.new_password === b.current_password) return fail(env, 'كلمة السر الجديدة لازم تختلف عن الحالية', 400);
+  const sa = await env.DB.prepare('SELECT id, full_name, password_hash, salt, active FROM super_admins WHERE id = ?').bind(id).first();
+  if (!sa || sa.active === 0) return fail(env, 'الحساب مش موجود', 404);
+  if (!(await verifyPassword(b.current_password, sa.password_hash, sa.salt))) return fail(env, 'كلمة السر الحالية غلط', 400);
+  const { hash, salt } = await hashPassword(b.new_password);
+  await env.DB.prepare('UPDATE super_admins SET password_hash = ?, salt = ? WHERE id = ?').bind(hash, salt, id).run();
+  forgetSuperAdmin(id);
+  await audit(env, { action: 'sa_password_change', entity: 'super_admin', entity_id: id, request, metadata: { by: id } });
+  const token = await signJWT({ super: true, admin_id: id, name: sa.full_name, pv: passwordVersion(salt) }, env.JWT_SECRET);
+  return ok(env, { updated: true, token });
 }
 
 // الحساب الحالي: دوره وصلاحياته (اللوحة بتبني التابات منها — والسيرفر بيتحقق تاني في كل طلب)
