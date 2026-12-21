@@ -337,3 +337,14 @@ body #view-host :is(.app-top,.ms-top,.ag-title,.welcome-hero,.ps-slide) :is(.btn
 body #view-host :is(.app-top,.ms-top,.ag-title,.welcome-hero,.ps-slide) :is(.btn-primary,button.primary):focus-visible{outline:2px solid #FFE3A0!important;outline-offset:2px}
 body #view-host :is(.app-top,.ms-top,.ag-title,.welcome-hero,.ps-slide) :is(.btn-primary,button.primary):disabled{filter:grayscale(.4) brightness(.85);opacity:.7;cursor:not-allowed}
 @media (max-width:768px){body #view-host :is(.app-top,.ms-top,.ag-title) :is(.btn,button){min-height:44px}}
+
+/* ===== الكمبيوتر: مربع «اللي فضل معاك» تحت التحية بدل ما يركب على اللوجو، والفوتر عمود في النص زي الموبايل ===== */
+@media (min-width:769px){
+  body .welcome-hero{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-content:stretch!important;align-items:flex-start!important;justify-content:center!important;gap:16px!important;padding-left:340px!important}
+  body .welcome-hero>div:nth-child(2){width:auto!important;max-width:360px}
+  body .welcome-hero .welcome-badge{min-width:240px}
+  body .app-footer .af-card{flex-direction:column!important;align-items:center!important;justify-content:center!important;text-align:center;gap:14px!important;padding:24px 28px!important}
+  body .app-footer .af-brand,body .app-footer .af-links{justify-content:center}
+  body .app-footer .af-maker{align-self:center}
+}
+@media (min-width:769px) and (max-width:1100px){body .welcome-hero{padding-left:300px!important}body .welcome-hero>.mkfx{--w:240px;left:24px}}
