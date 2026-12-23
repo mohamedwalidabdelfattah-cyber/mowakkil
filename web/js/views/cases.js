@@ -287,9 +287,23 @@ export async function render(host) {
       loadAndRender();
     }));
     host.querySelector('#cases-sort')?.addEventListener('change', e => { currentFilters.sort = e.target.value; loadAndRender(); });
-    host.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+    // التبديل قايمة/مراحل: بيغيّر جزء القضايا بس — الكارت اللي فوق والفلاتر ما بيتعادش رسمهم
+    host.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', async () => {
+      if (b.dataset.view === casesView()) return;
       try { localStorage.setItem(VIEW_KEY, b.dataset.view); } catch {}
-      loadAndRender();
+      const board = casesView() === 'board';
+      host.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('active', x.dataset.view === casesView()));
+      const listEl = host.querySelector('#cases-list');
+      if (!cases.length) return;
+      if (board && !cases.some(c => 'is_mine' in c)) {
+        const p2 = new URLSearchParams(params);
+        p2.set('extra', '1'); p2.set('limit', String(Math.max(CASES_PAGE, cases.length)));
+        try { cases.splice(0, cases.length, ...(await apiJson(`/api/cases?${p2.toString()}`))); }
+        catch (e) { toast(e.message, 'bad'); return; }
+      }
+      listEl.className = board ? 'cases-board-host' : '';
+      listEl.innerHTML = board ? boardHTML(cases) : cases.map(c => caseItem(c)).join('');
+      if (board) bindBoard(host, loadAndRender);
     }));
     bindBoard(host, loadAndRender);
 
@@ -383,9 +397,9 @@ function caseState(c) {
 // لوحة المراحل: عمود لكل مرحلة، والكارت بيتنقل بالسحب (أو من القايمة الصغيرة على الموبايل)
 // ستايل مستقل (cb-*) عشان ما يورثش تنسيق كروت القايمة (.item)
 const BOARD_CSS = `<style>
-  .cases-board{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;scroll-snap-type:x proximity;max-width:100%}
+  .cases-board{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;max-width:100%}
   .cb-col.cb-none{flex-basis:130px;min-height:0}
-  .cb-col{flex:0 0 min(240px,78vw);scroll-snap-align:start;background:var(--surface-2,rgba(0,0,0,.035));border:1px solid var(--border-soft,rgba(0,0,0,.06));border-radius:12px;padding:8px;min-height:140px;box-sizing:border-box}
+  .cb-col{flex:0 0 min(240px,78vw);background:var(--surface-2,rgba(0,0,0,.035));border:1px solid var(--border-soft,rgba(0,0,0,.06));border-radius:12px;padding:8px;min-height:140px;box-sizing:border-box}
   .cb-head{font-weight:800;font-size:14px;margin:2px 4px 8px;display:flex;justify-content:space-between;align-items:center}
   .cb-count{font-size:12px;background:var(--surface,#fff);border-radius:999px;padding:1px 8px;color:var(--ink-soft,#667085)}
   .cb-card{background:var(--surface,#fff);border:1px solid var(--border-soft,rgba(0,0,0,.08));border-radius:10px;padding:9px 10px;margin:0 0 8px;font-size:12.5px;line-height:1.6;box-sizing:border-box;overflow:hidden}
