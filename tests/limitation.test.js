@@ -5,6 +5,16 @@ import { computeLimitation, addMonths, limitationLeftLabel, LIMITATION_TYPES, ad
 import { checkLimitationDeadlines } from '../worker/services/notification-jobs.js';
 import { cairoDay } from '../worker/lib/ai-quota.js';
 
+describe('الشيك: تنبيه إن نص المكتبة قديم', () => {
+  it('رجوع حامل الشيك سنة، ومعاه تنبيه بالتعديل', () => {
+    const r = computeLimitation({ type: 'cheque-recourse', startDate: '2026-01-10', today: '2026-06-01' });
+    expect(r.ok).toBe(true);
+    expect(r.months).toBe(12);
+    expect(r.warnings.some(w => w.includes('156 لسنة 2004'))).toBe(true);
+    expect(computeLimitation({ type: 'cheque-drawee', startDate: '2026-01-10', today: '2026-06-01' }).warnings.some(w => w.includes('156 لسنة 2004'))).toBe(false);
+  });
+});
+
 describe('حاسبة التقادم', () => {
   it('15 سنة (م 374): اليوم الأول مش بيتحسب والمدة بتكمل بآخر يوم (م 380)', () => {
     const r = computeLimitation({ type: 'general', startDate: '2020-03-10', today: '2035-03-01' });
