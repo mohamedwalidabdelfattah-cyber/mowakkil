@@ -1077,3 +1077,6 @@ CREATE TABLE IF NOT EXISTS demo_items (
   created_at TEXT DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_demo_items_office ON demo_items(office_id, entity);
+
+ALTER TABLE cases ADD COLUMN stage TEXT;
+CREATE INDEX IF NOT EXISTS idx_fees_case ON fees(case_id);

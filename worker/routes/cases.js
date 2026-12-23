@@ -7,6 +7,7 @@ import { requireLimit } from '../middleware/feature-gate.js';
 import { caseScope, can } from '../lib/permissions.js';
 import { officeToday } from '../lib/today.js';
 import { caseWarnings } from '../lib/conflicts.js';
+import { STAGE_IDS, STALE_DAYS, APPEAL_SOON_DAYS } from '../../web/js/case-stages.js';
 
 export const routes = [
   { method: 'GET',    path: '/api/cases',                    handler: list },
@@ -25,13 +26,22 @@ async function list({ env, officeId, url, access, authUser }) {
   const cond = archived ? `= 'مؤرشفة'` : `!= 'مؤرشفة'`;
 
   // next_session: أقرب جلسة جاية (بتظهر في قايمة القضايا)
+  // + بيانات لوحة المراحل والفلاتر الذكية (web/js/case-stages.js): آخر جلسة، أقرب ميعاد طعن مفتوح، طعن اترفع،
+  //   الأتعاب المتبقية (لو له صلاحية يشوفها)، وهل هو في فريق القضية
+  const today = await officeToday(env, officeId);
+  const seeFees = can(access, 'fees.view');
   let query = `SELECT c.*, cl.name as client_name,
-                 (SELECT MIN(s.session_date) FROM sessions s WHERE s.case_id = c.id AND s.session_date >= ?) AS next_session
+                 (SELECT MIN(s.session_date) FROM sessions s WHERE s.case_id = c.id AND s.session_date >= ?) AS next_session,
+                 (SELECT MAX(s.session_date) FROM sessions s WHERE s.case_id = c.id AND s.session_date < ?) AS last_session,
+                 (SELECT MIN(j.deadline) FROM judgments j WHERE j.case_id = c.id AND j.status = 'open' AND j.deleted_at IS NULL) AS open_deadline,
+                 (SELECT COUNT(*) FROM judgments j WHERE j.case_id = c.id AND j.status = 'filed' AND j.deleted_at IS NULL) AS appeal_filed,
+                 ${seeFees ? '(SELECT COALESCE(SUM(f.amount_due - f.amount_paid), 0) FROM fees f WHERE f.case_id = c.id AND f.office_id = c.office_id)' : 'NULL'} AS fees_due,
+                 EXISTS (SELECT 1 FROM case_members m WHERE m.case_id = c.id AND m.user_id = ?) AS is_mine
                FROM cases c
                LEFT JOIN clients cl ON cl.id = c.client_id
                WHERE c.office_id = ? AND c.status ${cond} AND c.deleted_at IS NULL`;
   // «النهارده» بتوقيت المكتب
-  const binds = [await officeToday(env, officeId), officeId];
+  const binds = [today, today, authUser.user_id, officeId];
 
   if (search) {
     // البحث بالرقم أو المحكمة أو الموكل أو الخصم أو موضوع الدعوى
@@ -54,7 +64,21 @@ async function list({ env, officeId, url, access, authUser }) {
   query += scope.sql;
   binds.push(...scope.binds);
 
-  query += ' ORDER BY c.created_at DESC, c.id DESC';
+  // الفلاتر الذكية (نفس معنى matchesSmart في case-stages.js) + الترتيب بالجلسة الأقرب
+  const smart = url.searchParams.get('smart');
+  const stage = url.searchParams.get('stage');
+  const outer = [];
+  if (smart === 'stale') {
+    outer.push(`next_session IS NULL AND status != 'مؤرشفة' AND COALESCE(stage, '') NOT IN ('closed', 'execution') AND (last_session IS NULL OR last_session < date(?, '-${STALE_DAYS} days'))`);
+    binds.push(today);
+  } else if (smart === 'fees') outer.push('fees_due > 0.004');
+  else if (smart === 'appeal') { outer.push(`open_deadline BETWEEN ? AND date(?, '+${APPEAL_SOON_DAYS} days')`); binds.push(today, today); }
+  else if (smart === 'mine') outer.push('is_mine > 0');
+  if (STAGE_IDS.includes(stage)) { outer.push('stage = ?'); binds.push(stage); }
+  const order = url.searchParams.get('sort') === 'next'
+    ? ' ORDER BY next_session IS NULL, next_session ASC, id DESC'
+    : ' ORDER BY created_at DESC, id DESC';
+  query = `SELECT * FROM (${query}) ${outer.length ? 'WHERE ' + outer.join(' AND ') : ''}${order}`;
 
   // صفحات: ?limit=&offset= (من غير limit بيرجع الكل زي الأول — للأوفلاين والقوائم المنسدلة)
   const limit = Math.min(500, Math.max(0, toInt(url.searchParams.get('limit')) || 0));
@@ -227,6 +251,14 @@ async function profile({ env, officeId, params, access }) {
 async function updateStatus({ request, env, authUser, officeId, params }) {
   const id = toInt(params[0]);
   const b = await safeJson(request);
+  // المرحلة في لوحة المراحل (null = ترجع تلقائي)
+  if (b && b.stage !== undefined) {
+    if (b.stage !== null && !STAGE_IDS.includes(b.stage)) return fail(env, 'مرحلة غلط', 400);
+    const r = await env.DB.prepare('UPDATE cases SET stage = ? WHERE id = ? AND office_id = ? AND deleted_at IS NULL').bind(b.stage, id, officeId).run();
+    if (!r.meta.changes) return fail(env, 'القضية مش موجودة', 404);
+    await audit(env, { office_id: officeId, user_id: authUser.user_id, action: 'update', entity: 'case', entity_id: id, metadata: { stage: b.stage }, request });
+    if (!b.status && b.branch_id === undefined && !['case_number', 'court', 'degree', 'case_type', 'client_id', 'opponent_name', 'client_role', 'subject', 'claim_amount'].some(k => b[k] !== undefined)) return ok(env, { updated: true, stage: b.stage });
+  }
   const EDITABLE = ['case_number', 'court', 'degree', 'case_type', 'client_id', 'opponent_name', 'client_role', 'subject', 'claim_amount'];
   const editing = b && EDITABLE.some(k => b[k] !== undefined);
   if (!b || (!b.status && b.branch_id === undefined && !editing)) return fail(env, 'مفيش حاجة تتعدّل', 400);

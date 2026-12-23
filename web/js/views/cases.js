@@ -15,6 +15,7 @@ import { isSaudi } from '../country.js';
 import { sessionActionsHTML, bindSessionActions } from '../session-edit.js';
 import { editFee, canEditFee } from '../fee-edit.js';
 import { quickBar, addFee, addPayment, addSession, canAddFee, canAddPayment } from '../quick-actions.js';
+import { STAGES, SMART_FILTERS, caseStage, stageLabel, groupByStage } from '../case-stages.js';
 
 const CASES_PAGE = 200; // القضايا بتتحمّل 200 200
 
@@ -23,7 +24,11 @@ let currentFilters = {
   search: '',
   type: '',
   court: '',
+  smart: '',  // الفلاتر الذكية: stale | fees | appeal | mine
+  sort: '',   // next = بالجلسة الأقرب
 };
+const VIEW_KEY = 'mowakkil_cases_view';
+const casesView = () => { try { return localStorage.getItem(VIEW_KEY) === 'board' ? 'board' : 'list'; } catch { return 'list'; } };
 
 export async function render(host) {
   // skeleton احترافي
@@ -40,6 +45,8 @@ export async function render(host) {
     if (currentFilters.search) params.append('search', currentFilters.search);
     if (currentFilters.type)   params.append('type', currentFilters.type);
     if (currentFilters.court)  params.append('court', currentFilters.court);
+    if (currentFilters.smart)  params.append('smart', currentFilters.smart);
+    if (currentFilters.sort)   params.append('sort', currentFilters.sort);
     // صفحات: أول 200 قضية، والباقي بزرار «عرض أكتر» (المكاتب الكبيرة الشاشة كانت بتهنج)
     params.append('limit', String(CASES_PAGE));
 
@@ -48,7 +55,7 @@ export async function render(host) {
       getClients().length ? Promise.resolve(getClients()) : apiJson('/api/clients'),
     ]);
     let hasMore = cases.length === CASES_PAGE;
-    const noFilters = !currentFilters.archived && !currentFilters.search && !currentFilters.type && !currentFilters.court;
+    const noFilters = !currentFilters.archived && !currentFilters.search && !currentFilters.type && !currentFilters.court && !currentFilters.smart;
     // القايمة المشتركة (للقوايم المنسدلة في الشاشات التانية) بتتحفظ بس لو كاملة
     if (noFilters && !hasMore) setCases(cases);
 
@@ -145,9 +152,26 @@ export async function render(host) {
       <div id="cases-export"></div>
       </div>
 
-      <div id="cases-list">
+      <!-- لوحة المراحل والفلاتر الذكية -->
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <div class="filter-tabs" role="group" aria-label="فلاتر ذكية">
+          ${SMART_FILTERS.map(f => `<button data-smart="${f.id}" title="${esc(f.hint)}" class="${currentFilters.smart === f.id ? 'active' : ''}">${f.label}</button>`).join('')}
+        </div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <select id="cases-sort" class="filter-input" style="width:auto">
+            <option value="">الأحدث إضافة</option>
+            <option value="next" ${currentFilters.sort === 'next' ? 'selected' : ''}>الجلسة الأقرب</option>
+          </select>
+          <div class="filter-tabs" role="group" aria-label="طريقة العرض">
+            <button data-view="list" class="${casesView() === 'list' ? 'active' : ''}">📋 قايمة</button>
+            <button data-view="board" class="${casesView() === 'board' ? 'active' : ''}">🗂️ مراحل</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="cases-list" class="${casesView() === 'board' ? 'cases-board-host' : ''}">
         ${cases.length
-          ? cases.map(c => caseItem(c)).join('')
+          ? (casesView() === 'board' ? boardHTML(cases) : cases.map(c => caseItem(c)).join(''))
           : empty(
               Object.values(currentFilters).some(v => v) && typeof currentFilters.search === 'string'
                 ? 'مفيش نتايج مطابقة للفلاتر' 
@@ -178,7 +202,8 @@ export async function render(host) {
         const more = await apiJson(`/api/cases?${p2.toString()}`);
         hasMore = more.length === CASES_PAGE;
         cases.push(...more);
-        host.querySelector('#cases-list').insertAdjacentHTML('beforeend', more.map(c => caseItem(c)).join(''));
+        if (casesView() === 'board') { host.querySelector('#cases-list').innerHTML = boardHTML(cases); bindBoard(host, loadAndRender); }
+        else host.querySelector('#cases-list').insertAdjacentHTML('beforeend', more.map(c => caseItem(c)).join(''));
         host.querySelector('#cases-count').textContent = `${cases.length}${hasMore ? '+' : ''}`;
         host.querySelector('#cases-more').hidden = !hasMore;
         if (noFilters && !hasMore) setCases(cases);
@@ -253,8 +278,19 @@ export async function render(host) {
       currentFilters.search = '';
       currentFilters.type = '';
       currentFilters.court = '';
+      currentFilters.smart = '';
       loadAndRender();
     });
+    host.querySelectorAll('[data-smart]').forEach(b => b.addEventListener('click', () => {
+      currentFilters.smart = currentFilters.smart === b.dataset.smart ? '' : b.dataset.smart;
+      loadAndRender();
+    }));
+    host.querySelector('#cases-sort')?.addEventListener('change', e => { currentFilters.sort = e.target.value; loadAndRender(); });
+    host.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+      try { localStorage.setItem(VIEW_KEY, b.dataset.view); } catch {}
+      loadAndRender();
+    }));
+    bindBoard(host, loadAndRender);
 
     host.querySelectorAll('[data-archived]').forEach(b => b.addEventListener('click', () => {
       currentFilters.archived = b.dataset.archived === '1';
@@ -343,11 +379,72 @@ function caseState(c) {
   return ['ok', 'جلسة محددة'];
 }
 
+// لوحة المراحل: عمود لكل مرحلة، والكارت بيتنقل بالسحب (أو من القايمة الصغيرة على الموبايل)
+function boardHTML(cases) {
+  const cols = groupByStage(cases);
+  const edit = can('cases.edit');
+  const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  return `<div class="cases-board" style="display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:10px;overflow-x:auto;padding-bottom:8px">
+    ${STAGES.map(s => `
+      <div class="cb-col" data-stage-col="${s.id}" style="background:var(--surface-2,rgba(0,0,0,.03));border-radius:12px;padding:8px;min-height:160px">
+        <div style="font-weight:800;margin:2px 4px 8px;display:flex;justify-content:space-between" title="${esc(s.hint)}">
+          <span>${s.icon} ${s.label}</span><span class="meta">${cols[s.id].length}</span></div>
+        ${cols[s.id].map(c => {
+          const st = caseStage(c);
+          const soon = c.open_deadline && c.open_deadline >= t ? `<div class="meta" style="color:var(--danger)">⏳ آخر ميعاد طعن ${esc(c.open_deadline)}</div>` : '';
+          return `<div class="item" data-card="${c.id}" ${edit ? 'draggable="true"' : ''} style="margin:0 0 8px;cursor:${edit ? 'grab' : 'default'};padding:10px">
+            <div class="top"><span class="name">${esc(c.client_name || '—')}</span><span class="num mono">${esc(c.case_number || '—')}</span></div>
+            <div class="meta">${esc(c.court || '—')}</div>
+            ${c.next_session ? `<div class="meta" style="color:var(--primary);font-weight:600">📅 ${esc(c.next_session)}</div>` : ''}
+            ${soon}${Number(c.fees_due) > 0.004 ? '<div class="meta">💰 عليها أتعاب</div>' : ''}
+            <div style="display:flex;gap:6px;align-items:center;margin-top:6px">
+              <button class="ghost" data-case-action="view" data-id="${c.id}" style="padding:2px 8px;font-size:12px">👁 تفاصيل</button>
+              ${edit ? `<select data-move="${c.id}" aria-label="نقل لمرحلة" style="font-size:12px;padding:2px 4px;width:auto">
+                ${STAGES.map(x => `<option value="${x.id}" ${x.id === st.id ? 'selected' : ''}>${x.label}</option>`).join('')}
+                ${st.auto ? '' : '<option value="">↺ تلقائي</option>'}</select>` : ''}
+              ${st.auto ? '<span class="meta" title="المرحلة متحسبة تلقائي من الجلسات والأحكام — انقلها بنفسك لو مختلفة">تلقائي</span>' : ''}
+            </div>
+          </div>`;
+        }).join('') || '<div class="meta" style="padding:6px">—</div>'}
+      </div>`).join('')}
+  </div>`;
+}
+
+async function moveStage(id, stage, reload) {
+  try {
+    await apiJson(`/api/cases/${id}`, { method: 'PATCH', body: JSON.stringify({ stage: stage || null }) });
+    toast(stage ? `اتنقلت لـ «${stageLabel(stage)}»` : 'المرحلة رجعت تلقائي');
+    reload();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+
+function bindBoard(host, reload) {
+  const board = host.querySelector('.cases-board');
+  if (!board || !can('cases.edit')) return;
+  board.querySelectorAll('[data-move]').forEach(s => s.addEventListener('change', () => moveStage(s.dataset.move, s.value, reload)));
+  board.querySelectorAll('[data-card]').forEach(card => card.addEventListener('dragstart', e => {
+    e.dataTransfer.setData('text/plain', card.dataset.card); e.dataTransfer.effectAllowed = 'move';
+  }));
+  board.querySelectorAll('[data-stage-col]').forEach(col => {
+    col.addEventListener('dragover', e => { e.preventDefault(); col.style.outline = '2px dashed var(--primary)'; });
+    col.addEventListener('dragleave', () => { col.style.outline = ''; });
+    col.addEventListener('drop', e => {
+      e.preventDefault(); col.style.outline = '';
+      const id = e.dataTransfer.getData('text/plain');
+      const card = board.querySelector(`[data-card="${CSS.escape(id)}"]`);
+      if (!id || !card || card.parentElement === col) return;
+      moveStage(id, col.dataset.stageCol, reload);
+    });
+  });
+}
+
 function caseItem(c) {
   const [tone, label] = caseState(c);
+  const st = caseStage(c);
   return `
     <div class="item rc rc-${tone}">
       <span class="rc-state">${label}</span>
+      <span class="badge" style="margin-inline-start:6px;font-size:11.5px" title="${st.auto ? 'متحسبة تلقائي' : 'اختيارك'}">${STAGES.find(s => s.id === st.id).icon} ${stageLabel(st.id)}</span>
       <div class="top">
         <span class="name">${esc(c.client_name || '—')}</span>
         <span class="num mono">${esc(c.case_number || '—')}</span>
