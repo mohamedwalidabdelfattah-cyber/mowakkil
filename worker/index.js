@@ -18,6 +18,8 @@ import * as sessionsRoutes        from './routes/sessions.js';
 import * as tasksRoutes           from './routes/tasks.js';
 import * as judgmentsRoutes       from './routes/judgments.js'; // الأحكام ومواعيد الطعن
 import * as limitationsRoutes     from './routes/limitations.js'; // حاسبة التقادم
+import * as holidaysRoutes        from './routes/holidays.js'; // عطلات المكتب
+import * as calendarFeedRoutes    from './routes/calendar-feed.js'; // اشتراك التقويم (ICS)
 import * as documentsRoutes       from './routes/documents.js';
 import * as generatedDocsRoutes   from './routes/generated-docs.js';
 import * as lawsAdminRoutes       from './routes/laws-admin.js';
@@ -59,6 +61,7 @@ const PUBLIC_ROUTES = [
   ...subscriptionRoutes.publicRoutes,
   ...paymentRequestsRoutes.publicRoutes,
   ...paddleRoutes.publicRoutes,       // إعدادات الدفع + استقبال إشعارات Paddle (موقّعة)
+  ...calendarFeedRoutes.publicRoutes,  // رابط التقويم السري (ICS) — بصمة التوكن بس متخزنة
   ...integrationsRoutes.publicRoutes,  // رابط تصدير الموكلين السري + استقبال إشعارات Target (موقّعة)
   ...devEvalRoutes.publicRoutes,      // اختبار جودة الذكاء الاصطناعي — 404 في الإنتاج (محتاج AI_EVAL_KEY)
 ];
@@ -90,6 +93,8 @@ const OFFICE_ROUTES = [
   ...tasksRoutes.routes,
   ...judgmentsRoutes.routes,
   ...limitationsRoutes.routes,
+  ...holidaysRoutes.routes,
+  ...calendarFeedRoutes.routes,
   ...generatedDocsRoutes.routes,
   ...documentsRoutes.routes,
   ...reportsRoutes.routes,

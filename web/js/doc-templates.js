@@ -9,7 +9,7 @@ import { isSaudi } from './country.js';
 import { CATEGORIES_EG, TEMPLATES_EG } from './doc-templates-eg.js';
 import { CATEGORIES_SA, TEMPLATES_SA } from './doc-templates-sa.js';
 import { CATEGORIES_EG_MORE, TEMPLATES_EG_MORE } from './doc-templates-eg-more.js';
-import { LAW_NAMES, basisLabel } from './doc-templates-basis.js';
+import { LAW_NAMES, basisLabel, basisNote } from './doc-templates-basis.js';
 import { DOTS, normAr, matchWords, fillTemplate, lawyerFromOffice } from './doc-templates-fill.js';
 export { normAr, fillTemplate };
 
@@ -120,8 +120,8 @@ export function mountTemplates(host, { onSave, start } = {}) {
           ⚠️ <b>مسودة تحتاج مراجعة المحامي</b> — صيغة استرشادية، راجع البيانات والمواد والمواعيد على حالتك قبل التوقيع أو التقديم.</div>
         ${tpl.basis?.length ? `<div class="tpl-basis" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px;font-size:12.5px">
           <span style="color:var(--ink-soft)">📖 السند القانوني:</span>
-          ${tpl.basis.map(([law, art], i) => `<button class="ghost" data-basis="${i}" style="padding:4px 10px;font-size:12.5px">${esc(basisLabel(law, art))}</button>`).join('')}
-        </div><div id="tpl-basis-box"></div>` : ''}
+          ${tpl.basis.map(([law, art], i) => `<button class="ghost" data-basis="${i}" style="padding:4px 10px;font-size:12.5px"${basisNote(law, art) ? ' title="غير مؤكد — اقرا الملاحظة"' : ''}>${esc(basisLabel(law, art))}${basisNote(law, art) ? ' ⚠️' : ''}</button>`).join('')}
+        </div>${tpl.basis.filter(([l, a]) => basisNote(l, a)).map(([l, a]) => `<div class="warn" style="font-size:12.5px;margin:0 0 10px">⚠️ ${esc(basisNote(l, a))}</div>`).join('')}<div id="tpl-basis-box"></div>` : ''}
         <div class="row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:10px">
           <div><label>⚡ املا من قضية</label><select id="tpl-case"><option value="">— من غير —</option></select></div>
           <div><label>⚡ أو من موكل</label><select id="tpl-client"><option value="">— من غير —</option></select></div>

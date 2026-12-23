@@ -6,6 +6,7 @@ import { esc, toast, skeleton, empty, localISO } from '../ui.js';
 import { getCases } from '../state.js';
 import { APPEAL_TYPES, appealType, computeDeadline, leftLabel, parseHolidays } from '../appeal-deadlines.js';
 import { basisLabel } from '../doc-templates-basis.js';
+import { loadOfficeCalendar, openHolidaysPanel, openCalendarLinkPanel, addToCalendar } from '../calendar-tools.js';
 
 // نوع الطعن → صيغة مكتبة الصيغ
 const TEMPLATE_FOR = {
@@ -19,11 +20,12 @@ let filter = 'open';
 
 export async function render(host) {
   host.innerHTML = `<div class="card">${skeleton(2, 'card')}</div><div class="card">${skeleton(4, 'list')}</div>`;
-  let data, cases;
+  let data, cases, cal;
   try {
-    [data, cases] = await Promise.all([
+    [data, cases, cal] = await Promise.all([
       apiJson('/api/judgments', { skipCache: true }),
       getCases().length ? Promise.resolve(getCases()) : apiJson('/api/cases').catch(() => []),
+      loadOfficeCalendar(),
     ]);
   } catch (e) {
     host.innerHTML = `<div class="card">${empty(esc(e.message || 'حصل خطأ'), '⚠️')}</div>`;
@@ -40,8 +42,13 @@ export async function render(host) {
         <h2>الأحكام ومواعيد الطعن</h2>
         <div class="meta" style="margin:2px 0 0">${all.filter(j => j.status === 'open').length} ميعاد مفتوح${urgent ? ` · <b style="color:#B42318">${urgent} خلال أسبوع</b>` : ''}</div>
       </div>
-      <button class="btn btn-primary" id="j-new">➕ سجّل حكم</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="ghost" id="j-hol" style="padding:6px 12px">🗓️ العطلات</button>
+        <button class="ghost" id="j-cal" style="padding:6px 12px">📅 اربط تقويمك</button>
+        <button class="btn btn-primary" id="j-new">➕ سجّل حكم</button>
+      </div>
     </div>
+    <div class="card" id="j-side" style="display:none"></div>
     <div class="card" id="j-form-card" style="display:none"></div>
     <div class="card">
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
@@ -55,7 +62,14 @@ export async function render(host) {
     <div id="j-tpl-card" class="card" style="display:none"></div>`;
 
   host.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => { filter = b.dataset.filter; render(host); }));
-  host.querySelector('#j-new').addEventListener('click', () => openForm(host, cases));
+  host.querySelector('#j-new').addEventListener('click', () => openForm(host, cases, null, cal));
+  host.querySelector('#j-hol').addEventListener('click', () => openHolidaysPanel(host.querySelector('#j-side'), async () => { cal = await loadOfficeCalendar(); }));
+  host.querySelector('#j-cal').addEventListener('click', () => openCalendarLinkPanel(host.querySelector('#j-side')));
+  host.querySelectorAll('[data-j-ics]').forEach(b => b.addEventListener('click', () => {
+    const j = all.find(x => String(x.id) === b.dataset.jIcs);
+    addToCalendar({ uid: `judgment-${j.id}@mowakkil`, date: j.deadline, title: `⏳ آخر ميعاد ${appealType(j.appeal_type)?.short || 'الطعن'} — قضية ${j.case_number || ''}`,
+      description: 'محسوب من حاسبة مواعيد الطعن في مُوكِّل — راجع الميعاد بنفسك.', alarms: [7, 3, 1] });
+  }));
   host.querySelectorAll('[data-j-status]').forEach(b => b.addEventListener('click', async () => {
     const [id, status] = b.dataset.jStatus.split(':');
     try {
@@ -65,7 +79,7 @@ export async function render(host) {
     } catch (e) { toast(e.message, 'bad'); }
   }));
   host.querySelectorAll('[data-j-edit]').forEach(b => b.addEventListener('click', () =>
-    openForm(host, cases, all.find(j => String(j.id) === b.dataset.jEdit))));
+    openForm(host, cases, all.find(j => String(j.id) === b.dataset.jEdit), cal)));
   host.querySelectorAll('[data-j-del]').forEach(b => b.addEventListener('click', async () => {
     if (!confirm('تمسح الحكم ده؟ المهمة المربوطة بيه هتتقفل.')) return;
     try { await apiJson(`/api/judgments/${b.dataset.jDel}`, { method: 'DELETE' }); toast('اتمسح', 'ok'); render(host); }
@@ -99,6 +113,7 @@ function card(j, today) {
         ${open ? `<button class="ghost" data-j-status="${j.id}:filed" style="padding:6px 12px">✅ اتقدم الطعن</button>
                  <button class="ghost" data-j-status="${j.id}:waived" style="padding:6px 12px">مش هنطعن</button>`
                : `<button class="ghost" data-j-status="${j.id}:open" style="padding:6px 12px">↩️ رجّعه مفتوح</button>`}
+        ${open ? `<button class="ghost" data-j-ics="${j.id}" style="padding:6px 12px">📅 أضف للتقويم</button>` : ''}
         <button class="ghost" data-j-edit="${j.id}" style="padding:6px 12px">✏️ تعديل</button>
         <button class="ghost" data-j-del="${j.id}" style="padding:6px 12px">🗑️</button>
       </div>
@@ -106,7 +121,7 @@ function card(j, today) {
 }
 
 // ------------------------------------------------------------ الفورم + الحساب الحي
-function openForm(host, cases, j = null) {
+function openForm(host, cases, j = null, cal = null) {
   const box = host.querySelector('#j-form-card');
   box.style.display = '';
   const opt = (v, l, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(l)}</option>`;
@@ -166,6 +181,7 @@ function openForm(host, cases, j = null) {
     const r = computeDeadline({
       type: b.appeal_type, days: b.days, startDate: fromService ? b.served_date : b.judgment_date, startBasis: fromService ? 'service' : 'judgment',
       distance: { km: b.distance_km, zone: b.distance_zone }, holidays: b.holidays.split(',').filter(Boolean), today: localISO(),
+      officeHolidays: cal?.holidays, weekend: cal?.weekend,
     });
     $('#j-calc').innerHTML = !r.ok ? `<div style="color:var(--ink-soft);font-size:13px">${esc(r.error)}</div>` : `
       <div style="border:1px solid var(--border-soft);border-radius:12px;padding:12px 14px;background:var(--surface-2,#F8FAFC)">

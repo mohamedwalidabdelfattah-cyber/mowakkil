@@ -175,6 +175,9 @@ const RULES = [
   // الأحكام ومواعيد الطعن: جزء من القضية (الحساب من غير حفظ = عرض)
   [/^\/api\/judgments\/preview$/, () => 'cases.view'],
   [/^\/api\/limitations\/preview$/, () => 'cases.view'],
+  [/^\/api\/holidays$/, m => (m === 'GET' ? 'cases.view' : 'settings.manage')],
+  [/^\/api\/holidays\//, () => 'settings.manage'],
+  [/^\/api\/calendar-feed$/, () => null],
   [/^\/api\/limitations/, crud('cases')],
   [/^\/api\/judgments/, crud('cases')],
   // بوابة الموكل

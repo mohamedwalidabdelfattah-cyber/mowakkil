@@ -6,6 +6,7 @@ import { esc, toast, skeleton, empty, localISO } from '../ui.js';
 import { getCases, getClients } from '../state.js';
 import { LIMITATION_TYPES, limitationType, computeLimitation, limitationLeftLabel, SUSPENSIONS, INTERRUPTIONS, periodLabel } from '../limitation.js';
 import { basisLabel } from '../doc-templates-basis.js';
+import { openCalendarLinkPanel, addToCalendar } from '../calendar-tools.js';
 
 const STATUS = { open: 'متابَع', acted: 'اتاخد إجراء', closed: 'اتقفل' };
 let filter = 'open';
@@ -34,8 +35,12 @@ export async function render(host) {
         <h2>حاسبة التقادم</h2>
         <div class="meta" style="margin:2px 0 0">${all.filter(l => l.status === 'open').length} حق متابَع${soon ? ` · <b style="color:#B42318">${soon} خلال 30 يوم</b>` : ''}</div>
       </div>
-      <button class="btn btn-primary" id="l-new">➕ احسب تقادم حق</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="ghost" id="l-cal" style="padding:6px 12px">📅 اربط تقويمك</button>
+        <button class="btn btn-primary" id="l-new">➕ احسب تقادم حق</button>
+      </div>
     </div>
+    <div class="card" id="l-side" style="display:none"></div>
     <div class="card" id="l-form-card" style="display:none"></div>
     <div class="card">
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
@@ -49,6 +54,12 @@ export async function render(host) {
 
   host.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => { filter = b.dataset.filter; render(host); }));
   host.querySelector('#l-new').addEventListener('click', () => openForm(host, cases, clients));
+  host.querySelector('#l-cal').addEventListener('click', () => openCalendarLinkPanel(host.querySelector('#l-side')));
+  host.querySelectorAll('[data-l-ics]').forEach(b => b.addEventListener('click', () => {
+    const l = all.find(x => String(x.id) === b.dataset.lIcs);
+    addToCalendar({ uid: `limitation-${l.id}@mowakkil`, date: l.deadline, title: `⌛ آخر يوم قبل التقادم — ${l.title}`,
+      description: 'محسوب من حاسبة التقادم في مُوكِّل — راجع المدة بنفسك.', alarms: [30, 7, 1] });
+  }));
   host.querySelectorAll('[data-l-status]').forEach(b => b.addEventListener('click', async () => {
     const [id, status] = b.dataset.lStatus.split(':');
     try {
@@ -89,6 +100,7 @@ function card(l, today) {
         ${open ? `<button class="ghost" data-l-status="${l.id}:acted" style="padding:6px 12px">✅ اتاخد إجراء</button>
                  <button class="ghost" data-l-status="${l.id}:closed" style="padding:6px 12px">اقفلها</button>`
                : `<button class="ghost" data-l-status="${l.id}:open" style="padding:6px 12px">↩️ رجّعها متابَعة</button>`}
+        ${open && l.deadline ? `<button class="ghost" data-l-ics="${l.id}" style="padding:6px 12px">📅 أضف للتقويم</button>` : ''}
         <button class="ghost" data-l-edit="${l.id}" style="padding:6px 12px">✏️ تعديل / انقطاع / وقف</button>
         <button class="ghost" data-l-del="${l.id}" style="padding:6px 12px">🗑️</button>
       </div>

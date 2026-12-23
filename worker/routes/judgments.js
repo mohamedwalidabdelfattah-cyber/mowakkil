@@ -9,6 +9,7 @@ import { refsError } from '../lib/ownership.js';
 import { officeToday } from '../lib/today.js';
 import { officeCountry } from '../lib/country.js';
 import { computeDeadline, appealType, isISODate, parseHolidays } from '../../web/js/appeal-deadlines.js';
+import { officeCalendar } from './holidays.js';
 
 export const routes = [
   { method: 'GET',    path: '/api/judgments',            handler: list },
@@ -23,7 +24,7 @@ const OUTCOMES = ['for', 'against', 'partial'];
 const TYPE_TITLE = { appeal: 'الاستئناف', 'appeal-urgent': 'الاستئناف', cassation: 'الطعن بالنقض', reconsideration: 'الالتماس', 'payment-order': 'التظلم', 'admin-supreme': 'الطعن', manual: 'الطعن' };
 
 // المدخلات → مدخلات الحاسبة (أو رسالة خطأ)
-function readInput(b, prev = {}) {
+function readInput(b, prev = {}, cal = null) {
   const pick = k => (b[k] !== undefined ? b[k] : prev[k]);
   const type = String(pick('appeal_type') || '');
   const t = appealType(type);
@@ -41,6 +42,7 @@ function readInput(b, prev = {}) {
   const calc = computeDeadline({
     type, days: pick('days'), startDate: start_basis === 'service' ? served : judgment_date, startBasis: start_basis,
     distance: { km, zone }, holidays,
+    officeHolidays: cal?.holidays, weekend: cal?.weekend,
   });
   if (!calc.ok) return { error: calc.error };
   return { type, judgment_date, served, start_basis, zone, km, holidays, calc };
@@ -66,7 +68,7 @@ async function list({ env, officeId, url, access, authUser }) {
 async function preview({ request, env, officeId }) {
   const b = await safeJson(request);
   if (!b) return fail(env, 'بيانات غير صالحة', 400);
-  const r = readInput(b);
+  const r = readInput(b, {}, await officeCalendar(env, officeId));
   if (r.error) return fail(env, r.error, 400);
   const today = await officeToday(env, officeId);
   return ok(env, { ...r.calc, left: Math.round((new Date(r.calc.deadline) - new Date(today)) / 86400000), today });
@@ -80,7 +82,7 @@ async function create({ request, env, officeId, authUser, access }) {
   if (!caseId) return fail(env, 'اختار القضية', 400);
   { const e = await refsError(env, officeId, { caseId }); if (e) return fail(env, e, 400); }
   if (!(await canAccessCase(env, access, authUser, caseId))) return fail(env, 'القضية مش موجودة', 400);
-  const r = readInput(b);
+  const r = readInput(b, {}, await officeCalendar(env, officeId));
   if (r.error) return fail(env, r.error, 400);
   const outcome = OUTCOMES.includes(b.outcome) ? b.outcome : null;
   const summary = isStr(b.summary, 4000) ? b.summary.trim() : null;
@@ -121,7 +123,7 @@ async function update({ request, env, officeId, authUser, access, params }) {
 
   // إعادة الحساب لو أي حاجة بتأثر على الميعاد اتغيرت
   const prev = { ...row, holidays: row.holidays || '' };
-  const r = readInput(b, prev);
+  const r = readInput(b, prev, await officeCalendar(env, officeId));
   if (r.error) return fail(env, r.error, 400);
   const status = b.status !== undefined ? (STATUSES.includes(b.status) ? b.status : null) : row.status;
   if (!status) return fail(env, 'الحالة غلط', 400);

@@ -347,7 +347,7 @@ export async function checkAppealDeadlines(env) {
       const ok = await createNotification(env, {
         officeId: j.office_id,
         type: 'appeal_deadline',
-        title: `⏳ ${left === 0 ? 'النهارده آخر يوم' : `آخر ميعاد ${whenLabel(left)}`} — ${t?.label || 'طعن'}`,
+        title: `⏳ ${left === 0 ? 'النهارده آخر يوم' : `آخر ميعاد ${whenLabel(left)}`} — ${t?.short || 'الطعن'}`,
         body: `قضية ${j.case_number || '—'}${j.client_name ? ' · ' + j.client_name : ''}\nآخر يوم: ${j.deadline} — راجع الميعاد واعمل الصحيفة من شاشة الأحكام.`,
         link: `#case-${j.case_id}`,
         icon: '⏳',

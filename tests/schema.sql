@@ -1044,3 +1044,27 @@ CREATE TABLE IF NOT EXISTS limitations (
 );
 CREATE INDEX IF NOT EXISTS idx_limitations_office_deadline ON limitations(office_id, status, deadline);
 CREATE INDEX IF NOT EXISTS idx_limitations_case ON limitations(case_id);
+CREATE TABLE IF NOT EXISTS office_holidays (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  date TEXT NOT NULL,
+  label TEXT NOT NULL,
+  kind TEXT DEFAULT 'official',
+  approx INTEGER DEFAULT 0,
+  created_by INTEGER,
+  created_at TEXT DEFAULT (datetime('now')),
+  UNIQUE (office_id, date)
+);
+CREATE INDEX IF NOT EXISTS idx_office_holidays_office ON office_holidays(office_id, date);
+ALTER TABLE office_settings ADD COLUMN weekend_days TEXT DEFAULT '5';
+CREATE TABLE IF NOT EXISTS calendar_feeds (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  token_hash TEXT NOT NULL UNIQUE,
+  hide_clients INTEGER DEFAULT 1,
+  created_at TEXT DEFAULT (datetime('now')),
+  last_used_at TEXT,
+  revoked_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_calendar_feeds_user ON calendar_feeds(user_id, revoked_at);
