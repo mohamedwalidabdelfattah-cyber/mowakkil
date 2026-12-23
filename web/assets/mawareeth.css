@@ -1,0 +1,69 @@
+/* web/assets/mawareeth.css — الصفحة العامة لحاسبة المواريث */
+body.mw-page { background: var(--bg); color: var(--ink); font-family: var(--font); margin: 0; }
+.mw-main { max-width: 1040px; margin: 0 auto; padding: 96px 16px 40px; }
+.mw-hero { text-align: center; margin-bottom: 20px; }
+.mw-hero h1 { font-size: clamp(26px, 5vw, 40px); margin: 0 0 10px; }
+.mw-hero p { color: var(--ink-soft); max-width: 680px; margin: 0 auto; line-height: 1.8; }
+.mw-card { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin: 14px 0; box-shadow: 0 6px 24px rgba(0,0,0,.05); }
+.mw-top { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; }
+.mw-field { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.mw-field input[type=number] { width: 180px; }
+.mw-lbl { font-weight: 700; }
+.mw-hint { color: var(--ink-soft); font-size: 13px; margin: 8px 0 4px; }
+.mw-page input[type=number] { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: var(--bg); color: inherit; }
+#mw-heirs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+.mw-group { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 10px; margin: 0; min-width: 0; }
+.mw-group legend { font-weight: 800; padding: 0 6px; color: var(--brand-gold, #b8860b); }
+.mw-heir { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.mw-heir:last-child { border-bottom: 0; }
+.mw-heir[hidden] { display: none; }
+.mw-check { cursor: pointer; justify-content: flex-start; }
+.mw-check input { width: 20px; height: 20px; }
+.mw-step { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.mw-step button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: inherit; font-size: 18px; cursor: pointer; }
+.mw-step input { width: 52px !important; text-align: center; padding: 6px !important; }
+.mw-actions { margin-top: 12px; }
+.mw-res-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mw-res-head h2 { margin: 0; }
+.mw-empty { color: var(--ink-soft); }
+.mw-err { color: var(--bad, #c0392b); font-weight: 700; }
+.mw-summary { margin: 12px 0 8px; }
+.mw-flags { background: rgba(184,134,11,.08); border-radius: 10px; padding: 4px 12px; margin-bottom: 10px; }
+.mw-flags p, .mw-warn p { margin: 8px 0; line-height: 1.7; }
+.mw-warn { background: rgba(192,57,43,.07); border-radius: 10px; padding: 4px 12px; margin-top: 10px; }
+.mw-table-wrap { overflow-x: auto; }
+.mw-table { width: 100%; border-collapse: collapse; min-width: 560px; }
+.mw-table th, .mw-table td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+.mw-table th { font-size: 13px; color: var(--ink-soft); }
+.mw-num { font-family: var(--font-num, inherit); white-space: nowrap; }
+.mw-n, .mw-each, .mw-basis { color: var(--ink-soft); font-size: 12px; }
+.mw-blocked td { opacity: .55; }
+.mw-law { font-size: 13px; color: var(--ink-soft); }
+.mw-disclaimer { font-size: 13px; color: var(--ink-soft); border-top: 1px solid var(--line); padding-top: 10px; margin-bottom: 0; }
+.mw-faq details { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.mw-faq summary { cursor: pointer; font-weight: 700; }
+.mw-faq p { line-height: 1.8; color: var(--ink-soft); }
+.mw-cta { text-align: center; }
+.mw-print-head { display: none; }
+@media (max-width: 700px) {
+  .mw-main { padding-top: 84px; }
+  .mw-table, .mw-table tbody { display: block; width: 100%; min-width: 0; }
+  .mw-table thead { display: none; }
+  .mw-table tr { display: block; border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .mw-table td { display: flex; justify-content: space-between; gap: 10px; border: 0; padding: 3px 0; }
+  .mw-table td:first-child { font-size: 16px; }
+  .mw-table td:not(:first-child)::before { color: var(--ink-soft); font-size: 12px; flex-shrink: 0; }
+  .mw-table td:nth-child(2)::before { content: 'النصيب'; }
+  .mw-table td:nth-child(3)::before { content: 'الأسهم'; }
+  .mw-table td:nth-child(4)::before { content: 'النسبة'; }
+  .mw-table.has-money td:nth-child(5)::before { content: 'المبلغ'; }
+  .mw-table td:last-child { display: block; }
+}
+@media print {
+  .landing-topbar, .site-footer, .mw-hero, .mw-input, .mw-faq, .mw-cta, #mw-print { display: none !important; }
+  body.mw-page { background: #fff; color: #000; }
+  .mw-main { padding: 0; max-width: none; }
+  .mw-print-head { display: block; font-size: 15px; margin-bottom: 8px; }
+  .mw-card { box-shadow: none; border: 0; padding: 0; }
+  .mw-table { min-width: 0; }
+}

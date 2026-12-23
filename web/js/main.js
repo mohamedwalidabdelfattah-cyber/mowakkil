@@ -40,6 +40,7 @@ registerView('fees',         () => import('./views/fees.js'));
 registerView('tasks',        () => import('./views/tasks.js'));
 registerView('judgments',    () => import('./views/judgments.js'));
 registerView('limitations',  () => import('./views/limitations.js'));
+registerView('tools',        () => import('./views/tools.js'));
 registerView('papers',       () => import('./views/papers.js'));
 registerView('roll',         () => import('./views/roll.js'));
 registerView('reports',      () => import('./views/reports.js'));
@@ -79,6 +80,7 @@ const moreView = {
         { id: 'money',   icon: 'wallet',     label: 'الإدارة المالية' },
         { id: 'reports', icon: 'chart',      label: 'التقارير' },
         { id: 'calc',    icon: 'calculator', label: 'حاسبة الرسوم' },
+        { id: 'tools',   icon: 'calculator', label: 'كل الأدوات' },
       ] },
       { title: 'الحساب', items: [
         { id: 'team',         icon: 'shield',   label: 'الفريق والصلاحيات' },

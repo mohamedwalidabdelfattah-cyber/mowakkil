@@ -58,6 +58,7 @@ const MENU = [
   },
   { group: G_MONEY, id: 'reports', icon: ICONS.chart, label: 'تقارير القضايا' },
   { group: G_MONEY, id: 'calc',    icon: ICONS.calculator, label: 'حاسبة الرسوم' },
+  { group: G_MONEY, id: 'tools',   icon: ICONS.calculator, label: 'كل الأدوات' },
   { group: G_ACCOUNT, id: 'team', icon: ICONS.shield, label: 'الفريق والصلاحيات' },
   { group: G_ACCOUNT, id: 'settings', icon: ICONS.settings, label: 'الإعدادات' },
   { group: G_ACCOUNT, id: 'subscription', icon: ICONS.gem, label: 'اشتراكي' },
