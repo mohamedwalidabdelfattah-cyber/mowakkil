@@ -28,9 +28,13 @@ async function list({ env, officeId, url, access, authUser }) {
   // next_session: أقرب جلسة جاية (بتظهر في قايمة القضايا)
   // + بيانات لوحة المراحل والفلاتر الذكية (web/js/case-stages.js): آخر جلسة، أقرب ميعاد طعن مفتوح، طعن اترفع،
   //   الأتعاب المتبقية (لو له صلاحية يشوفها)، وهل هو في فريق القضية
+  //   — بس لما الشاشة تطلبها (?extra=1 أو فلتر ذكي)، عشان القايمة العادية تفضل نفس الاستعلام والتكلفة زي الأول
   const today = await officeToday(env, officeId);
+  const smart = url.searchParams.get('smart');
+  const stage = url.searchParams.get('stage');
+  const extra = url.searchParams.get('extra') === '1' || !!smart || !!stage;
   const seeFees = can(access, 'fees.view');
-  let query = `SELECT c.*, cl.name as client_name,
+  let query = extra ? `SELECT c.*, cl.name as client_name,
                  (SELECT MIN(s.session_date) FROM sessions s WHERE s.case_id = c.id AND s.session_date >= ?) AS next_session,
                  (SELECT MAX(s.session_date) FROM sessions s WHERE s.case_id = c.id AND s.session_date < ?) AS last_session,
                  (SELECT MIN(j.deadline) FROM judgments j WHERE j.case_id = c.id AND j.status = 'open' AND j.deleted_at IS NULL) AS open_deadline,
@@ -39,9 +43,14 @@ async function list({ env, officeId, url, access, authUser }) {
                  EXISTS (SELECT 1 FROM case_members m WHERE m.case_id = c.id AND m.user_id = ?) AS is_mine
                FROM cases c
                LEFT JOIN clients cl ON cl.id = c.client_id
+               WHERE c.office_id = ? AND c.status ${cond} AND c.deleted_at IS NULL`
+    : `SELECT c.*, cl.name as client_name,
+                 (SELECT MIN(s.session_date) FROM sessions s WHERE s.case_id = c.id AND s.session_date >= ?) AS next_session
+               FROM cases c
+               LEFT JOIN clients cl ON cl.id = c.client_id
                WHERE c.office_id = ? AND c.status ${cond} AND c.deleted_at IS NULL`;
   // «النهارده» بتوقيت المكتب
-  const binds = [today, today, authUser.user_id, officeId];
+  const binds = extra ? [today, today, authUser.user_id, officeId] : [today, officeId];
 
   if (search) {
     // البحث بالرقم أو المحكمة أو الموكل أو الخصم أو موضوع الدعوى
@@ -65,8 +74,6 @@ async function list({ env, officeId, url, access, authUser }) {
   binds.push(...scope.binds);
 
   // الفلاتر الذكية (نفس معنى matchesSmart في case-stages.js) + الترتيب بالجلسة الأقرب
-  const smart = url.searchParams.get('smart');
-  const stage = url.searchParams.get('stage');
   const outer = [];
   if (smart === 'stale') {
     outer.push(`next_session IS NULL AND status != 'مؤرشفة' AND COALESCE(stage, '') NOT IN ('closed', 'execution') AND (last_session IS NULL OR last_session < date(?, '-${STALE_DAYS} days'))`);

@@ -47,6 +47,7 @@ export async function render(host) {
     if (currentFilters.court)  params.append('court', currentFilters.court);
     if (currentFilters.smart)  params.append('smart', currentFilters.smart);
     if (currentFilters.sort)   params.append('sort', currentFilters.sort);
+    if (casesView() === 'board' || currentFilters.smart) params.append('extra', '1'); // بيانات اللوحة بس لما تتطلب
     // صفحات: أول 200 قضية، والباقي بزرار «عرض أكتر» (المكاتب الكبيرة الشاشة كانت بتهنج)
     params.append('limit', String(CASES_PAGE));
 
@@ -444,7 +445,7 @@ function caseItem(c) {
   return `
     <div class="item rc rc-${tone}">
       <span class="rc-state">${label}</span>
-      <span class="badge" style="margin-inline-start:6px;font-size:11.5px" title="${st.auto ? 'متحسبة تلقائي' : 'اختيارك'}">${STAGES.find(s => s.id === st.id).icon} ${stageLabel(st.id)}</span>
+      ${'is_mine' in c || c.stage ? `<span class="badge" style="margin-inline-start:6px;font-size:11.5px" title="${st.auto ? 'متحسبة تلقائي' : 'اختيارك'}">${STAGES.find(s => s.id === st.id).icon} ${stageLabel(st.id)}</span>` : ''}
       <div class="top">
         <span class="name">${esc(c.client_name || '—')}</span>
         <span class="num mono">${esc(c.case_number || '—')}</span>

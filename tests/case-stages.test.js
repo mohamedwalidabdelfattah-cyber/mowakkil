@@ -71,7 +71,9 @@ describe('القضايا: المراحل والفلاتر في الـ API', () =
     await env.DB.prepare(`INSERT INTO fees (office_id, case_id, amount_due, amount_paid) VALUES (?, ?, 1000, 200)`).bind(o.office_id, a).run();
     await env.DB.prepare(`INSERT INTO judgments (office_id, case_id, judgment_date, appeal_type, days, deadline, status) VALUES (?, ?, date('now', '-30 days'), 'appeal', 40, date('now', '+10 days'), 'open')`).bind(o.office_id, c).run();
 
-    const list = await (await api(o.token, 'GET', '/api/cases')).json();
+    const plain = await (await api(o.token, 'GET', '/api/cases')).json();
+    expect('fees_due' in plain[0]).toBe(false); // القايمة العادية زي ما هي
+    const list = await (await api(o.token, 'GET', '/api/cases?extra=1')).json();
     const byId = Object.fromEntries(list.map(x => [x.id, x]));
     expect(byId[a].fees_due).toBe(800);
     expect(byId[b].last_session).toBe('2020-01-01');
@@ -83,6 +85,7 @@ describe('القضايا: المراحل والفلاتر في الـ API', () =
     expect(await ids(o, 'smart=appeal')).toEqual([c]);
     expect((await ids(o, 'smart=mine')).length).toBe(4);
     expect(await ids(o, 'sort=next')).toEqual([c, a, d, b]);
+    expect(await ids(o, '')).toEqual([d, c, b, a]); // الترتيب الافتراضي زي الأول
 
     expect((await api(o.token, 'PATCH', `/api/cases/${d}`, { stage: 'hack' })).status).toBe(400);
     expect((await api(o.token, 'PATCH', `/api/cases/${d}`, { stage: 'execution' })).status).toBe(200);
