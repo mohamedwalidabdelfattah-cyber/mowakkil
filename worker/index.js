@@ -17,6 +17,7 @@ import * as paymentsRoutes        from './routes/payments.js';
 import * as sessionsRoutes        from './routes/sessions.js';
 import * as tasksRoutes           from './routes/tasks.js';
 import * as judgmentsRoutes       from './routes/judgments.js'; // الأحكام ومواعيد الطعن
+import * as limitationsRoutes     from './routes/limitations.js'; // حاسبة التقادم
 import * as documentsRoutes       from './routes/documents.js';
 import * as generatedDocsRoutes   from './routes/generated-docs.js';
 import * as lawsAdminRoutes       from './routes/laws-admin.js';
@@ -88,6 +89,7 @@ const OFFICE_ROUTES = [
   ...sessionsRoutes.routes,
   ...tasksRoutes.routes,
   ...judgmentsRoutes.routes,
+  ...limitationsRoutes.routes,
   ...generatedDocsRoutes.routes,
   ...documentsRoutes.routes,
   ...reportsRoutes.routes,

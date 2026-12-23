@@ -234,7 +234,8 @@ async function findLaw(lawKey) {
   return hits.sort((a, b) => (b.articles || 0) - (a.articles || 0))[0] || null;
 }
 
-async function showArticle(box, lawKey, art) {
+// متصدّرة عشان حاسبة التقادم والأحكام بيعرضوا نص المادة من المكتبة بنفس الطريقة
+export async function showArticle(box, lawKey, art) {
   if (!box) return;
   box.innerHTML = '<div class="empty" style="padding:10px">⏳ بجيب نص المادة…</div>';
   try {

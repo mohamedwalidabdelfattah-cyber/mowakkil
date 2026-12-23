@@ -5,6 +5,7 @@ import { createNotification, getOfficePrefs } from '../routes/notifications.js';
 import { cairoDay } from '../lib/ai-quota.js';
 import { getLimits, getUsage } from '../middleware/feature-gate.js';
 import { appealType, REMINDER_DAYS } from '../../web/js/appeal-deadlines.js';
+import { limitationType, LIMITATION_REMINDER_DAYS } from '../../web/js/limitation.js';
 
 // ============================================================
 // مساعدات التاريخ (توقيت القاهرة)
@@ -18,7 +19,7 @@ function daysBetween(a, b) {
   return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000);
 }
 function whenLabel(n) {
-  return n === 0 ? 'النهارده' : n === 1 ? 'بكرة' : n === 2 ? 'بعد يومين' : `بعد ${n} أيام`;
+  return n === 0 ? 'النهارده' : n === 1 ? 'بكرة' : n === 2 ? 'بعد يومين' : `بعد ${n} ${n <= 10 ? 'أيام' : 'يوم'}`;
 }
 function fmt12(t) {
   if (!t) return '';
@@ -364,16 +365,61 @@ export async function checkAppealDeadlines(env) {
   }
 }
 
+// ============================================================
+// التقادم: آخر يوم قبل ما الحق يسقط (قبله بـ 30 و7 ويوم ويومه) — من غير تكرار في نفس اليوم
+// ============================================================
+export async function checkLimitationDeadlines(env) {
+  try {
+    const today = cairoDay();
+    const { results } = await env.DB.prepare(
+      `SELECT l.id, l.deadline, l.lim_type, l.title, l.office_id, l.case_id, c.case_number
+       FROM limitations l
+       LEFT JOIN cases c ON c.id = l.case_id AND c.office_id = l.office_id
+       WHERE l.status = 'open' AND l.state = 'running' AND l.deleted_at IS NULL
+         AND (l.case_id IS NULL OR c.deleted_at IS NULL)
+         AND l.deadline IN (?, ?, ?, ?)
+         AND NOT EXISTS (
+           SELECT 1 FROM notifications n
+           WHERE n.reference_type = 'limitation' AND n.reference_id = l.id
+             AND n.type = 'limitation_deadline' AND date(n.created_at) = date('now')
+         )`
+    ).bind(...LIMITATION_REMINDER_DAYS.map(n => addDays(today, n))).all();
+    let made = 0;
+    for (const l of (results || [])) {
+      const left = daysBetween(today, l.deadline);
+      const t = limitationType(l.lim_type);
+      const ok = await createNotification(env, {
+        officeId: l.office_id,
+        type: 'limitation_deadline',
+        title: `⌛ ${left === 0 ? 'النهارده آخر يوم قبل التقادم' : `التقادم بيكتمل ${whenLabel(left)}`} — ${l.title}`,
+        body: `${t?.label || 'حق'}${l.case_number ? ` · قضية ${l.case_number}` : ''}\nآخر يوم: ${l.deadline} — اتخذ إجراء يقطع التقادم (دعوى، إنذار، حجز) أو راجع المدة.`,
+        link: '#limitations',
+        icon: '⌛',
+        priority: left <= 1 ? 'urgent' : left <= 7 ? 'high' : 'normal',
+        referenceType: 'limitation',
+        referenceId: l.id,
+        dueAt: l.deadline,
+      });
+      if (ok) made++;
+    }
+    return made;
+  } catch (e) {
+    console.error('checkLimitationDeadlines failed:', e.message);
+    return 0;
+  }
+}
+
 export async function runNotificationJobs(env) {
   console.log('=== Running notification jobs ===');
-  const [sessions, tasks, fees, limits, events, appeals] = await Promise.all([
+  const [sessions, tasks, fees, limits, events, appeals, prescriptions] = await Promise.all([
     checkUpcomingSessions(env),
     checkDueTasks(env),
     checkOverdueFees(env),
     checkUsageLimits(env),
     checkAgendaEvents(env),
     checkAppealDeadlines(env),
+    checkLimitationDeadlines(env),
   ]);
-  console.log(`✅ Created notifications: sessions=${sessions}, tasks=${tasks}, fees=${fees}, limits=${limits}, events=${events}, appeals=${appeals}`);
-  return { sessions, tasks, fees, limits, events, appeals };
+  console.log(`✅ Created notifications: sessions=${sessions}, tasks=${tasks}, fees=${fees}, limits=${limits}, events=${events}, appeals=${appeals}, prescriptions=${prescriptions}`);
+  return { sessions, tasks, fees, limits, events, appeals, prescriptions };
 }

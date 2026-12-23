@@ -1019,3 +1019,28 @@ CREATE TABLE judgments (
 );
 CREATE INDEX idx_judgments_office_deadline ON judgments(office_id, status, deadline);
 CREATE INDEX idx_judgments_case ON judgments(case_id);
+CREATE TABLE IF NOT EXISTS limitations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  case_id INTEGER REFERENCES cases(id),
+  client_id INTEGER REFERENCES clients(id),
+  title TEXT NOT NULL,
+  lim_type TEXT NOT NULL,
+  months INTEGER NOT NULL,
+  start_date TEXT NOT NULL,
+  long_date TEXT,
+  deed INTEGER DEFAULT 0,
+  suspensions TEXT,
+  interruptions TEXT,
+  deadline TEXT,
+  state TEXT DEFAULT 'running',
+  status TEXT DEFAULT 'open',
+  task_id INTEGER,
+  notes TEXT,
+  created_by INTEGER,
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT,
+  deleted_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_limitations_office_deadline ON limitations(office_id, status, deadline);
+CREATE INDEX IF NOT EXISTS idx_limitations_case ON limitations(case_id);
