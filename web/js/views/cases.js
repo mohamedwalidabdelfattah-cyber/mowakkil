@@ -413,6 +413,13 @@ const BOARD_CSS = `<style>
   .cb-acts button{flex:0 0 auto;font-size:12px!important;padding:4px 10px!important;min-height:0!important;height:30px!important;margin:0!important;border-radius:8px!important}
   .cb-auto{flex:0 0 auto;font-size:10.5px;color:var(--ink-soft,#667085);background:var(--surface-2,rgba(0,0,0,.05));border-radius:999px;padding:0 7px}
   .cb-empty{color:var(--ink-soft,#667085);padding:6px;font-size:12px}
+  /* الموبايل: الأعمدة تحت بعض بدل سكرول جانبي (السكرول الجانبي الطويل كان بيتقّل الرسم ويبوّظ الكارت اللي فوق) */
+  @media (max-width:700px){
+    .cases-board{flex-direction:column;overflow:visible;gap:8px;padding:0}
+    .cb-col,.cb-col.cb-none{flex:none;width:100%;min-height:0}
+    .cb-col.cb-none .cb-empty{display:none}
+    .cb-col.cb-none .cb-head{margin-bottom:2px;opacity:.7}
+  }
 </style>`;
 function boardHTML(cases) {
   const cols = groupByStage(cases);
