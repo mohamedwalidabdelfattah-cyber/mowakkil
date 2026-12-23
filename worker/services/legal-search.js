@@ -506,6 +506,7 @@ const REFINE = {
 export async function refineDocument(env, { text, action = 'custom', instruction = '', route = 'balanced', country = 'EG' }) {
   const doc = String(text || '').trim().slice(0, 30000);
   if (doc.length < 30) return { error: 'المستند قصير جداً' };
+  if (action === 'review') return reviewDocument(env, { doc, title: String(instruction || '').trim().slice(0, 200), route, country });
   const task = REFINE[action] || REFINE.custom;
   const ask = String(instruction || '').trim().slice(0, 800);
   if ((action === 'clause' || action === 'custom') && !ask) return { error: 'اكتب المطلوب' };
@@ -521,6 +522,26 @@ ${doc}
   const out = await callAI(env, localizeLegalPrompt(prompt, country), 8000, localizeLegalPrompt(DEFAULT_SYSTEM, country), { route, masker });
   if (!out) return { error: 'الذكاء الاصطناعي مش متاح دلوقتي — جرّب تاني بعد دقيقة' };
   return { document: await withCitationCheck(env, out.replace(/^<<<\s*|\s*>>>$/g, '').trim(), country, { plain: true }) };
+}
+
+// مراجعة صيغة متملية: ملاحظات مرقمة بس (مش بيرجّع المستند)، والأسانيد بتتراجع على المكتبة
+async function reviewDocument(env, { doc, title, route, country }) {
+  const prompt = `أنت محامٍ خبير تراجع مسودة «${title || 'مستند قانوني'}» قبل تقديمها.
+اكتب ملاحظات مرقمة ومختصرة فقط، في هذه العناوين:
+1) بيانات ناقصة أو خانات فاضية (النقط ........ معناها خانة لم تُملأ).
+2) بنود أو طلبات أو دفوع مهمة ناقصة.
+3) مواعيد أو إجراءات لازم ينتبه لها المحامي.
+4) عبارات غامضة أو ممكن تتفسر ضد الموكل.
+لا تعيد كتابة المستند. لا تذكر رقم مادة إلا إذا كنت متأكداً منه، واذكر القانون معه.
+
+المستند:
+<<<
+${doc}
+>>>`;
+  const masker = createMasker();
+  const out = await callAI(env, localizeLegalPrompt(prompt, country), 2500, localizeLegalPrompt(DEFAULT_SYSTEM, country), { route, masker });
+  if (!out) return { error: 'الذكاء الاصطناعي مش متاح دلوقتي — جرّب تاني بعد دقيقة' };
+  return { review: await withCitationCheck(env, out.trim(), country, { plain: true }) };
 }
 
 function buildTemplateDocument(doc_type, facts, parties, extra) {

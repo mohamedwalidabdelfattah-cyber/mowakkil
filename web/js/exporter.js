@@ -95,6 +95,17 @@ function blocksHtml(doc) {
 }
 
 function headerHtml(doc) {
+  // الصيغ القانونية: ترويسة المكتب نفسه (اسمه وعنوانه وتليفونه) من غير اسم البرنامج ولا تاريخ الإصدار
+  if (doc.letterhead) {
+    const lh = doc.letterhead;
+    const lines = (lh.lines || []).filter(Boolean);
+    if (!lh.name && !lines.length) return '';
+    return `
+    <table class="header" dir="rtl"><tr>
+      <td><div class="brand">${escHtml(lh.name || '')}</div>
+          ${lines.map(l => `<div class="muted">${escHtml(l)}</div>`).join('')}</td>
+    </tr></table>`;
+  }
   const office = officeName();
   const meta = [...(doc.meta || []), ['تاريخ الإصدار', new Date().toLocaleString('ar-EG')]];
   return `

@@ -8,41 +8,29 @@ import { mountExportMenu } from './exporter.js';
 import { isSaudi } from './country.js';
 import { CATEGORIES_EG, TEMPLATES_EG } from './doc-templates-eg.js';
 import { CATEGORIES_SA, TEMPLATES_SA } from './doc-templates-sa.js';
+import { CATEGORIES_EG_MORE, TEMPLATES_EG_MORE } from './doc-templates-eg-more.js';
+import { LAW_NAMES, basisLabel } from './doc-templates-basis.js';
+import { DOTS, normAr, matchWords, fillTemplate, lawyerFromOffice } from './doc-templates-fill.js';
+export { normAr, fillTemplate };
 
-const DOTS = '................';
-
-const officeName = () => {
-  try { const o = JSON.parse(localStorage.getItem('mowakkil_office') || '{}'); return o.name_ar || o.name || ''; } catch { return ''; }
-};
-const fmtDate = (v, withHijri = false) => {
-  const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) return String(v || '');
-  const greg = `${+m[3]}/${+m[2]}/${m[1]}`;
-  if (!withHijri) return greg;
-  // القوالب السعودية: ميلادي + هجري (تقويم أم القرى)
-  try {
-    const h = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' })
-      .format(new Date(`${m[1]}-${m[2]}-${m[3]}T12:00:00`));
-    return `${greg}م الموافق ${h}`;
-  } catch { return greg + 'م'; }
-};
-
+// بيانات المكتب للتعبئة والترويسة: من إعدادات المكتب (اسم/عنوان/تليفون)، وإلا اسم المكتب من حسابه.
+// ملحوظة: localStorage «mowakkil_office» فيه رقم المكتب بس، مش بياناته.
+let officeInfo = null;
+async function loadOffice() {
+  if (officeInfo) return officeInfo;
+  let s = {}, o = {};
+  try { s = await apiJson('/api/settings') || {}; } catch { /* موظف من غير صلاحية أو أوفلاين */ }
+  try { o = await apiJson('/api/office') || {}; } catch { /* */ }
+  officeInfo = {
+    name: s.office_name_ar || o.name_ar || o.name || '',
+    address: s.address || '', phone: s.phone || '', email: s.email || '',
+  };
+  return officeInfo;
+}
+const officeName = () => officeInfo?.name || '';
 export function templatesFor() {
   if (isSaudi()) return { categories: CATEGORIES_SA, templates: TEMPLATES_SA };
-  return { categories: CATEGORIES_EG, templates: TEMPLATES_EG };
-}
-
-/** بيملى نص القالب بالقيم — الفاضي بيبقى نقط للكتابة بخط اليد */
-export function fillTemplate(tpl, values) {
-  const byKey = Object.fromEntries(tpl.fields.map(f => [f.k, f]));
-  const sa = String(tpl.id || '').startsWith('sa-');
-  return tpl.body.replace(/\{\{(\w+)\}\}/g, (_, k) => {
-    let v = String(values[k] ?? '').trim();
-    if (!v) return DOTS;
-    if (byKey[k]?.type === 'date') v = fmtDate(v, sa);
-    if (byKey[k]?.type === 'number' && /^\d+(\.\d+)?$/.test(v)) v = Number(v).toLocaleString('en-US');
-    return v;
-  }).replace(/\n{3,}/g, '\n\n');
+  return { categories: [...CATEGORIES_EG, ...CATEGORIES_EG_MORE], templates: [...TEMPLATES_EG, ...TEMPLATES_EG_MORE] };
 }
 
 // قيمة مصدر التعبئة التلقائية من القضية/الموكل المختارين
@@ -58,7 +46,11 @@ function sourceValue(src, { kase, client }) {
     case 'case.subject': return kase?.subject;
     case 'case.degree': return kase?.degree;
     case 'case.claim': return kase?.claim_amount;
-    case 'office.name': return officeName();
+    case 'case.type': return kase?.case_type;
+    case 'case.next_session': return String(kase?.next_session || '').slice(0, 10);
+    case 'office.name': return lawyerFromOffice(officeName());
+    case 'office.address': return officeInfo?.address;
+    case 'office.phone': return officeInfo?.phone;
     case 'today': return localISO();
     default: return '';
   }
@@ -76,12 +68,15 @@ export function mountTemplates(host, { onSave } = {}) {
   let cases = null, clients = null;
 
   const list = () => {
+    const catLabel = id => categories.find(c => c.id === id)?.label || '';
+    const words = normAr(q).split(/\s+/).filter(Boolean);
     const shown = templates.filter(t => (cat === 'all' || t.cat === cat) &&
-      (!q || (t.title + ' ' + t.desc).includes(q)));
+      (!words.length || matchWords(normAr(t.title + ' ' + t.desc + ' ' + catLabel(t.cat) + ' ' + (t.tags || '')), words)));
     host.innerHTML = `
       <div class="card">
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
-          <input id="tpl-q" placeholder="🔍 دوّر على قالب… (إيجار، إنذار، مخالصة)" value="${esc(q)}" style="flex:1;min-width:200px">
+          <input id="tpl-q" placeholder="🔍 دوّر على صيغة… (إيجار، إنذار، خلع، شيك، استئناف)" value="${esc(q)}" style="flex:1;min-width:200px">
+          <span style="font-size:13px;color:var(--ink-soft)">📚 ${templates.length.toLocaleString('ar-EG')} صيغة${q || cat !== 'all' ? ` · ${shown.length.toLocaleString('ar-EG')} نتيجة` : ''}</span>
         </div>
         <div class="tpl-cats" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
           ${[{ id: 'all', label: 'الكل', icon: '📚' }, ...categories].map(c => `
@@ -119,7 +114,13 @@ export function mountTemplates(host, { onSave } = {}) {
           <button class="ghost" data-back style="padding:6px 12px">→ كل القوالب</button>
         </div>
         <h3 style="margin:0 0 4px">${esc(tpl.title)}</h3>
-        <p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 12px">${esc(tpl.desc)}</p>
+        <p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 8px">${esc(tpl.desc)}</p>
+        <div class="tpl-draft" role="note" style="background:#FFF7E6;border:1px solid #F3C77A;color:#7A4B00;border-radius:10px;padding:8px 12px;font-size:12.5px;margin:0 0 10px">
+          ⚠️ <b>مسودة تحتاج مراجعة المحامي</b> — صيغة استرشادية، راجع البيانات والمواد والمواعيد على حالتك قبل التوقيع أو التقديم.</div>
+        ${tpl.basis?.length ? `<div class="tpl-basis" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px;font-size:12.5px">
+          <span style="color:var(--ink-soft)">📖 السند القانوني:</span>
+          ${tpl.basis.map(([law, art], i) => `<button class="ghost" data-basis="${i}" style="padding:4px 10px;font-size:12.5px">${esc(basisLabel(law, art))}</button>`).join('')}
+        </div><div id="tpl-basis-box"></div>` : ''}
         <div class="row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:10px">
           <div><label>⚡ املا من قضية</label><select id="tpl-case"><option value="">— من غير —</option></select></div>
           <div><label>⚡ أو من موكل</label><select id="tpl-client"><option value="">— من غير —</option></select></div>
@@ -138,8 +139,10 @@ export function mountTemplates(host, { onSave } = {}) {
             <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
               <button class="ghost" id="tpl-copy">📋 نسخ</button>
               <div id="tpl-export"></div>
+              <button class="ghost" id="tpl-review" title="الذكاء الاصطناعي بيقرا الصيغة بعد ما تملاها ويقولك الناقص — مش بيغيّر فيها حاجة">🤖 راجع الصيغة بالذكاء</button>
               ${onSave ? '<button class="primary" id="tpl-save">💾 حفظ في القضية</button>' : ''}
             </div>
+            <div id="tpl-review-box"></div>
           </div>
         </div>
         <p style="font-size:12px;color:var(--ink-soft);margin:10px 0 0">📝 راجع المستند وعدّل البنود حسب حالتك قبل التوقيع. الخانة الفاضية بتطلع نقط (${DOTS}) عشان تتكتب بخط اليد.</p>
@@ -173,9 +176,16 @@ export function mountTemplates(host, { onSave } = {}) {
       }
       render();
     };
-    applyAuto(); // التاريخ واسم المكتب
+    applyAuto(); // التاريخ
+    host.querySelectorAll('[data-basis]').forEach(b => b.addEventListener('click', () => {
+      const [law, art] = tpl.basis[Number(b.dataset.basis)];
+      showArticle(host.querySelector('#tpl-basis-box'), law, art);
+    }));
+    host.querySelector('#tpl-review').addEventListener('click', () => reviewWithAi(host, tpl, fillTemplate(tpl, values)));
 
-    await loadPickers();
+    await Promise.all([loadPickers(), loadOffice()]);
+    if (!host.querySelector('#tpl-case')) return; // المستخدم رجع للقايمة
+    applyAuto(); // اسم المكتب وعنوانه بعد ما اتحملوا
     const caseSel = host.querySelector('#tpl-case'), clientSel = host.querySelector('#tpl-client');
     if (!caseSel) return; // المستخدم رجع للقايمة
     caseSel.innerHTML += (cases || []).map(c => `<option value="${c.id}">${esc([c.case_number, c.client_name, c.court].filter(Boolean).join(' — ') || 'قضية #' + c.id)}</option>`).join('');
@@ -192,10 +202,63 @@ export function mountTemplates(host, { onSave } = {}) {
     });
     mountExportMenu(host.querySelector('#tpl-export'), () => ({
       title: tpl.title, meta: [], blocks: [{ type: 'text', text: fillTemplate(tpl, values) }],
+      letterhead: { name: officeInfo?.name ? (/^مكتب\s/.test(officeInfo.name) ? officeInfo.name : `مكتب ${officeInfo.name}`) : '', lines: [officeInfo?.address, [officeInfo?.phone, officeInfo?.email].filter(Boolean).join(' · ')] },
     }), { formats: ['word', 'pdf'], label: '⬇️ Word / طباعة', filename: tpl.title });
     host.querySelector('#tpl-save')?.addEventListener('click', () =>
       onSave({ title: tpl.title, body: fillTemplate(tpl, values), source: 'template', template_id: tpl.id, case_id: kase?.id || null }));
   };
 
   list();
+}
+
+// ============================================================
+// السند القانوني: نص المادة من المكتبة القانونية بتاعة البرنامج (مش من ذاكرة حد)
+// ============================================================
+let lawsCache = null;
+async function findLaw(lawKey) {
+  if (!lawsCache) { const r = await apiJson('/api/library/laws'); lawsCache = r?.laws || []; }
+  const want = (LAW_NAMES[lawKey]?.match || [lawKey]).map(normAr);
+  const hits = lawsCache.filter(l => want.some(w => normAr(l.law_name).includes(w)) && l.status !== 'repealed');
+  return hits.sort((a, b) => (b.articles || 0) - (a.articles || 0))[0] || null;
+}
+
+async function showArticle(box, lawKey, art) {
+  if (!box) return;
+  box.innerHTML = '<div class="empty" style="padding:10px">⏳ بجيب نص المادة…</div>';
+  try {
+    const law = await findLaw(lawKey);
+    if (!law) throw new Error('القانون ده مش موجود في المكتبة القانونية لسه');
+    const r = await apiJson(`/api/library/laws/${law.id}/search?q=${encodeURIComponent(String(art))}`);
+    const a = (r?.articles || []).find(x => String(x.article_number).replace(/\D/g, '') === String(art)) || (r?.articles || [])[0];
+    if (!a) throw new Error(`المادة ${art} مش لاقيها في «${law.law_name}» — راجعها في النص الرسمي`);
+    box.innerHTML = `<div class="card" style="margin:0 0 10px;padding:12px;border:1px solid var(--border-soft)">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px">
+        <b>${esc(a.article_number)} — ${esc(a.law_name)}</b>
+        <button class="ghost" data-close style="padding:2px 10px">✕</button></div>
+      ${a.status === 'repealed' ? '<div class="warn" style="margin-bottom:6px">⚠️ المادة دي متعلَّم عليها إنها ملغاة أو معدّلة — راجع النص الساري.</div>' : ''}
+      <div style="white-space:pre-wrap;line-height:1.9;font-size:13.5px">${esc(a.article_text)}</div></div>`;
+  } catch (e) {
+    box.innerHTML = `<div class="warn" style="margin:0 0 10px">${esc(e.message || 'مقدرتش أجيب المادة')} <button class="ghost" data-close style="padding:2px 10px">✕</button></div>`;
+  }
+  box.querySelector('[data-close]')?.addEventListener('click', () => { box.innerHTML = ''; });
+}
+
+// ============================================================
+// «راجع الصيغة بالذكاء»: ملاحظات بس، الصيغة نفسها مابتتغيرش
+// ============================================================
+async function reviewWithAi(host, tpl, text) {
+  const box = host.querySelector('#tpl-review-box');
+  const btn = host.querySelector('#tpl-review');
+  if (!box || !btn) return;
+  btn.disabled = true;
+  box.innerHTML = '<div class="empty" style="padding:10px">🤖 بيراجع الصيغة… (بياخد من 10 لـ30 ثانية)</div>';
+  try {
+    const r = await apiJson('/api/generate-doc/refine', { method: 'POST', body: JSON.stringify({ text, action: 'review', instruction: tpl.title }) });
+    box.innerHTML = `<div class="card" style="margin-top:10px;padding:12px;border:1px solid var(--border-soft)">
+      <b>🤖 ملاحظات المراجعة</b>
+      <div style="white-space:pre-wrap;line-height:1.9;font-size:13.5px;margin-top:6px">${esc(r?.review || r?.document || '')}</div>
+      <p style="font-size:12px;color:var(--ink-soft);margin:8px 0 0">ملاحظات آلية للاسترشاد — المحامي هو اللي يقرر.</p></div>`;
+  } catch (e) {
+    box.innerHTML = `<div class="warn" style="margin-top:10px">${esc(e.message || 'المراجعة مش متاحة دلوقتي')}</div>`;
+  } finally { btn.disabled = false; }
 }
