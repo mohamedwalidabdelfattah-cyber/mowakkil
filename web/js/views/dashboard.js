@@ -318,7 +318,7 @@ const onbSet = (k) => { try { localStorage.setItem(k, '1'); } catch {} };
 async function mountOnboarding(slot) {
   if (!slot || getRole() !== 'admin' || onbGet(onbKey())) return;
   let d;
-  try { d = await apiJson('/api/office/onboarding', { silent: true }); } catch { return; }
+  try { d = await apiJson('/api/office/onboarding', { silent: true, skipCache: true }); } catch { return; }
   if (!slot.isConnected) return;
   const steps = ONB_STEPS.filter(s => !s.feature || hasFeature(s.feature));
   const done = steps.filter(s => d.steps?.[s.key]).length;
@@ -341,6 +341,14 @@ async function mountOnboarding(slot) {
         </div>
         <button class="icon-btn" data-onb="hide" title="إخفاء" aria-label="إخفاء خطوات البداية">✕</button>
       </div>
+      ${!d.steps?.case ? `<div class="onb-start">
+        <div style="font-weight:700;margin:10px 0 6px">نبدأ بأول قضية — اختار الأسهل ليك:</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${hasFeature('ai') && !isSaudi() ? '<button class="btn btn-primary btn-sm" data-onb-start="photo">📷 صوّر صحيفة الدعوى أو الرول</button>' : ''}
+          <button class="btn btn-ghost btn-sm" data-onb-start="excel">📥 استورد من إكسل</button>
+          ${d.demo ? '<button class="btn btn-ghost btn-sm" data-onb-start="demo-open">🧪 افتح القضية التجريبية</button><button class="btn btn-ghost btn-sm" data-onb-start="demo-remove" style="color:var(--danger)">🧹 امسح التجربة</button>'
+            : '<button class="btn btn-ghost btn-sm" data-onb-start="demo">🧪 جرّب بقضية تجريبية</button>'}
+        </div></div>` : ''}
       <div class="onb-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
       <div class="onb-steps">
         ${steps.map((s, i) => {
@@ -353,6 +361,21 @@ async function mountOnboarding(slot) {
         }).join('')}
       </div>
     </div>`;
+  slot.querySelectorAll('[data-onb-start]').forEach(b => b.addEventListener('click', async () => {
+    const m = await import('../intake-ui.js');
+    const k = b.dataset.onbStart;
+    const again = () => mountOnboarding(slot);
+    try {
+      if (k === 'photo') return m.openPhotoIntake();
+      if (k === 'excel') return m.openExcelImport();
+      if (k === 'demo-remove') { if (await m.removeDemo()) again(); return; }
+      const caseId = k === 'demo' ? (await m.startDemo()).case_id : d.demo;
+      const { showCaseDetail } = await import('./cases.js');
+      const { showView } = await import('../router.js');
+      await showView('cases');
+      showCaseDetail(caseId);
+    } catch (e) { const { toast } = await import('../ui.js'); toast(e.message, 'bad'); }
+  }));
   slot.querySelector('[data-onb="hide"]').addEventListener('click', () => {
     onbSet(onbKey()); if (allDone) onbSet(onbKey() + '_done');
     slot.innerHTML = '';

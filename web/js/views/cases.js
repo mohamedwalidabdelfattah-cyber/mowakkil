@@ -62,6 +62,8 @@ export async function render(host) {
           <div class="meta" style="margin:2px 0 0"><span id="cases-count">${cases.length}${hasMore ? '+' : ''}</span> ${currentFilters.archived ? 'قضية مؤرشفة' : 'قضية مفتوحة'}</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${can('cases.create') && can('ai.use') && !isSaudi() ? '<button class="btn btn-ghost" data-intake="photo" title="صوّر صحيفة الدعوى أو الرول والبرنامج يقرا البيانات">📷 من صورة</button>' : ''}
+          ${can('cases.create') && can('clients.create') && can('agenda.create') ? '<button class="btn btn-ghost" data-intake="excel" title="استورد قضاياك وموكلينك وجلساتك من شيت إكسل">📥 من إكسل</button>' : ''}
           <button class="btn btn-ghost" data-toggle-panel="session-panel">📅 جلسة جديدة</button>
           <button class="btn btn-primary" data-toggle-panel="case-panel">➕ قضية جديدة</button>
         </div>
@@ -160,6 +162,11 @@ export async function render(host) {
     `;
 
     bindPanels(host);
+    host.querySelectorAll('[data-intake]').forEach(b => b.addEventListener('click', async () => {
+      const m = await import('../intake-ui.js');
+      const onDone = () => render(host);
+      if (b.dataset.intake === 'photo') m.openPhotoIntake({ onDone }); else m.openExcelImport({ onDone });
+    }));
 
     // «عرض أكتر»: الصفحة اللي بعدها من السيرفر وتتضاف تحت
     host.querySelector('#cases-more-btn')?.addEventListener('click', async (ev) => {

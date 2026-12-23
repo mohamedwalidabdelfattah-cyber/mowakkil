@@ -178,6 +178,8 @@ const RULES = [
   [/^\/api\/holidays$/, m => (m === 'GET' ? 'cases.view' : 'settings.manage')],
   [/^\/api\/holidays\//, () => 'settings.manage'],
   [/^\/api\/calendar-feed$/, () => null],
+  // البداية في دقيقة: الاستيراد بيفحص صلاحيات القضايا والموكلين والأجندة جوه، والتجربة لمالك المكتب (adminOnly)
+  [/^\/api\/intake\//, () => null],
   [/^\/api\/limitations/, crud('cases')],
   [/^\/api\/judgments/, crud('cases')],
   // بوابة الموكل

@@ -141,7 +141,7 @@ const SHARED_CSS = `
 // ============================================================
 // Excel (.xlsx) — RTL + أعمدة بعرض مناسب + أرقام كأرقام
 // ============================================================
-async function ensureXlsx() {
+export async function ensureXlsx() {
   if (window.XLSX) return window.XLSX;
   await new Promise((resolve, reject) => {
     const s = document.createElement('script');

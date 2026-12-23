@@ -33,13 +33,15 @@ async function update({ request, env, authUser, officeId }) {
 async function onboarding({ env, officeId }) {
   const has = async (sql) => !!(await env.DB.prepare(sql).bind(officeId).first());
   const [client, kase, session, fee, portal, ai] = await Promise.all([
-    has('SELECT 1 FROM clients WHERE office_id = ? AND deleted_at IS NULL LIMIT 1'),
-    has('SELECT 1 FROM cases WHERE office_id = ? AND deleted_at IS NULL LIMIT 1'),
-    has('SELECT 1 FROM sessions s JOIN cases c ON c.id = s.case_id WHERE c.office_id = ? AND c.deleted_at IS NULL LIMIT 1'),
+    // القضية التجريبية (demo_items) مش بتتحسب خطوة
+    has(`SELECT 1 FROM clients WHERE office_id = ?1 AND deleted_at IS NULL AND id NOT IN (SELECT entity_id FROM demo_items WHERE office_id = ?1 AND entity = 'client') LIMIT 1`),
+    has(`SELECT 1 FROM cases WHERE office_id = ?1 AND deleted_at IS NULL AND id NOT IN (SELECT entity_id FROM demo_items WHERE office_id = ?1 AND entity = 'case') LIMIT 1`),
+    has(`SELECT 1 FROM sessions s JOIN cases c ON c.id = s.case_id WHERE c.office_id = ?1 AND c.deleted_at IS NULL AND s.id NOT IN (SELECT entity_id FROM demo_items WHERE office_id = ?1 AND entity = 'session') LIMIT 1`),
     has('SELECT 1 FROM fees WHERE office_id = ? LIMIT 1'),
     has('SELECT 1 FROM client_users WHERE office_id = ? LIMIT 1'),       // دعوة موكل لبوابة الموكل
     has('SELECT 1 FROM ai_usage WHERE office_id = ? AND used > 0 LIMIT 1'), // أي استخدام للذكاء الاصطناعي
   ]);
   const office = await env.DB.prepare('SELECT created_at FROM offices WHERE id = ?').bind(officeId).first();
-  return ok(env, { steps: { client, case: kase, session, fee, portal, ai }, created_at: office?.created_at || null });
+  const demo = await env.DB.prepare("SELECT entity_id FROM demo_items WHERE office_id = ? AND entity = 'case' LIMIT 1").bind(officeId).first().catch(() => null);
+  return ok(env, { steps: { client, case: kase, session, fee, portal, ai }, created_at: office?.created_at || null, demo: demo?.entity_id || null });
 }
