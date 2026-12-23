@@ -9,6 +9,8 @@ import { officeCountry } from '../lib/country.js';
 import { canAccessCase } from '../lib/permissions.js';
 import { buildCaseContext } from '../services/case-context.js';
 import { aiUserError } from '../lib/ai-errors.js';
+import { checkModeInput, MODE_FOOTER } from '../../web/js/ai-modes.js';
+import { modeInstructions } from '../services/ai-modes.js';
 
 const ATTACHMENT_MARK = '📎 **محتوى الملف المرفق';
 
@@ -77,6 +79,18 @@ async function chatHandler({ request, env, officeId, userId, access, authUser })
     if (!caseCtx) return cors(fail(env, 'القضية مش موجودة', 404), env, request);
   }
 
+  // وضع جاهز (اختياري): من غير mode الشات زي ما هو بالظبط
+  let modeText = '';
+  if (b.mode != null && b.mode !== '') {
+    const typed = lastMessage.content.split('\n---\n')[0];
+    const chk = checkModeInput(String(b.mode), {
+      text: typed, hasCase: !!caseCtx,
+      hasAttachment: !!attachmentText || lastMessage.content.includes(ATTACHMENT_MARK),
+    });
+    if (!chk.ok) return cors(fail(env, chk.error, 400), env, request);
+    modeText = modeInstructions(chk.mode.id);
+  }
+
   // ملف موكل مرفق أو بيانات قضية → لازم موافقة المكتب، ويتعامل حسب وضع الخصوصية.
   // من غير ملف (سؤال قانوني عام) → بنخفي البيانات الشخصية برضه ومن غير OpenRouter.
   const hasClientDoc = !!caseCtx || !!attachmentText || validMessages.some(m => m.content.includes(ATTACHMENT_MARK));
@@ -90,7 +104,7 @@ async function chatHandler({ request, env, officeId, userId, access, authUser })
 
   let result;
   try {
-    result = await chatWithAgent(env, validMessages, officeId, attachmentText, { route, masker, caseContext: caseCtx?.text || '' });
+    result = await chatWithAgent(env, validMessages, officeId, attachmentText, { route, masker, caseContext: caseCtx?.text || '', modeText });
   } catch (e) {
     console.error('chat error:', e.message);
     return cors(fail(env, aiUserError(e), 503), env, request);
@@ -103,6 +117,7 @@ async function chatHandler({ request, env, officeId, userId, access, authUser })
   } catch (e) {
     console.warn('citation check failed:', e.message);
   }
+  if (modeText) result.answer = String(result.answer || '') + MODE_FOOTER;
 
   try {
     if (!sessionId) {

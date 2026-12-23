@@ -5,6 +5,8 @@ import { mountExportMenu } from '../exporter.js';
 import { mountAiMeter } from '../ai-usage.js';
 import { mountDocStudio, saveDocDialog } from '../doc-studio.js';
 import { dateLocale, fmtDay, hijriDate, isSaudi } from '../country.js';
+import { AI_MODES, aiMode, checkModeInput } from '../ai-modes.js';
+import { bindDictation, dictationSupported } from '../dictation.js';
 
 const GOV_LINKS = [
   { name: 'منصة مصر الرقمية', desc: 'خدمات التوثيق والتقاضي الإلكتروني', url: 'https://digital.gov.eg', icon: '🇪🇬' },
@@ -81,6 +83,21 @@ export async function render(host) {
           <span id="chat-case-hint" style="font-size:12px;color:var(--ink-soft)"></span>
         </div>
 
+        <div class="chat-modes" role="group" aria-label="أوضاع جاهزة">
+          <span class="chat-modes-lbl">⚡ أوضاع جاهزة:</span>
+          ${AI_MODES.map(m => `<button type="button" class="chat-mode" data-mode="${m.id}" aria-pressed="false">${m.icon} ${esc(m.label)}</button>`).join('')}
+        </div>
+        <style>
+          .chat-modes{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--border-soft)}
+          .chat-modes-lbl{font-size:12.5px;font-weight:700;color:var(--ink-soft,#667085)}
+          .chat-mode{padding:4px 10px !important;font-size:12.5px !important;min-height:0 !important;border-radius:999px !important;border:1px solid var(--border-soft,#e4e7ec) !important;background:var(--surface,#fff) !important;color:var(--ink,#101828) !important;box-shadow:none !important;white-space:nowrap}
+          .chat-mode[aria-pressed="true"]{background:var(--brand,#0B2447) !important;color:#fff !important;border-color:var(--brand,#0B2447) !important}
+          .chat-mic-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:50%;border:none;background:transparent;color:var(--ink-soft,#667085);cursor:pointer;padding:0 !important;min-height:0 !important;box-shadow:none !important}
+          .chat-mic-btn.rec-on{background:#D92D20 !important;color:#fff !important;animation:micPulse 1.2s ease-in-out infinite}
+          @keyframes micPulse{50%{box-shadow:0 0 0 6px rgba(217,45,32,.2)}}
+          @media (prefers-reduced-motion:reduce){.chat-mic-btn.rec-on{animation:none}}
+        </style>
+
         <div id="chat-messages" class="chat-messages">
           <div class="chat-welcome">
             ${chatWelcome(true)}
@@ -104,6 +121,9 @@ export async function render(host) {
             </svg>
           </label>
           <textarea id="chat-input" class="chat-input" placeholder="اكتب سؤالك القانوني..." rows="1"></textarea>
+          <button type="button" id="chat-mic" class="chat-mic-btn" title="إملاء بالصوت" aria-label="إملاء بالصوت" aria-pressed="false" style="display:none">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>
+          </button>
           <button id="chat-send" class="chat-send-btn" title="إرسال">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="22" y1="2" x2="11" y2="13"/>
@@ -231,6 +251,22 @@ export async function render(host) {
     chatInput.style.height = Math.min(chatInput.scrollHeight, 120) + 'px';
   });
 
+  // ==================== الأوضاع الجاهزة + الإملاء ====================
+  const DEFAULT_PH = chatInput.placeholder;
+  let activeMode = null;
+  function setMode(id) {
+    activeMode = id && id !== activeMode ? id : null;
+    host.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === activeMode ? 'true' : 'false'));
+    chatInput.placeholder = activeMode ? aiMode(activeMode).placeholder : DEFAULT_PH;
+    if (activeMode) chatInput.focus();
+  }
+  host.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  const micBtn = host.querySelector('#chat-mic');
+  if (dictationSupported()) {
+    micBtn.style.display = '';
+    bindDictation(micBtn, chatInput, { lang: isSaudi() ? 'ar-SA' : 'ar-EG', onError: m => toast(m, 'bad') });
+  }
+
   // ==================== اقتراحات (حسب التخصص، أو أسئلة عن القضية المختارة) ====================
   let currentCaseId = null;
   let suggArea = 'general';
@@ -306,6 +342,7 @@ export async function render(host) {
   });
 
   function resetChat() {
+    setMode(null);
     chatHistory = [];
     currentSessionId = null;
     attachmentText = null;
@@ -384,7 +421,13 @@ export async function render(host) {
   }
 
   async function sendMessage() {
-    const text = chatInput.value.trim();
+    let text = chatInput.value.trim();
+    const mode = activeMode ? aiMode(activeMode) : null;
+    if (mode) {
+      const chk = checkModeInput(mode.id, { text, hasCase: !!currentCaseId, hasAttachment: !!attachmentText });
+      if (!chk.ok) { toast(chk.error, 'bad'); return; }
+      if (!text) text = mode.prompt;
+    }
     if (!text && !attachmentText) return;
 
     // ✅ ندمج النص + الملف في رسالة واحدة
@@ -395,13 +438,14 @@ export async function render(host) {
     }
 
     // نعرض للمستخدم النص الأساسي بس
-    const displayText = text || `📎 ${attachmentName}`;
+    const displayText = (mode ? `${mode.icon} ${mode.label}: ` : '') + (text || `📎 ${attachmentName}`);
     addMessage('user', displayText);
 
     chatHistory.push({ role: 'user', content: messageContent });
 
     chatInput.value = '';
     chatInput.style.height = 'auto';
+    if (mode) setMode(null);
     chatSend.disabled = true;
     addTyping();
 
@@ -413,6 +457,7 @@ export async function render(host) {
           messages: chatHistory,
           session_id: currentSessionId,
           case_id: currentCaseId,
+          ...(mode ? { mode: mode.id } : {}),
         }),
       });
 

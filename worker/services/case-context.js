@@ -2,8 +2,11 @@
 // سياق قضية للمساعد القانوني: بياناتها + الجلسات + المهام + مقتطفات من مستنداتها + آخر التحليلات + المستندات المحفوظة.
 // بيرجّع كمان أسماء الأطراف عشان الـ masker يخفيها قبل ما توصل لأي مزود ذكاء اصطناعي.
 import { getCaseDocumentsText } from './doc-text.js';
+import { appealType } from '../../web/js/appeal-deadlines.js';
 
 const DOCS_BUDGET = 6000;   // مقتطفات المستندات (الشات محتاج مساحة للأسئلة والإجابات)
+const OUTCOME = { for: 'لصالحنا', against: 'ضدنا', partial: 'جزئي' };
+const STATUS = { open: 'الميعاد مفتوح', filed: 'اترفع الطعن', waived: 'اتنازلنا عن الطعن' };
 const clip = (s, n) => { s = String(s || '').replace(/\s+\n/g, '\n').trim(); return s.length > n ? s.slice(0, n) + '…' : s; };
 
 export async function buildCaseContext(env, officeId, caseId) {
@@ -14,11 +17,13 @@ export async function buildCaseContext(env, officeId, caseId) {
   if (!c) return null;
 
   const q = (sql, ...b) => env.DB.prepare(sql).bind(...b).all().then(r => r.results || []).catch(() => []);
-  const [sessions, tasks, analyses, saved] = await Promise.all([
+  const [sessions, tasks, analyses, saved, judgments] = await Promise.all([
     q(`SELECT session_date, notes FROM sessions WHERE case_id = ? ORDER BY session_date DESC LIMIT 12`, caseId),
     q(`SELECT title, status, due_date FROM tasks WHERE case_id = ? AND office_id = ? ORDER BY id DESC LIMIT 12`, caseId, officeId),
     q(`SELECT type, title, result_json, created_at FROM analyses WHERE office_id = ? AND (case_id = ? OR (type = 'case_ai' AND file_name = ?)) ORDER BY id DESC LIMIT 3`, officeId, caseId, `case:${caseId}`),
     q(`SELECT title, created_at FROM generated_documents WHERE office_id = ? AND case_id = ? ORDER BY id DESC LIMIT 8`, officeId, caseId),
+    // الأحكام ومواعيد الطعن (فهرس idx_judgments_case) — جدول 070، ولو مش موجود بيرجع فاضي
+    q(`SELECT appeal_type, judgment_date, outcome, deadline, status FROM judgments WHERE case_id = ? AND office_id = ? AND deleted_at IS NULL ORDER BY judgment_date DESC LIMIT 5`, caseId, officeId),
   ]);
 
   let docsText = '';
@@ -48,6 +53,7 @@ ${lines.join('\n')}
 ${sessions.length ? `\nالجلسات (الأحدث أولاً):\n${sessions.map(s => `- ${s.session_date}${s.notes ? ': ' + clip(s.notes, 300) : ''}`).join('\n')}` : ''}
 ${tasks.length ? `\nالمهام:\n${tasks.map(t => `- ${t.title} (${t.status || '—'}${t.due_date ? '، موعدها ' + t.due_date : ''})`).join('\n')}` : ''}
 ${analysesText ? `\nتحليلات سابقة:\n${analysesText}` : ''}
+${judgments.length ? `\nالأحكام:\n${judgments.map(j => `- حكم ${j.judgment_date || '—'}${OUTCOME[j.outcome] ? ' (' + OUTCOME[j.outcome] + ')' : ''} · ${appealType(j.appeal_type)?.label || j.appeal_type}: آخر ميعاد ${j.deadline || '—'}${STATUS[j.status] ? ' — ' + STATUS[j.status] : ''}`).join('\n')}` : ''}
 ${saved.length ? `\nمستندات اتكتبت للقضية: ${saved.map(s => s.title).join('، ')}` : ''}
 ${docsText ? `\nمقتطفات من مستندات القضية:\n${docsText}` : ''}
 ===== نهاية بيانات القضية =====

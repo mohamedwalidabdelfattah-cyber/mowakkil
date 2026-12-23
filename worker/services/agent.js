@@ -136,7 +136,7 @@ const MAX_TOOL_RESULT = 9000;   // حد حجم نتيجة الأداة اللي 
 
 // privacy: { route: 'balanced'|'strict', masker } — الشات دايماً بيخفي البيانات الشخصية،
 // والملفات المرفقة بتتعامل حسب إعداد خصوصية المكتب (routes/chat.js)
-export async function chatWithAgent(env, messages, officeId, attachmentText = null, { route = 'balanced', masker = null, caseContext = '' } = {}) {
+export async function chatWithAgent(env, messages, officeId, attachmentText = null, { route = 'balanced', masker = null, caseContext = '', modeText = '' } = {}) {
   let processedMessages = messages.slice(-MAX_HISTORY);
   if (processedMessages[0]?.role === 'assistant') processedMessages = processedMessages.slice(1);
 
@@ -165,7 +165,8 @@ export async function chatWithAgent(env, messages, officeId, attachmentText = nu
   if (country !== 'SA') {
     try {
       const recentUser = processedMessages.filter(m => m.role === 'user').slice(-2).map(m => m.content.split('\n---\n')[0]).join('\n');
-      const text = [recentUser, attachmentText ? String(attachmentText).slice(0, 2500) : ''].filter(Boolean).join('\n').slice(0, 4000);
+      // في الأوضاع الجاهزة السؤال بيبقى قصير («لخّص القضية») فبندوّر كمان بموضوع القضية نفسها
+      const text = [recentUser, attachmentText ? String(attachmentText).slice(0, 2500) : '', modeText && caseContext ? String(caseContext).slice(0, 1500) : ''].filter(Boolean).join('\n').slice(0, 4000);
       const caseType = ((String(caseContext).match(/نوع القضية:\s*([^\n]+)/) || [])[1] || '').trim();
       const ctx = await buildLegalContext(env, { caseType, text, country: 'EG', route, masker, useAI: false });
       legalBlock = `\n\n=== السياق القانوني الجاهز (من قاعدة البيانات — استخدمه أولاً) ===\n${ctx.skillText}\n\nالمواد:\n${ctx.articlesText}\n\n${STRICT_RULES}`;
@@ -174,7 +175,7 @@ export async function chatWithAgent(env, messages, officeId, attachmentText = nu
     }
   }
   // محادثة عن قضية معيّنة: سياقها بيتحط مع التعليمات (chatCompletion بيخفي الأسماء فيه بالـ masker زي باقي الرسايل)
-  const system = localizeLegalPrompt(SYSTEM_PROMPT + legalBlock, country) + (caseContext ? `\n\n${caseContext}` : '');
+  const system = localizeLegalPrompt(SYSTEM_PROMPT + legalBlock, country) + (caseContext ? `\n\n${caseContext}` : '') + (modeText || '');
   const currentMessages = [
     { role: 'system', content: system },
     ...processedMessages,
