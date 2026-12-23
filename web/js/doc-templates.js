@@ -229,6 +229,12 @@ export function mountTemplates(host, { onSave, start } = {}) {
 let lawsCache = null;
 async function findLaw(lawKey) {
   if (!lawsCache) { const r = await apiJson('/api/library/laws'); lawsCache = r?.laws || []; }
+  const exact = LAW_NAMES[lawKey]?.exact ? normAr(LAW_NAMES[lawKey].exact) : null;
+  if (exact) {
+    // اسم القانون قريب من قوانين تانية (زي الإجراءات الجنائية القديم والجديد) → المطابقة بالظبط الأول
+    // مفيش رجوع للمطابقة الجزئية: «قانون العمل» كانت هتجيب قانون العمل الملغي 12/2003 بالغلط
+    return lawsCache.find(l => normAr(l.law_name) === exact && l.status !== 'repealed') || null;
+  }
   const want = (LAW_NAMES[lawKey]?.match || [lawKey]).map(normAr);
   const hits = lawsCache.filter(l => want.some(w => normAr(l.law_name).includes(w)) && l.status !== 'repealed');
   return hits.sort((a, b) => (b.articles || 0) - (a.articles || 0))[0] || null;

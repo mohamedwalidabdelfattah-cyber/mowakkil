@@ -4,6 +4,8 @@
 //  2) كل {{خانة}} في النص ليها تعريف في fields، ومفيش خانة متعرفة ومش مستخدمة.
 //  3) كل سند [قانون، مادة] موجود فعلاً في ملف المواد laws-articles-v3.sql (من غير ما حد يخترع رقم مادة).
 //     وبيطبع أول سطر من نص كل مادة عشان المراجع البشري يتأكد إن المضمون مطابق.
+//     القوانين اللي مش في الملف ده (أحوال شخصية، عمل 14/2025، إجراءات جنائية، مستهلك…) بتتراجع على
+//     لقطة من المكتبة الحية: scripts/basis-live-snapshot.json — والمادة لازم تكون مش ملغاة.
 import fs from 'node:fs';
 import { CATEGORIES_EG, TEMPLATES_EG } from '../web/js/doc-templates-eg.js';
 import { CATEGORIES_EG_MORE, TEMPLATES_EG_MORE } from '../web/js/doc-templates-eg-more.js';
@@ -46,6 +48,15 @@ if (sql) {
     if (!db.has(key)) db.set(key, m[3].replace(/''/g, "'").replace(/^[-\s]+/, '').replace(/\s+/g, ' ').slice(0, 90));
   }
 }
+// --- لقطة المكتبة الحية
+const SNAP = new URL('./basis-live-snapshot.json', import.meta.url);
+const snap = fs.existsSync(SNAP) ? JSON.parse(fs.readFileSync(SNAP, 'utf8')).laws : {};
+const fromSnap = (law, art) => {
+  const a = snap[law]?.articles?.[art];
+  if (!a) return null;
+  return a.status === 'repealed' || a.status === 'unofficial' ? { bad: a.status } : { txt: a.text };
+};
+
 const cited = new Map();
 for (const t of all) for (const [law, art] of t.basis || []) {
   const k = `${law}|${art}`;
@@ -55,10 +66,16 @@ for (const t of all) for (const [law, art] of t.basis || []) {
 const report = [];
 for (const [k, users] of [...cited].sort()) {
   const [law, art] = k.split('|');
-  const txt = db.get(`${LAW_IN_SQL[law]}|${art}`);
-  if (!sql) continue;
+  let txt = LAW_IN_SQL[law] ? db.get(`${LAW_IN_SQL[law]}|${art}`) : null;
+  let src = '';
+  if (!txt) {
+    const s2 = fromSnap(law, art);
+    if (s2?.bad) { errors.push(`السند م ${art} ${LAW_NAMES[law]?.short}: المادة حالتها «${s2.bad}» في المكتبة (${users.join('، ')})`); continue; }
+    txt = s2?.txt; src = ' [لقطة حية]';
+  }
+  if (!sql && !txt) continue;
   if (!txt) errors.push(`السند م ${art} ${LAW_NAMES[law]?.short}: مش موجود في المكتبة (${users.join('، ')})`);
-  else report.push(`م ${art} ${LAW_NAMES[law].short}: ${txt}…  ← ${users.length} صيغة`);
+  else report.push(`م ${art} ${LAW_NAMES[law].short}${src}: ${txt}…  ← ${users.length} صيغة`);
 }
 
 const byCat = {};

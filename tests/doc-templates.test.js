@@ -1,5 +1,7 @@
 // tests/doc-templates.test.js — مكتبة الصيغ: البنية + التعبئة (من غير DOM ومن غير شبكة)
 import { describe, it, expect } from 'vitest';
+// لقطة المكتبة الحية (الاختبارات بتشتغل جوه workers فمفيش fs: بنستورد الـ JSON مباشرة)
+import SNAPSHOT from '../scripts/basis-live-snapshot.json';
 import { CATEGORIES_EG, TEMPLATES_EG } from '../web/js/doc-templates-eg.js';
 import { CATEGORIES_EG_MORE, TEMPLATES_EG_MORE } from '../web/js/doc-templates-eg-more.js';
 import { CATEGORIES_SA, TEMPLATES_SA } from '../web/js/doc-templates-sa.js';
@@ -45,10 +47,33 @@ describe('مكتبة الصيغ المصرية', () => {
     }
   });
 
-  it('الأحوال الشخصية والعمل من غير أزرار سند (الترقيم مش مؤكد)', () => {
-    for (const t of EG.filter(t => t.cat === 'family' || t.cat === 'labor')) {
-      expect(t.basis || [], t.id).toHaveLength(0);
+  it('فيها 400 صيغة على الأقل (الهدف: أكتر من ميزان برو 373)', () => {
+    expect(EG.length).toBeGreaterThanOrEqual(400);
+  });
+
+  it('سند القوانين اللي مش في ملف المواد (أحوال شخصية/عمل/إجراءات جنائية/مستهلك) موجود في لقطة المكتبة الحية ومش ملغي', () => {
+    const snap = SNAPSHOT.laws;
+    const SNAP_ONLY = ['ps1920', 'ps1929', 'ps2000', 'famcourts', 'labor', 'crimproc', 'consumer'];
+    let n = 0;
+    for (const t of EG) for (const [law, art] of t.basis || []) {
+      if (!SNAP_ONLY.includes(law)) continue;
+      const a = snap[law]?.articles?.[String(art)];
+      expect(a, `${t.id}: م ${art} ${law}`).toBeTruthy();
+      expect(['repealed', 'unofficial'], `${t.id}: م ${art} ${law}`).not.toContain(a.status);
+      n++;
     }
+    expect(n).toBeGreaterThan(50);
+    // القوانين اللي أسماؤها قريبة من قوانين تانية بتتطابق بالاسم بالظبط
+    for (const k of SNAP_ONLY) expect(LAW_NAMES[k].exact, k).toBe(snap[k].law_name);
+  });
+
+  it('مفيش حروف مكسورة (encoding) في نصوص الصيغ', () => {
+    for (const t of EG) expect(t.title + t.desc + t.body, t.id).not.toMatch(/[\uFFFD]|Ø|Ù[\u0080-\u00BF]/);
+  });
+
+  it('الإجراءات الجنائية بتشاور على القانون القديم الساري (150 لسنة 1950) مش الجديد', () => {
+    expect(LAW_NAMES.crimproc.exact).toBe('قانون الإجراءات الجنائية');
+    expect(LAW_NAMES.crimproc.name).toMatch(/150 لسنة 1950/);
   });
 });
 
