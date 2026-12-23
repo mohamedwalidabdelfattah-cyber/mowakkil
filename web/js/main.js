@@ -41,6 +41,7 @@ registerView('tasks',        () => import('./views/tasks.js'));
 registerView('judgments',    () => import('./views/judgments.js'));
 registerView('limitations',  () => import('./views/limitations.js'));
 registerView('papers',       () => import('./views/papers.js'));
+registerView('roll',         () => import('./views/roll.js'));
 registerView('reports',      () => import('./views/reports.js'));
 registerView('calc',         () => import('./views/calc.js'));
 registerView('search',       () => import('./views/search.js'));
@@ -64,6 +65,7 @@ const moreView = {
         { id: 'cases',     icon: 'briefcase', label: 'القضايا' },
         { id: 'clients',   icon: 'users',     label: 'الموكلون' },
         { id: 'agenda',    icon: 'calendar',  label: 'الأجندة' },
+        { id: 'roll',      icon: 'printer',   label: 'رول الجلسات' },
         { id: 'tasks',     icon: 'check',     label: 'المهام' },
         { id: 'judgments', icon: 'gavel',     label: 'الأحكام ومواعيد الطعن' },
         { id: 'limitations', icon: 'clock',   label: 'حاسبة التقادم' },

@@ -4,11 +4,14 @@ import { safeJson, toInt, isRealDate, isTime } from '../lib/validation.js';
 import { sessionWarnings } from '../lib/conflicts.js';
 import { autoEntryExpense } from '../services/accounting.js';
 import { createNotification } from './notifications.js';
-import { canAccessCase } from '../lib/permissions.js';
+import { canAccessCase, caseScope } from '../lib/permissions.js';
+import { checkDecision, decisionNote } from '../../web/js/roll.js';
 import { officeToday } from '../lib/today.js';
 
 export const routes = [
   { method: 'POST', path: '/api/sessions',                       handler: createSession },
+  { method: 'GET',  path: '/api/sessions/roll',                  handler: roll },
+  { method: 'POST', path: /^\/api\/sessions\/(\d+)\/decision$/, handler: decide },
   { method: 'PATCH',  path: /^\/api\/sessions\/(\d+)$/,          handler: updateSession },
   { method: 'DELETE', path: /^\/api\/sessions\/(\d+)$/,          handler: deleteSession },
   { method: 'GET',  path: '/api/session-expenses',               handler: listExpenses },
@@ -25,6 +28,58 @@ async function ownSession(env, officeId, access, authUser, id) {
   if (!s) return null;
   if (!(await canAccessCase(env, access, authUser, s.case_id))) return null;
   return s;
+}
+
+// الرول: جلسات يوم (الافتراضي بكرة بتوقيت المكتب) بالمحكمة والساعة والموكل والخصم والمحامين وآخر قرار
+async function roll({ env, officeId, url, access, authUser }) {
+  const today = await officeToday(env, officeId);
+  const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1);
+  const date = isRealDate(url.searchParams.get('date')) ? url.searchParams.get('date') : d.toISOString().slice(0, 10);
+  const sc = caseScope(access, authUser, 'c.id');
+  const { results } = await env.DB.prepare(
+    `SELECT s.id, s.case_id, s.session_date, s.session_time, s.notes, s.decision_type,
+            c.case_number, c.court, c.opponent_name, c.degree, cl.name AS client_name,
+            (SELECT GROUP_CONCAT(u.full_name, '، ') FROM case_members m JOIN users u ON u.id = m.user_id WHERE m.case_id = c.id) AS lawyers,
+            (SELECT p.notes FROM sessions p WHERE p.case_id = s.case_id AND p.session_date < s.session_date AND p.notes IS NOT NULL AND p.notes != ''
+              ORDER BY p.session_date DESC LIMIT 1) AS last_decision
+       FROM sessions s
+       JOIN cases c ON c.id = s.case_id AND c.office_id = ? AND c.deleted_at IS NULL
+       LEFT JOIN clients cl ON cl.id = c.client_id
+      WHERE s.session_date = ?${sc.sql}
+      ORDER BY c.court, s.session_time IS NULL, s.session_time
+      LIMIT 300`
+  ).bind(officeId, date, ...sc.binds).all();
+  return ok(env, { date, today, sessions: results || [] });
+}
+
+// «سجّل القرار» بعد الجلسة: القرار بيتكتب في ملاحظات الجلسة (نفس الخانة القديمة) + نوعه،
+// ولو تأجيل أو حجز للحكم الجلسة الجاية بتتعمل لوحدها (لو مش موجودة في نفس اليوم)
+async function decide({ request, env, authUser, officeId, access, params }) {
+  const id = toInt(params[0]);
+  const s = await ownSession(env, officeId, access, authUser, id);
+  if (!s) return fail(env, 'الجلسة مش موجودة', 404);
+  const b = await safeJson(request);
+  const d = checkDecision(b, s.session_date);
+  if (!d.ok) return fail(env, d.error, 400);
+  const note = decisionNote(d);
+  await env.DB.prepare(`UPDATE sessions SET notes = ?, decision_type = ?, decided_at = datetime('now') WHERE id = ?`).bind(note, d.type, id).run();
+  let nextId = null, warnings = [];
+  if (d.next_date) {
+    const dup = await env.DB.prepare('SELECT id FROM sessions WHERE case_id = ? AND session_date = ?').bind(s.case_id, d.next_date).first();
+    if (dup) nextId = dup.id;
+    else {
+      const r = await env.DB.prepare('INSERT INTO sessions (case_id, session_date, session_time, notes) VALUES (?,?,?,NULL)')
+        .bind(s.case_id, d.next_date, d.next_time || s.session_time || null).run();
+      nextId = r.meta.last_row_id;
+      try { warnings = await sessionWarnings(env, officeId, { caseId: s.case_id, date: d.next_date, time: d.next_time || s.session_time, excludeId: nextId }); }
+      catch (e) { console.warn('session warnings failed:', e.message); }
+    }
+  }
+  await audit(env, {
+    office_id: officeId, user_id: authUser.user_id, action: 'update', entity: 'session', entity_id: id, request,
+    metadata: { decision: d.type, next_date: d.next_date, next_session_id: nextId },
+  });
+  return ok(env, { id, notes: note, decision_type: d.type, next_session_id: nextId, ...(warnings.length ? { warnings } : {}) });
 }
 
 // تعديل جلسة: التاريخ والوقت والملاحظات (قرار الجلسة)

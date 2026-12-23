@@ -1088,3 +1088,6 @@ CREATE TABLE IF NOT EXISTS executions (id INTEGER PRIMARY KEY AUTOINCREMENT, off
 CREATE INDEX IF NOT EXISTS idx_executions_case ON executions(office_id, case_id);
 CREATE TABLE IF NOT EXISTS service_papers (id INTEGER PRIMARY KEY AUTOINCREMENT, office_id INTEGER NOT NULL, case_id INTEGER NOT NULL, paper_type TEXT NOT NULL DEFAULT 'petition', recipient TEXT, bailiff_office TEXT, sent_date TEXT, status TEXT NOT NULL DEFAULT 'sent', served_date TEXT, return_reason TEXT, notes TEXT, created_by INTEGER, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT, deleted_at TEXT);
 CREATE INDEX IF NOT EXISTS idx_service_papers_case ON service_papers(office_id, case_id);
+
+ALTER TABLE sessions ADD COLUMN decision_type TEXT;
+ALTER TABLE sessions ADD COLUMN decided_at TEXT;

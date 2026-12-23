@@ -10,7 +10,7 @@ try { state = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
 
 // كل شاشة محتاجة صلاحية إيه عشان تظهر في القايمة وتتفتح
 export const VIEW_PERMS = {
-  cases: 'cases.view', judgments: 'cases.view', limitations: 'cases.view', papers: 'cases.view', clients: 'clients.view', agenda: 'agenda.view', tasks: 'tasks.view',
+  cases: 'cases.view', judgments: 'cases.view', limitations: 'cases.view', papers: 'cases.view', roll: 'agenda.view', clients: 'clients.view', agenda: 'agenda.view', tasks: 'tasks.view',
   fees: 'fees.view', money: 'expenses.view', accounting: 'accounting.view', reports: 'reports.view',
   lawyers: 'lawyers.view', search: 'ai.use', team: 'team.manage', subscription: 'subscription.manage',
 };
