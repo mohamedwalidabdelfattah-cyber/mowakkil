@@ -104,6 +104,7 @@ describe('مواد إضافية لوضع تحليل العقد', () => {
     expect(t).toContain('المادة 96 من قانون التجارة عن تأخير البائع في التسليم');
     expect(t.indexOf('المادة 447')).toBeGreaterThan(-1);
     expect(t.indexOf('المادة 447')).toBeLessThan(t.indexOf('المادة 452'));
+    expect(t).toContain('بيبطل بس لو البائع تعمّد إخفاء العيب غشاً');
     expect(t).not.toContain('نص قديم ملغي');
     expect(t).not.toContain('خارج النطاق');
     expect(await modeArticles(env, 'contract', 'SA')).toBe('');
