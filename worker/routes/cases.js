@@ -7,6 +7,7 @@ import { requireLimit } from '../middleware/feature-gate.js';
 import { caseScope, can } from '../lib/permissions.js';
 import { officeToday } from '../lib/today.js';
 import { caseWarnings } from '../lib/conflicts.js';
+import { casePoaWarning } from './papers.js';
 import { STAGE_IDS, STALE_DAYS, APPEAL_SOON_DAYS } from '../../web/js/case-stages.js';
 
 export const routes = [
@@ -171,6 +172,8 @@ async function create({ request, env, authUser, officeId }) {
   let warnings = [];
   try {
     warnings = await caseWarnings(env, officeId, { id: r.meta.last_row_id, opponent_name: b.opponent_name, case_number: b.case_number, court: b.court });
+    const poa = await casePoaWarning(env, officeId, toInt(b.client_id));
+    if (poa) warnings.push(poa);
   } catch (e) { console.warn('case warnings failed:', e.message); }
 
   return ok(env, { id: r.meta.last_row_id, ...(warnings.length ? { warnings } : {}) }, 201);

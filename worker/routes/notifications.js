@@ -42,6 +42,7 @@ export const NOTIF_TYPES = {
   case_created:     { pref: 'notif_cases',    perm: 'cases.view',    cat: 'case' },
   appeal_deadline:  { pref: 'notif_cases',    perm: 'cases.view',    cat: 'case' }, // مواعيد الطعن (قبلها بـ 7 و3 ويوم ويومها)
   limitation_deadline: { pref: 'notif_cases', perm: 'cases.view',    cat: 'case' }, // التقادم (قبله بـ 30 و7 ويوم ويومه)
+  poa_expiry:       { pref: 'notif_clients',  perm: 'clients.view',  cat: 'client' }, // التوكيل بيخلص (قبله بـ 30 و7 ويوم ويومه)
   client_created:   { pref: 'notif_clients',  perm: 'clients.view',  cat: 'client' },
   limit_reached:    { pref: null, perm: 'subscription.manage', cat: 'system' },
   limit_warning:    { pref: null, perm: 'subscription.manage', cat: 'system' },
@@ -77,7 +78,7 @@ export function clearPrefsCache(officeId) { prefsCache.delete(officeId); }
 export const USER_PREF_KEYS = [...new Set(Object.values(NOTIF_TYPES).map(t => t.pref).filter(Boolean))];
 
 // التذكيرات اليومية (بتتعمل من الـ cron الصبح بدري) — بتوصل الجهاز في الساعة اللي المستخدم اختارها
-export const REMIND_TYPES = ['session_reminder', 'task_due', 'event_reminder', 'fee_overdue', 'appeal_deadline', 'limitation_deadline'];
+export const REMIND_TYPES = ['session_reminder', 'task_due', 'event_reminder', 'fee_overdue', 'appeal_deadline', 'limitation_deadline', 'poa_expiry'];
 const hour = (v, d) => { const n = Number(v); return Number.isInteger(n) && n >= 0 && n <= 23 ? n : d; };
 
 // إعدادات المستخدم (سطر واحد بالـ PRIMARY KEY). لو الجدول لسه مش موجود → الافتراضي

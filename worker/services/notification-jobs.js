@@ -6,6 +6,7 @@ import { cairoDay } from '../lib/ai-quota.js';
 import { getLimits, getUsage } from '../middleware/feature-gate.js';
 import { appealType, REMINDER_DAYS } from '../../web/js/appeal-deadlines.js';
 import { limitationType, LIMITATION_REMINDER_DAYS } from '../../web/js/limitation.js';
+import { POA_REMINDER_DAYS, labelOf, POA_TYPES } from '../../web/js/papers.js';
 
 // ============================================================
 // مساعدات التاريخ (توقيت القاهرة)
@@ -409,9 +410,48 @@ export async function checkLimitationDeadlines(env) {
   }
 }
 
+// التوكيلات اللي بتخلص (قبلها بـ 30 و7 ويوم ويومها) — بيقرا بفهرس idx_poas_expiry بس
+export async function checkPoaExpiry(env) {
+  try {
+    const today = cairoDay();
+    const { results } = await env.DB.prepare(
+      `SELECT p.id, p.office_id, p.expiry_date, p.poa_number, p.notary_office, p.poa_type, cl.name AS client_name, p.client_id
+       FROM poas p
+       JOIN clients cl ON cl.id = p.client_id AND cl.office_id = p.office_id AND cl.deleted_at IS NULL
+       WHERE p.expiry_date IN (?, ?, ?, ?) AND p.deleted_at IS NULL AND p.revoked_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM notifications n
+           WHERE n.reference_type = 'poa' AND n.reference_id = p.id
+             AND n.type = 'poa_expiry' AND date(n.created_at) = date('now')
+         )`
+    ).bind(...POA_REMINDER_DAYS.map(n => addDays(today, n))).all();
+    let made = 0;
+    for (const p of (results || [])) {
+      const left = daysBetween(today, p.expiry_date);
+      const ok = await createNotification(env, {
+        officeId: p.office_id,
+        type: 'poa_expiry',
+        title: `📜 ${left === 0 ? 'التوكيل بيخلص النهارده' : `التوكيل بيخلص ${whenLabel(left)}`} — ${p.client_name}`,
+        body: `توكيل ${labelOf(POA_TYPES, p.poa_type) || ''}${p.poa_number ? ' رقم ' + p.poa_number : ''}${p.notary_office ? ' · ' + p.notary_office : ''}\nبينتهي: ${p.expiry_date} — كلّم الموكل يجدده.`,
+        link: '#papers',
+        icon: '📜',
+        priority: left <= 1 ? 'urgent' : left <= 7 ? 'high' : 'normal',
+        referenceType: 'poa',
+        referenceId: p.id,
+        dueAt: p.expiry_date,
+      });
+      if (ok) made++;
+    }
+    return made;
+  } catch (e) {
+    console.error('checkPoaExpiry failed:', e.message);
+    return 0;
+  }
+}
+
 export async function runNotificationJobs(env) {
   console.log('=== Running notification jobs ===');
-  const [sessions, tasks, fees, limits, events, appeals, prescriptions] = await Promise.all([
+  const [sessions, tasks, fees, limits, events, appeals, prescriptions, poas] = await Promise.all([
     checkUpcomingSessions(env),
     checkDueTasks(env),
     checkOverdueFees(env),
@@ -419,7 +459,8 @@ export async function runNotificationJobs(env) {
     checkAgendaEvents(env),
     checkAppealDeadlines(env),
     checkLimitationDeadlines(env),
+    checkPoaExpiry(env),
   ]);
-  console.log(`✅ Created notifications: sessions=${sessions}, tasks=${tasks}, fees=${fees}, limits=${limits}, events=${events}, appeals=${appeals}, prescriptions=${prescriptions}`);
-  return { sessions, tasks, fees, limits, events, appeals, prescriptions };
+  console.log(`✅ Created notifications: sessions=${sessions}, tasks=${tasks}, fees=${fees}, limits=${limits}, events=${events}, appeals=${appeals}, prescriptions=${prescriptions}, poas=${poas}`);
+  return { sessions, tasks, fees, limits, events, appeals, prescriptions, poas };
 }

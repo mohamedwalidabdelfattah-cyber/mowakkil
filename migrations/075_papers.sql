@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS poas (id INTEGER PRIMARY KEY AUTOINCREMENT, office_id INTEGER NOT NULL, client_id INTEGER NOT NULL, poa_number TEXT, notary_office TEXT, poa_type TEXT NOT NULL DEFAULT 'cases', issue_date TEXT, expiry_date TEXT, revoked_at TEXT, notes TEXT, created_by INTEGER, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT, deleted_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_poas_client ON poas(office_id, client_id);
+CREATE INDEX IF NOT EXISTS idx_poas_expiry ON poas(expiry_date);
+CREATE TABLE IF NOT EXISTS executions (id INTEGER PRIMARY KEY AUTOINCREMENT, office_id INTEGER NOT NULL, case_id INTEGER NOT NULL, exec_number TEXT, exec_office TEXT, stage TEXT NOT NULL DEFAULT 'opened', amount REAL, opened_date TEXT, next_date TEXT, notes TEXT, created_by INTEGER, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT, deleted_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_executions_case ON executions(office_id, case_id);
+CREATE TABLE IF NOT EXISTS service_papers (id INTEGER PRIMARY KEY AUTOINCREMENT, office_id INTEGER NOT NULL, case_id INTEGER NOT NULL, paper_type TEXT NOT NULL DEFAULT 'petition', recipient TEXT, bailiff_office TEXT, sent_date TEXT, status TEXT NOT NULL DEFAULT 'sent', served_date TEXT, return_reason TEXT, notes TEXT, created_by INTEGER, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT, deleted_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_service_papers_case ON service_papers(office_id, case_id);

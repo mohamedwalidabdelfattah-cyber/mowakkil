@@ -28,6 +28,7 @@ const MENU = [
   { group: G_WORK, id: 'tasks',   icon: ICONS.check, label: 'المهام' },
   { group: G_WORK, id: 'judgments', icon: ICONS.gavel, label: 'الأحكام ومواعيد الطعن' },
   { group: G_WORK, id: 'limitations', icon: ICONS.clock, label: 'حاسبة التقادم' },
+  { group: G_WORK, id: 'papers', icon: ICONS.briefcase, label: 'التوكيلات والتنفيذ' },
   { group: G_WORK, id: 'lawyers', icon: ICONS.gavel, label: 'المحامون' },
   { group: G_WORK, id: 'search',  icon: ICONS.scale, label: 'البحث القانوني' },
   { group: G_WORK, id: 'library', icon: ICONS.book, label: 'المكتبة القانونية' },

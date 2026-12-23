@@ -18,6 +18,7 @@ import * as sessionsRoutes        from './routes/sessions.js';
 import * as tasksRoutes           from './routes/tasks.js';
 import * as judgmentsRoutes       from './routes/judgments.js'; // الأحكام ومواعيد الطعن
 import * as limitationsRoutes     from './routes/limitations.js'; // حاسبة التقادم
+import * as papersRoutes          from './routes/papers.js'; // التوكيلات والتنفيذ وأوراق المحضرين
 import * as holidaysRoutes        from './routes/holidays.js'; // عطلات المكتب
 import * as calendarFeedRoutes    from './routes/calendar-feed.js'; // اشتراك التقويم (ICS)
 import * as intakeRoutes          from './routes/intake.js'; // البداية في دقيقة: صورة/إكسل/تجربة
@@ -94,6 +95,7 @@ const OFFICE_ROUTES = [
   ...tasksRoutes.routes,
   ...judgmentsRoutes.routes,
   ...limitationsRoutes.routes,
+  ...papersRoutes.routes,
   ...holidaysRoutes.routes,
   ...calendarFeedRoutes.routes,
   ...intakeRoutes.routes,

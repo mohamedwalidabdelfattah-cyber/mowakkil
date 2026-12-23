@@ -181,6 +181,9 @@ const RULES = [
   // البداية في دقيقة: الاستيراد بيفحص صلاحيات القضايا والموكلين والأجندة جوه، والتجربة لمالك المكتب (adminOnly)
   [/^\/api\/intake\//, () => null],
   [/^\/api\/limitations/, crud('cases')],
+  // التوكيلات تبع الموكل، والتنفيذ وأوراق المحضرين تبع القضية
+  [/^\/api\/poas/, crud('clients')],
+  [/^\/api\/(executions|service-papers)/, crud('cases')],
   [/^\/api\/judgments/, crud('cases')],
   // بوابة الموكل
   [/^\/api\/clients\/(invite|cancel-invite|toggle-active|resend-invite|delete-account)$/, () => 'portal.manage'],
