@@ -5,6 +5,7 @@ import { AI_MODES, aiMode, checkModeInput, MODE_FOOTER } from '../web/js/ai-mode
 import { modeInstructions } from '../worker/services/ai-modes.js';
 import { appendDictated, dictationSupported } from '../web/js/dictation.js';
 import { buildCaseContext } from '../worker/services/case-context.js';
+import { SYSTEM_PROMPT } from '../worker/services/agent.js';
 
 describe('الأوضاع الجاهزة', () => {
   it('ستة أوضاع، وكل وضع ليه تعليمات فيها قواعد الأسانيد', () => {
@@ -19,6 +20,9 @@ describe('الأوضاع الجاهزة', () => {
     expect(modeInstructions('note')).toContain('ما تضيفش تحليل قانوني');
     expect(modeInstructions('memo')).toContain('متوسّعش معناها');
     expect(MODE_FOOTER).toContain('مسودة استرشادية');
+    // الشات العادي: نفس قاعدة السند (سطر واحد زيادة، من غير تغيير في شكل الإجابة)
+    expect(SYSTEM_PROMPT).toContain('متنسبش لمادة حكم مش مكتوب فيها');
+    expect(SYSTEM_PROMPT).toContain('ممنوع تخترع رقم مادة أو حكم نقض');
   });
 
   it('كل وضع محتاج إيه قبل الإرسال', () => {
