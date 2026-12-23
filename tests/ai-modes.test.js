@@ -16,6 +16,8 @@ describe('الأوضاع الجاهزة', () => {
     }
     expect(modeInstructions('hack')).toBe('');
     expect(modeInstructions('outcome')).toContain('ممنوع تكتب نسبة مئوية');
+    expect(modeInstructions('note')).toContain('ما تضيفش تحليل قانوني');
+    expect(modeInstructions('memo')).toContain('متوسّعش معناها');
     expect(MODE_FOOTER).toContain('مسودة استرشادية');
   });
 
