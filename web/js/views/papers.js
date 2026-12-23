@@ -12,7 +12,7 @@ import {
 let tab = 'poa';
 const TABS = [
   { id: 'poa', label: '📜 التوكيلات', api: '/api/poas', perm: 'clients' },
-  { id: 'exec', label: '🏁 ملفات التنفيذ', api: '/api/executions', perm: 'cases' },
+  { id: 'exec', label: '💼 ملفات التنفيذ', api: '/api/executions', perm: 'cases' },
   { id: 'paper', label: '📨 أوراق المحضرين', api: '/api/service-papers', perm: 'cases' },
 ];
 const opt = (v, t, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(t)}</option>`;

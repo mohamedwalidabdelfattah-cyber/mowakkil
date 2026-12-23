@@ -67,7 +67,7 @@ const moreView = {
         { id: 'tasks',     icon: 'check',     label: 'المهام' },
         { id: 'judgments', icon: 'gavel',     label: 'الأحكام ومواعيد الطعن' },
         { id: 'limitations', icon: 'clock',   label: 'حاسبة التقادم' },
-        { id: 'papers',    icon: 'briefcase', label: 'التوكيلات والتنفيذ' },
+        { id: 'papers',    icon: 'file', label: 'التوكيلات والتنفيذ' },
         { id: 'lawyers',   icon: 'gavel',     label: 'المحامون' },
         { id: 'search',    icon: 'scale',     label: 'البحث القانوني' },
         { id: 'library',   icon: 'book',      label: 'المكتبة القانونية' },

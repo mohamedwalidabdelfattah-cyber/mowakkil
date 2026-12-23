@@ -5,9 +5,9 @@
 export const STAGES = [
   { id: 'prep', label: 'تحضير', icon: '📝', hint: 'لسه ما اترفعتش أو مفيش جلسات' },
   { id: 'active', label: 'متداولة', icon: '⚖️', hint: 'ليها جلسات' },
-  { id: 'judgment', label: 'حكم', icon: '🔨', hint: 'صدر حكم وميعاد الطعن شغال' },
-  { id: 'appeal', label: 'طعن', icon: '📤', hint: 'اترفع طعن' },
-  { id: 'execution', label: 'تنفيذ', icon: '🏁', hint: 'تنفيذ الحكم' },
+  { id: 'judgment', label: 'حكم', icon: '👨‍⚖️', hint: 'صدر حكم وميعاد الطعن شغال' },
+  { id: 'appeal', label: 'طعن', icon: '⬆️', hint: 'اترفع طعن' },
+  { id: 'execution', label: 'تنفيذ', icon: '🏛️', hint: 'تنفيذ الحكم' },
   { id: 'closed', label: 'منتهية', icon: '✅', hint: 'خلصت' },
 ];
 export const STAGE_IDS = STAGES.map(s => s.id);
@@ -36,7 +36,7 @@ export const APPEAL_SOON_DAYS = 14;
 
 // الفلاتر الذكية — السيرفر بيطبقها بنفس المعنى (?smart=)
 export const SMART_FILTERS = [
-  { id: 'stale', label: '💤 راكدة', hint: `مفيش جلسة جاية وآخر جلسة من أكتر من ${STALE_DAYS} يوم (أو مفيش جلسات خالص)` },
+  { id: 'stale', label: '📭 راكدة', hint: `مفيش جلسة جاية وآخر جلسة من أكتر من ${STALE_DAYS} يوم (أو مفيش جلسات خالص)` },
   { id: 'fees', label: '💰 عليها أتعاب', hint: 'فيه أتعاب مستحقة ما اتدفعتش' },
   { id: 'appeal', label: '⏳ طعن قريب', hint: `آخر ميعاد طعن خلال ${APPEAL_SOON_DAYS} يوم` },
   { id: 'mine', label: '👤 قضاياي', hint: 'القضايا اللي انت في فريقها' },
