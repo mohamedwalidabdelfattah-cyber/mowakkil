@@ -10,7 +10,7 @@ import { canAccessCase } from '../lib/permissions.js';
 import { buildCaseContext } from '../services/case-context.js';
 import { aiUserError } from '../lib/ai-errors.js';
 import { checkModeInput, MODE_FOOTER } from '../../web/js/ai-modes.js';
-import { modeInstructions } from '../services/ai-modes.js';
+import { modeInstructions, modeArticles } from '../services/ai-modes.js';
 
 const ATTACHMENT_MARK = '📎 **محتوى الملف المرفق';
 
@@ -89,6 +89,7 @@ async function chatHandler({ request, env, officeId, userId, access, authUser })
     });
     if (!chk.ok) return cors(fail(env, chk.error, 400), env, request);
     modeText = modeInstructions(chk.mode.id);
+    modeText += await modeArticles(env, chk.mode.id, await officeCountry(env, officeId));
   }
 
   // ملف موكل مرفق أو بيانات قضية → لازم موافقة المكتب، ويتعامل حسب وضع الخصوصية.

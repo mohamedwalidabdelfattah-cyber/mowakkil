@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { env, SELF } from './setup.js';
 import { AI_MODES, aiMode, checkModeInput, MODE_FOOTER } from '../web/js/ai-modes.js';
-import { modeInstructions } from '../worker/services/ai-modes.js';
+import { modeInstructions, modeArticles, MODE_ARTICLES } from '../worker/services/ai-modes.js';
 import { appendDictated, dictationSupported } from '../web/js/dictation.js';
 import { buildCaseContext } from '../worker/services/case-context.js';
 import { SYSTEM_PROMPT } from '../worker/services/agent.js';
@@ -88,4 +88,26 @@ describe('الأوضاع في الـ API', () => {
     // قضية مكتب تاني: مفيش سياق
     expect(await buildCaseContext(env, o.office_id + 1000, kase)).toBe(null);
   }, 60000);
+});
+
+describe('مواد إضافية لوضع تحليل العقد', () => {
+  it('بيجيب مواد ضمان العيوب من المدني الساري بس، ومرتبة، ومش للسعودي ولا لباقي الأوضاع', async () => {
+    expect(MODE_ARTICLES.contract).toMatchObject({ law: 'القانون المدني', from: 447, to: 455 });
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO law_articles (law_name, article_number, article_text, country, status) VALUES ('القانون المدني', 'المادة 452', 'تسقط بالتقادم دعوى الضمان إذا انقضت سنة من وقت تسليم المبيع', 'EG', 'active')"),
+      env.DB.prepare("INSERT INTO law_articles (law_name, article_number, article_text, country, status) VALUES ('القانون المدني', 'المادة 447', 'يكون البائع ملزماً بالضمان إذا لم يتوافر في المبيع وقت التسليم الصفات', 'EG', 'active')"),
+      env.DB.prepare("INSERT INTO law_articles (law_name, article_number, article_text, country, status) VALUES ('القانون المدني (نسخة قديمة)', 'المادة 448', 'نص قديم ملغي', 'EG', 'repealed')"),
+      env.DB.prepare("INSERT INTO law_articles (law_name, article_number, article_text, country, status) VALUES ('القانون المدني', 'المادة 456', 'خارج النطاق', 'EG', 'active')"),
+    ]);
+    const t = await modeArticles(env, 'contract', 'EG');
+    expect(t).toContain('ضمان العيوب الخفية');
+    expect(t).toContain('المادة 96 من قانون التجارة عن تأخير البائع في التسليم');
+    expect(t.indexOf('المادة 447')).toBeGreaterThan(-1);
+    expect(t.indexOf('المادة 447')).toBeLessThan(t.indexOf('المادة 452'));
+    expect(t).not.toContain('نص قديم ملغي');
+    expect(t).not.toContain('خارج النطاق');
+    expect(await modeArticles(env, 'contract', 'SA')).toBe('');
+    expect(await modeArticles(env, 'memo', 'EG')).toBe('');
+    expect(await modeArticles(env, 'bogus', 'EG')).toBe('');
+  });
 });

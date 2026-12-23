@@ -36,3 +36,32 @@ export function modeInstructions(id) {
   if (!m || !INSTRUCTIONS[m.id]) return '';
   return `\n\n=== وضع جاهز ===\n${INSTRUCTIONS[m.id]}\n\n${CITE_RULES}`;
 }
+
+// مواد إضافية بتتجاب من القاعدة لأوضاع معيّنة (المكتب المصري بس) — أرقامها اتراجعت على نص المكتبة:
+// م 447–455 مدني: ضمان العيوب الخفية وصلاحية المبيع (447 الضمان، 449 الإخطار، 452 سقوط الدعوى بسنة،
+// 453 الاتفاق على تعديل الضمان وبطلان إسقاطه مع الغش، 455 ضمان الصلاحية لمدة).
+export const MODE_ARTICLES = {
+  contract: { law: 'القانون المدني', from: 447, to: 455, title: 'ضمان العيوب الخفية وصلاحية المبيع — القانون المدني',
+    note: 'لو العقد فيه بند عن العيوب أو الضمان، دي المواد المختصة. المادة 96 من قانون التجارة عن تأخير البائع في التسليم، مش عن العيوب.' },
+};
+
+export async function modeArticles(env, id, country) {
+  const spec = MODE_ARTICLES[id];
+  if (!spec || country === 'SA') return '';
+  const nums = [];
+  for (let n = spec.from; n <= spec.to; n++) nums.push(`المادة ${n}`);
+  try {
+    const { results } = await env.DB.prepare(
+      `SELECT article_number, article_text FROM law_articles
+       WHERE law_name = ? AND country = 'EG' AND status = 'active' AND article_number IN (${nums.map(() => '?').join(',')})
+       LIMIT 20`
+    ).bind(spec.law, ...nums).all();
+    const rows = (results || []).sort((a, b) => parseInt(a.article_number.replace(/\D/g, ''), 10) - parseInt(b.article_number.replace(/\D/g, ''), 10));
+    if (!rows.length) return '';
+    return `\n\n=== مواد من قاعدة البيانات لهذا الوضع: ${spec.title} ===\n${spec.note}\n`
+      + rows.map(r => `- ${r.article_number} مدني: ${String(r.article_text).slice(0, 700)}`).join('\n');
+  } catch (e) {
+    console.warn('mode articles failed:', e.message);
+    return '';
+  }
+}
