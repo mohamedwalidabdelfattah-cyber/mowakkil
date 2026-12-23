@@ -40,6 +40,7 @@ export const NOTIF_TYPES = {
   payment_received: { pref: 'notif_payments', perm: 'fees.view',     cat: 'payment' },
   invoice_created:  { pref: 'notif_payments', perm: 'invoices.view', cat: 'payment' },
   case_created:     { pref: 'notif_cases',    perm: 'cases.view',    cat: 'case' },
+  appeal_deadline:  { pref: 'notif_cases',    perm: 'cases.view',    cat: 'case' }, // مواعيد الطعن (قبلها بـ 7 و3 ويوم ويومها)
   client_created:   { pref: 'notif_clients',  perm: 'clients.view',  cat: 'client' },
   limit_reached:    { pref: null, perm: 'subscription.manage', cat: 'system' },
   limit_warning:    { pref: null, perm: 'subscription.manage', cat: 'system' },
@@ -75,7 +76,7 @@ export function clearPrefsCache(officeId) { prefsCache.delete(officeId); }
 export const USER_PREF_KEYS = [...new Set(Object.values(NOTIF_TYPES).map(t => t.pref).filter(Boolean))];
 
 // التذكيرات اليومية (بتتعمل من الـ cron الصبح بدري) — بتوصل الجهاز في الساعة اللي المستخدم اختارها
-export const REMIND_TYPES = ['session_reminder', 'task_due', 'event_reminder', 'fee_overdue'];
+export const REMIND_TYPES = ['session_reminder', 'task_due', 'event_reminder', 'fee_overdue', 'appeal_deadline'];
 const hour = (v, d) => { const n = Number(v); return Number.isInteger(n) && n >= 0 && n <= 23 ? n : d; };
 
 // إعدادات المستخدم (سطر واحد بالـ PRIMARY KEY). لو الجدول لسه مش موجود → الافتراضي
@@ -158,10 +159,12 @@ export function visibility(access, authUser, muted = []) {
       AND (n.reference_type IS NOT 'session' OR n.reference_id IN (
             SELECT s.id FROM sessions s JOIN case_members cm ON cm.case_id = s.case_id WHERE cm.user_id = ?))
       AND (n.reference_type IS NOT 'case' OR n.reference_id IN (SELECT case_id FROM case_members WHERE user_id = ?))
+      AND (n.reference_type IS NOT 'judgment' OR n.reference_id IN (
+            SELECT j.id FROM judgments j JOIN case_members cm ON cm.case_id = j.case_id WHERE cm.user_id = ?))
       AND (n.reference_type IS NOT 'event' OR n.reference_id IN (
             SELECT e.id FROM agenda_events e WHERE e.user_id = ?
               OR e.case_id IN (SELECT case_id FROM case_members WHERE user_id = ?)))`;
-    binds.push(uid, uid, uid, uid);
+    binds.push(uid, uid, uid, uid, uid);
   }
   return { sql, binds };
 }

@@ -38,6 +38,7 @@ registerView('clients',      () => import('./views/clients.js'));
 registerView('lawyers',      () => import('./views/lawyers.js'));
 registerView('fees',         () => import('./views/fees.js'));
 registerView('tasks',        () => import('./views/tasks.js'));
+registerView('judgments',    () => import('./views/judgments.js'));
 registerView('reports',      () => import('./views/reports.js'));
 registerView('calc',         () => import('./views/calc.js'));
 registerView('search',       () => import('./views/search.js'));
@@ -62,6 +63,7 @@ const moreView = {
         { id: 'clients',   icon: 'users',     label: 'الموكلون' },
         { id: 'agenda',    icon: 'calendar',  label: 'الأجندة' },
         { id: 'tasks',     icon: 'check',     label: 'المهام' },
+        { id: 'judgments', icon: 'gavel',     label: 'الأحكام ومواعيد الطعن' },
         { id: 'lawyers',   icon: 'gavel',     label: 'المحامون' },
         { id: 'search',    icon: 'scale',     label: 'البحث القانوني' },
         { id: 'library',   icon: 'book',      label: 'المكتبة القانونية' },

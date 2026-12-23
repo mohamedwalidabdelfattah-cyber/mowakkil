@@ -172,6 +172,9 @@ const RULES = [
   // فريق القضية
   [/^\/api\/cases\/\d+\/members$/, m => (m === 'GET' ? 'cases.view' : 'cases.edit')],
   [/^\/api\/cases/, crud('cases')],
+  // الأحكام ومواعيد الطعن: جزء من القضية (الحساب من غير حفظ = عرض)
+  [/^\/api\/judgments\/preview$/, () => 'cases.view'],
+  [/^\/api\/judgments/, crud('cases')],
   // بوابة الموكل
   [/^\/api\/clients\/(invite|cancel-invite|toggle-active|resend-invite|delete-account)$/, () => 'portal.manage'],
   [/^\/api\/clients/, crud('clients')],

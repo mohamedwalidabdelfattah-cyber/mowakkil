@@ -992,3 +992,30 @@ CREATE TABLE IF NOT EXISTS sa_push_log (
   day TEXT NOT NULL,
   PRIMARY KEY (admin_id, day)
 );
+
+CREATE TABLE judgments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  office_id INTEGER NOT NULL REFERENCES offices(id),
+  case_id INTEGER NOT NULL REFERENCES cases(id),
+  judgment_date TEXT NOT NULL,
+  served_date TEXT,
+  start_basis TEXT DEFAULT 'judgment',
+  court TEXT,
+  summary TEXT,
+  outcome TEXT,
+  appeal_type TEXT NOT NULL,
+  days INTEGER NOT NULL,
+  distance_km INTEGER DEFAULT 0,
+  distance_zone TEXT,
+  holidays TEXT,
+  deadline TEXT NOT NULL,
+  status TEXT DEFAULT 'open',
+  task_id INTEGER,
+  notes TEXT,
+  created_by INTEGER,
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT,
+  deleted_at TEXT
+);
+CREATE INDEX idx_judgments_office_deadline ON judgments(office_id, status, deadline);
+CREATE INDEX idx_judgments_case ON judgments(case_id);

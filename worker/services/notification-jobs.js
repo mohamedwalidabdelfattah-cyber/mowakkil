@@ -4,6 +4,7 @@
 import { createNotification, getOfficePrefs } from '../routes/notifications.js';
 import { cairoDay } from '../lib/ai-quota.js';
 import { getLimits, getUsage } from '../middleware/feature-gate.js';
+import { appealType, REMINDER_DAYS } from '../../web/js/appeal-deadlines.js';
 
 // ============================================================
 // مساعدات التاريخ (توقيت القاهرة)
@@ -318,15 +319,61 @@ export async function checkUsageLimits(env) {
 // ============================================================
 // تشغيل كل المهام
 // ============================================================
+// ============================================================
+// مواعيد الطعن في الأحكام: تنبيه قبل آخر يوم بـ 7 و3 ويوم، ويوم الميعاد نفسه
+// (الميعاد نفسه اتحسب وقت تسجيل الحكم — worker/routes/judgments.js)
+// ============================================================
+export async function checkAppealDeadlines(env) {
+  try {
+    const today = cairoDay();
+    const { results } = await env.DB.prepare(
+      `SELECT j.id, j.deadline, j.appeal_type, j.office_id, j.case_id, c.case_number, cl.name AS client_name
+       FROM judgments j
+       JOIN cases c ON c.id = j.case_id AND c.office_id = j.office_id
+       LEFT JOIN clients cl ON cl.id = c.client_id
+       WHERE j.status = 'open' AND j.deleted_at IS NULL AND c.deleted_at IS NULL
+         AND j.deadline IN (?, ?, ?, ?)
+         AND NOT EXISTS (
+           SELECT 1 FROM notifications n
+           WHERE n.reference_type = 'judgment' AND n.reference_id = j.id
+             AND n.type = 'appeal_deadline' AND date(n.created_at) = date('now')
+         )`
+    ).bind(...REMINDER_DAYS.map(n => addDays(today, n))).all();
+    let made = 0;
+    for (const j of (results || [])) {
+      const left = daysBetween(today, j.deadline);
+      const t = appealType(j.appeal_type);
+      const ok = await createNotification(env, {
+        officeId: j.office_id,
+        type: 'appeal_deadline',
+        title: `⏳ ${left === 0 ? 'النهارده آخر يوم' : `آخر ميعاد ${whenLabel(left)}`} — ${t?.label || 'طعن'}`,
+        body: `قضية ${j.case_number || '—'}${j.client_name ? ' · ' + j.client_name : ''}\nآخر يوم: ${j.deadline} — راجع الميعاد واعمل الصحيفة من شاشة الأحكام.`,
+        link: `#case-${j.case_id}`,
+        icon: '⏳',
+        priority: left <= 1 ? 'urgent' : left <= 3 ? 'high' : 'normal',
+        referenceType: 'judgment',
+        referenceId: j.id,
+        dueAt: j.deadline,
+      });
+      if (ok) made++;
+    }
+    return made;
+  } catch (e) {
+    console.error('checkAppealDeadlines failed:', e.message);
+    return 0;
+  }
+}
+
 export async function runNotificationJobs(env) {
   console.log('=== Running notification jobs ===');
-  const [sessions, tasks, fees, limits, events] = await Promise.all([
+  const [sessions, tasks, fees, limits, events, appeals] = await Promise.all([
     checkUpcomingSessions(env),
     checkDueTasks(env),
     checkOverdueFees(env),
     checkUsageLimits(env),
     checkAgendaEvents(env),
+    checkAppealDeadlines(env),
   ]);
-  console.log(`✅ Created notifications: sessions=${sessions}, tasks=${tasks}, fees=${fees}, limits=${limits}, events=${events}`);
-  return { sessions, tasks, fees, limits, events };
+  console.log(`✅ Created notifications: sessions=${sessions}, tasks=${tasks}, fees=${fees}, limits=${limits}, events=${events}, appeals=${appeals}`);
+  return { sessions, tasks, fees, limits, events, appeals };
 }

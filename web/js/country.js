@@ -14,6 +14,7 @@ export const COUNTRY_INFO = {
     idLabel: 'الرقم القومي', idHint: '14 رقم', phonePlaceholder: '01012345678',
     lawWord: 'القانون', lawsWord: 'القوانين', legalSystem: 'القانون المصري',
     feeCalculator: true,
+    appealDeadlines: true, // حاسبة مواعيد الطعن (قانون المرافعات المصري)
   },
   SA: {
     code: 'SA', name: 'السعودية', flag: '🇸🇦', currency: 'SAR', vat: 15, dial: '966',
@@ -21,6 +22,7 @@ export const COUNTRY_INFO = {
     idLabel: 'رقم الهوية / الإقامة', idHint: '10 أرقام', phonePlaceholder: '0512345678',
     lawWord: 'النظام', lawsWord: 'الأنظمة', legalSystem: 'الأنظمة السعودية',
     feeCalculator: false, // حاسبة الرسوم القضائية مبنية على القانون المصري
+    appealDeadlines: false,
   },
 };
 

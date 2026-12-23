@@ -10,7 +10,7 @@ try { state = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
 
 // كل شاشة محتاجة صلاحية إيه عشان تظهر في القايمة وتتفتح
 export const VIEW_PERMS = {
-  cases: 'cases.view', clients: 'clients.view', agenda: 'agenda.view', tasks: 'tasks.view',
+  cases: 'cases.view', judgments: 'cases.view', clients: 'clients.view', agenda: 'agenda.view', tasks: 'tasks.view',
   fees: 'fees.view', money: 'expenses.view', accounting: 'accounting.view', reports: 'reports.view',
   lawyers: 'lawyers.view', search: 'ai.use', team: 'team.manage', subscription: 'subscription.manage',
 };
@@ -45,6 +45,7 @@ export function canView(view) {
   const base = String(view || '').split('-')[0];
   // حاسبة الرسوم القضائية مبنية على القانون المصري — مش بتظهر للمكاتب السعودية
   if (base === 'calc' && !countryInfo().feeCalculator) return false;
+  if (base === 'judgments' && !countryInfo().appealDeadlines) return false;
   return can(VIEW_PERMS[view] || VIEW_PERMS[base]);
 }
 

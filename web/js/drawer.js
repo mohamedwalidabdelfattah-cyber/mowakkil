@@ -26,6 +26,7 @@ const MENU = [
   { group: G_WORK, id: 'clients', icon: ICONS.users, label: 'الموكلون' },
   { group: G_WORK, id: 'agenda',  icon: ICONS.calendar, label: 'الأجندة' },
   { group: G_WORK, id: 'tasks',   icon: ICONS.check, label: 'المهام' },
+  { group: G_WORK, id: 'judgments', icon: ICONS.gavel, label: 'الأحكام ومواعيد الطعن' },
   { group: G_WORK, id: 'lawyers', icon: ICONS.gavel, label: 'المحامون' },
   { group: G_WORK, id: 'search',  icon: ICONS.scale, label: 'البحث القانوني' },
   { group: G_WORK, id: 'library', icon: ICONS.book, label: 'المكتبة القانونية' },

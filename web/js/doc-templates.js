@@ -56,7 +56,8 @@ function sourceValue(src, { kase, client }) {
   }
 }
 
-export function mountTemplates(host, { onSave } = {}) {
+// start: { id, caseId, values } — يفتح صيغة معيّنة على طول متملية (من شاشة الأحكام: «اعمل صحيفة الطعن»)
+export function mountTemplates(host, { onSave, start } = {}) {
   const { categories, templates } = templatesFor();
   if (!templates.length) {
     host.innerHTML = `<div class="card"><div class="empty" style="line-height:1.9">
@@ -104,7 +105,7 @@ export function mountTemplates(host, { onSave } = {}) {
     if (!clients) { try { clients = await apiJson('/api/clients'); } catch { clients = []; } }
   };
 
-  const open = async (tpl) => {
+  const open = async (tpl, preset = null) => {
     const values = {};
     const auto = new Set(); // الخانات اللي اتملت تلقائي (بتتحدث لو القضية/الموكل اتغيروا)
     let kase = null, client = null;
@@ -196,6 +197,16 @@ export function mountTemplates(host, { onSave } = {}) {
       applyAuto();
     });
     clientSel.addEventListener('change', () => { client = (clients || []).find(c => String(c.id) === clientSel.value) || null; applyAuto(); });
+    if (preset?.caseId && (cases || []).some(c => String(c.id) === String(preset.caseId))) {
+      caseSel.value = String(preset.caseId);
+      caseSel.dispatchEvent(new Event('change'));
+    }
+    for (const [k, v] of Object.entries(preset?.values || {})) {
+      const el = fieldsBox.querySelector(`[data-k="${k}"]`);
+      if (!el || v == null || v === '') continue;
+      el.value = String(v); values[k] = el.value; auto.delete(k);
+    }
+    if (preset) render();
 
     host.querySelector('#tpl-copy').addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(fillTemplate(tpl, values)); toast('📋 اتنسخ', 'ok'); } catch { toast('انسخ يدوي', 'bad'); }
@@ -208,7 +219,8 @@ export function mountTemplates(host, { onSave } = {}) {
       onSave({ title: tpl.title, body: fillTemplate(tpl, values), source: 'template', template_id: tpl.id, case_id: kase?.id || null }));
   };
 
-  list();
+  const first = start?.id && templates.find(t => t.id === start.id);
+  if (first) open(first, start); else list();
 }
 
 // ============================================================
