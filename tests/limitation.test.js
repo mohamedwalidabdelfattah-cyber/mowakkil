@@ -16,14 +16,14 @@ describe('حاسبة التقادم', () => {
     expect(r.steps[0]).toContain('م 380');
   });
 
-  it('المدد: دوري 5، مهنيين 5، سنة، ضرائب 3، تجاري 7، شيك 6 شهور', () => {
+  it('المدد: دوري 5، مهنيين 5، سنة، ضرائب 3، تجاري 7، شيك سنة (م 531/1 بعد 156/2004)', () => {
     const d = t => computeLimitation({ type: t, startDate: '2026-01-15' }).deadline;
     expect(d('periodic')).toBe('2031-01-15');
     expect(d('professional')).toBe('2031-01-15');
     expect(d('one-year')).toBe('2027-01-15');
     expect(d('taxes')).toBe('2029-01-15');
     expect(d('commercial')).toBe('2033-01-15');
-    expect(d('cheque-recourse')).toBe('2026-07-15');
+    expect(d('cheque-recourse')).toBe('2027-01-15');
     expect(d('cheque-drawee')).toBe('2029-01-15');
   });
 
@@ -45,7 +45,7 @@ describe('حاسبة التقادم', () => {
       { kind: 'obstacle', from: '2021-01-01', to: '2021-01-10' }, { kind: 'obstacle', from: '2021-01-05', to: '2021-01-12' }] });
     expect(r.deadline).toBe('2035-01-13'); // 12 يوم
     // فترة وقف بعد التمديد بتتحسب كمان (المدة بتمتد جواها)
-    const s = computeLimitation({ type: 'cheque-recourse', startDate: '2026-01-01', suspensions: [
+    const s = computeLimitation({ type: 'manual', months: 6, startDate: '2026-01-01', suspensions: [
       { kind: 'obstacle', from: '2026-06-25', to: '2026-07-04' }, { kind: 'agent', from: '2026-07-10', to: '2026-07-11' }] });
     // 07-01 + 10 = 07-11 → فترة 10–11 جوه → + 2 = 07-13
     expect(s.deadline).toBe('2026-07-13');
