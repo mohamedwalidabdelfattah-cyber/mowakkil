@@ -392,9 +392,12 @@ const BOARD_CSS = `<style>
   .cb-card[draggable="true"]{cursor:grab}
   .cb-name{font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .cb-line{color:var(--ink-soft,#667085);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .cb-acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
-  .cb-acts button,.cb-acts select{font-size:12px;padding:3px 8px;min-height:0;height:auto;width:auto;margin:0;border-radius:8px}
-  .cb-auto{font-size:11px;color:var(--ink-soft,#667085)}
+  .cb-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+  .cb-num{font-weight:800;font-size:13.5px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cb-acts{display:flex;gap:6px;align-items:center;margin-top:8px}
+  .cb-acts select{flex:1;min-width:0;width:auto!important;font-size:12px!important;padding:4px 6px!important;min-height:0!important;height:30px!important;margin:0!important;border-radius:8px!important}
+  .cb-acts button{flex:0 0 auto;font-size:12px!important;padding:4px 10px!important;min-height:0!important;height:30px!important;margin:0!important;border-radius:8px!important}
+  .cb-auto{flex:0 0 auto;font-size:10.5px;color:var(--ink-soft,#667085);background:var(--surface-2,rgba(0,0,0,.05));border-radius:999px;padding:0 7px}
   .cb-empty{color:var(--ink-soft,#667085);padding:6px;font-size:12px}
 </style>`;
 function boardHTML(cases) {
@@ -408,18 +411,17 @@ function boardHTML(cases) {
         ${cols[s.id].map(c => {
           const st = caseStage(c);
           return `<div class="cb-card" data-card="${c.id}" ${edit ? 'draggable="true"' : ''}>
-            <div class="cb-name">${esc(c.client_name || '—')}</div>
-            <div class="cb-line mono">${esc(c.case_number || '—')}</div>
-            <div class="cb-line">${esc(c.court || '—')}</div>
+            <div class="cb-top"><span class="cb-num">${esc(c.case_number || 'قضية #' + c.id)}</span>${st.auto ? '<span class="cb-auto" title="المرحلة متحسبة تلقائي من الجلسات والأحكام — انقلها بنفسك لو مختلفة">تلقائي</span>' : ''}</div>
+            ${c.client_name ? `<div class="cb-name" style="font-weight:600;font-size:12.5px">👤 ${esc(c.client_name)}</div>` : ''}
+            ${c.court ? `<div class="cb-line">${esc(c.court)}</div>` : ''}
             ${c.next_session ? `<div class="cb-line" style="color:var(--primary);font-weight:600">📅 ${esc(c.next_session)}</div>` : ''}
             ${c.open_deadline && c.open_deadline >= t ? `<div class="cb-line" style="color:var(--danger)">⏳ آخر ميعاد طعن ${esc(c.open_deadline)}</div>` : ''}
             ${Number(c.fees_due) > 0.004 ? '<div class="cb-line">💰 عليها أتعاب</div>' : ''}
             <div class="cb-acts">
-              <button class="ghost" data-case-action="view" data-id="${c.id}">👁 تفاصيل</button>
               ${edit ? `<select data-move="${c.id}" aria-label="نقل لمرحلة">
                 ${STAGES.map(x => `<option value="${x.id}" ${x.id === st.id ? 'selected' : ''}>${x.label}</option>`).join('')}
-                ${st.auto ? '' : '<option value="">↺ تلقائي</option>'}</select>` : ''}
-              ${st.auto ? '<span class="cb-auto" title="المرحلة متحسبة تلقائي من الجلسات والأحكام — انقلها بنفسك لو مختلفة">تلقائي</span>' : ''}
+                ${st.auto ? '' : '<option value="">رجّعها تلقائي</option>'}</select>` : ''}
+              <button class="ghost" data-case-action="view" data-id="${c.id}">👁 تفاصيل</button>
             </div>
           </div>`;
         }).join('') || '<div class="cb-empty">—</div>'}
