@@ -79,6 +79,8 @@ const RULES = [
   ['PATCH',  /^\/api\/superadmin\/offices\/\d+$/, 'offices.manage'],
   ['POST',   /^\/api\/superadmin\/offices\/\d+\/change-plan$/, 'offices.manage'],
   ['GET',    `${P}/subscriptions`, 'payments.view'],
+  ['GET',    `${P}/referrals`, 'offices.manage'], // «ادعُ واكسب» (الإعدادات PUT للمالك بس)
+  ['POST',   /^\/api\/superadmin\/referrals\/\d+\/decide$/, 'offices.manage'],
   ['POST',   /^\/api\/superadmin\/offices\/\d+\/subscription$/, 'offices.manage'],
   ['DELETE', /^\/api\/superadmin\/offices\/\d+$/, OWNER],
   ['PATCH',  /^\/api\/superadmin\/users\/\d+\/reset-password$/, 'users.reset_password'],

@@ -87,7 +87,7 @@ const ENTITY_AR = {
   trust: 'أمانة', client_refund: 'رد رصيد للموكل', payroll: 'مرتبات', period_lock: 'قفل الفترة', client: 'موكل', case: 'قضية',
   session: 'جلسة', task: 'مهمة', journal: 'قيد', user: 'مستخدم', team: 'فريق', settings: 'إعدادات',
   poa: 'توكيل', execution: 'ملف تنفيذ', service_paper: 'ورقة محضرين', judgment: 'حكم', role: 'دور وصلاحيات', case_members: 'فريق القضية',
-  document: 'مستند', office: 'المكتب', limitation: 'ميعاد تقادم',
+  document: 'مستند', office: 'المكتب', limitation: 'ميعاد تقادم', referral: 'ادعُ واكسب',
 };
 const ACTION_AR = {
   create: 'إضافة', update: 'تعديل', delete: 'حذف', reverse: 'إلغاء', approve: 'موافقة', reject: 'رفض', login: 'دخول',
@@ -97,6 +97,7 @@ const ACTION_AR = {
   '2fa_recovery_regenerated': 'أكواد استرجاع جديدة',
   password_reset_by_super: 'باسورد مؤقت (بواسطة دعم موكّل)', support_unlock: 'فك قفل الحساب (بواسطة دعم موكّل)',
   support_clear_2fa: 'إيقاف التحقق بخطوتين (بواسطة دعم موكّل)', support_logout_all: 'خروج من كل الأجهزة (بواسطة دعم موكّل)',
+  referral_signup: 'مكتب سجّل من دعوتك', referral_reward: 'مكافأة دعوة', referral_approve: 'موافقة على دعوة', referral_reject: 'رفض دعوة', referral_revoke: 'إلغاء مكافأة دعوة',
 };
 // «الدخول والأمان»: الدخول، والباسوردات، والمستخدمين والصلاحيات
 const SECURITY_SQL = " AND (a.action IN ('login','login_failed','logout_all','password_change','reset_password','password_reset_requested','2fa_enabled','2fa_disabled','2fa_recovery_used','login_2fa_failed') OR a.entity IN ('user','role','team','case_members'))";

@@ -65,6 +65,11 @@
         <label class="label" for="password2">تأكيد كلمة المرور *</label>
         <input id="password2" class="input" type="password" placeholder="أعد كتابة كلمة المرور" required autocomplete="new-password" minlength="8">
       </div>
+      <div class="form-row" id="ref-row" hidden>
+        <label class="label" for="ref_code">كود الدعوة</label>
+        <input id="ref_code" class="input" type="text" dir="ltr" autocomplete="off" maxlength="12" style="text-transform:uppercase;letter-spacing:2px">
+        <div class="field-hint" id="ref-hint"></div>
+      </div>
       <div class="signup-terms">
         <label class="checkbox-label" style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
           <input type="checkbox" id="terms" required style="width:auto;">

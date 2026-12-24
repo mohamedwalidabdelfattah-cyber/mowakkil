@@ -11,6 +11,23 @@ const form = document.getElementById('signup-form');
 const btn = document.getElementById('signup-btn');
 const status = document.getElementById('signup-status');
 
+// «ادعُ واكسب»: لينك الدعوة فيه ?ref=… — بنحفظه (لو الزائر لفّ في الموقع قبل ما يسجّل) ونعرضه لو البرنامج شغال
+const REF_KEY = 'mowakkil_ref';
+(function initRef() {
+  try {
+    const fromUrl = new URLSearchParams(location.search).get('ref');
+    if (fromUrl) localStorage.setItem(REF_KEY, JSON.stringify({ code: fromUrl.slice(0, 12), at: Date.now() }));
+    const saved = JSON.parse(localStorage.getItem(REF_KEY) || 'null');
+    if (!saved || Date.now() - saved.at > 30 * 86400000) return;
+    fetch(API_BASE + '/api/referral/check?code=' + encodeURIComponent(saved.code)).then(r => r.json()).then(d => {
+      if (!d?.valid) return;
+      document.getElementById('ref-row').hidden = false;
+      document.getElementById('ref_code').value = saved.code.toUpperCase();
+      document.getElementById('ref-hint').textContent = `🎁 جاي بدعوة من زميل — تجربتك المجانية ${d.trial_days} يوم بدل 15`;
+    }).catch(() => {});
+  } catch {}
+})();
+
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   await doSignup();
@@ -50,6 +67,7 @@ async function doSignup() {
         email: email || null,
         password,
         country: selectedCountry, // مصر / السعودية
+        ref: (!document.getElementById('ref-row')?.hidden && document.getElementById('ref_code')?.value.trim()) || undefined,
         // مصدر الزيارة (إعلان فيسبوك/إنستجرام…) — من attribution.js
         attribution: (typeof window.mowakkilAttribution === 'function' && window.mowakkilAttribution()) || null,
       }),
@@ -61,6 +79,7 @@ async function doSignup() {
       throw new Error(data.error || 'فشل التسجيل');
     }
 
+    try { localStorage.removeItem(REF_KEY); } catch {}
     // نحفظ التوكن
     localStorage.setItem(STORAGE_KEYS.TOKEN, data.token);
     localStorage.setItem(STORAGE_KEYS.ROLE, data.role);

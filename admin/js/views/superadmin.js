@@ -19,6 +19,7 @@ import { mountChat, startChatBadgePolling } from './sa-chat.js';
 import { mountPlans } from './sa-plans.js';
 import { mountBroadcast } from './sa-broadcast.js';
 import { mountRevenue } from './sa-revenue.js';
+import { mountReferrals } from './sa-referrals.js';
 import { mountOverviewExtras, mountUsers, mountAudit, mountSettings, installPalette } from './sa-insights.js';
 import { toExcel } from '../exporter.js';
 import { contactButtons } from '../dial.js';
@@ -53,6 +54,7 @@ const SA_NAV = [
     ['plans', '💲', 'الباقات والأسعار', 'تعديل أسعار الباقات (شهري/سنوي، مصر/السعودية)'],
     ['revenue', '💰', 'الإيرادات', 'إيرادات بالشهر والباقة وطريقة الدفع + تصدير'],
     ['payments', '💳', 'طلبات الدفع', 'مراجعة التحويلات وتفعيل الاشتراكات'],
+    ['referrals', '🎁', 'ادعُ واكسب', 'برنامج الدعوات: الإعدادات والمكافآت والمراجعة'],
   ]],
   ['النظام', [
     ['ai', '🤖', 'الذكاء الاصطناعي', 'فحص النماذج وفهرسة القوانين'],
@@ -79,7 +81,7 @@ const TAB_PERM = {
   overview: null, chat: null, leads: null, notify: null, work: null, clients: null, crm: null, offices: null,
   followup: 'followup.send', team: 'team.monitor', payments: 'payments.view', subs: 'payments.view',
   sources: 'sources.view', ai: 'system.manage', laws: 'system.manage', alerts: 'system.manage',
-  users: 'users.reset_password', revenue: 'payments.approve', audit: 'owner', broadcast: 'owner', plans: 'owner', settings: 'system.manage',
+  users: 'users.reset_password', referrals: 'offices.manage', revenue: 'payments.approve', audit: 'owner', broadcast: 'owner', plans: 'owner', settings: 'system.manage',
 };
 
 export async function start(me) {
@@ -188,6 +190,7 @@ async function renderSABody() {
     <div class="card sa-pane" id="sa-plans" data-pane="plans" hidden></div>
     <div class="card sa-pane" id="sa-broadcast" data-pane="broadcast" hidden></div>
     <div class="card sa-pane" id="sa-revenue" data-pane="revenue" hidden></div>
+    <div class="card sa-pane" id="sa-referrals" data-pane="referrals" hidden></div>
     <div class="card sa-pane" id="sa-users" data-pane="users" hidden></div>
     <div class="card sa-pane" id="sa-audit" data-pane="audit" hidden></div>
     <div class="card sa-pane" id="sa-settings" data-pane="settings" hidden></div>
@@ -277,6 +280,7 @@ async function renderSABody() {
     plans: () => mountPlans(host.querySelector('#sa-plans')),
     broadcast: () => mountBroadcast(host.querySelector('#sa-broadcast')),
     revenue: () => mountRevenue(host.querySelector('#sa-revenue')),
+    referrals: () => mountReferrals(host.querySelector('#sa-referrals'), { isOwner: isOwner() }),
     users: () => mountUsers(host.querySelector('#sa-users'), { resetAndShow }),
     audit: () => mountAudit(host.querySelector('#sa-audit')),
     settings: () => mountSettings(host.querySelector('#sa-settings'), { openBank: openBankSettings, isOwner: isOwner(), go: (k) => { location.hash = '#/' + k; } }),

@@ -32,6 +32,7 @@ export async function render(host) {
       </div>` : ''}
   `;
 
+  if (getRole() === 'admin') import('../referral-card.js').then(m => m.mountReferral(host)).catch(() => {});
   import('../security-settings.js').then(m => m.mountSecurity(host)).catch(() => {});
 
   host.querySelector('#save-account').addEventListener('click', async () => {

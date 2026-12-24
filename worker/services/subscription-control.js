@@ -7,6 +7,7 @@
 // ملحوظة عن البيانات القديمة: زرار «تغيير الباقة» القديم كان بيحط subscriptions.status = 'active' من غير
 // ما يغيّر حالة المكتب، فمكاتب كتير في التجربة مكتوب لها «متقدمة نشط». عشان كده الحالة الحقيقية من offices.status.
 
+import { referralOnPaid } from '../lib/referral.js';
 import { createNotification } from '../routes/notifications.js';
 import { alertOwner } from '../lib/monitor.js';
 
@@ -149,6 +150,11 @@ export async function activatePlan(env, { officeId, plan, days = 30, until = nul
       body: expiresAt ? `شكراً لثقتك في مُوكِّل 🙏 اشتراكك شغال لحد ${arDate(expiresAt)}.` : 'شكراً لثقتك في مُوكِّل 🙏 اشتراكك مدى الحياة.',
     });
   }
+  // «ادعُ واكسب»: أول دفع حقيقي للمكتب ده → مكافأة اللي عزمه (لو فيه). أي غلط هنا ما يوقفش التفعيل
+  if (Number(payment?.amount) > 0) {
+    try { await referralOnPaid(env, officeId); }
+    catch (e) { console.error('referral reward failed', e?.message); }
+  }
   return { plan, expires_at: expiresAt, lifetime: isLifetime(plan), billing_period: billingPeriod };
 }
 
@@ -170,6 +176,25 @@ export async function extendTrial(env, { officeId, days, by = null, reason = '',
     });
   }
   return { trial_ends_at: end };
+}
+
+/** أيام هدية (مكافأة «ادعُ واكسب»): بتتضاف لآخر الاشتراك المدفوع، أو للتجربة لو مش مشترك. مدى الحياة: مفيش حاجة تتضاف */
+export async function grantDays(env, { officeId, days, by = null, reason = '', title = null, body = null }) {
+  const n = Math.round(Number(days));
+  if (!(n >= 1 && n <= 365)) throw new Error('عدد الأيام غلط');
+  const cur = await load(env, officeId);
+  if (!cur) throw new Error('المكتب مش موجود');
+  if (cur.office_status === 'active') {
+    if (isLifetime(cur.plan)) return { lifetime: true };
+    const end = iso(Math.max(Date.now(), ms(cur.expires_at) || 0) + n * DAY);
+    await env.DB.prepare(`UPDATE subscriptions SET expires_at = ?, updated_at = datetime('now') WHERE office_id = ?`).bind(end, officeId).run();
+    await history(env, officeId, cur, { status: 'active' }, by, reason || `هدية ${n} يوم لحد ${end.slice(0, 10)}`);
+    await notifyOffice(env, officeId, { title: title || `🎁 اتضافلك ${n} يوم`, body: (body ? body + ' ' : '') + `اشتراكك شغال لحد ${arDate(end)}.` });
+    return { end, kind: 'paid' };
+  }
+  const r = await extendTrial(env, { officeId, days: n, by, reason, notify: false });
+  await notifyOffice(env, officeId, { title: title || `🎁 اتضافلك ${n} يوم`, body: (body ? body + ' ' : '') + `تقدر تستخدم مُوكِّل لحد ${arDate(r.trial_ends_at)}.` });
+  return { end: r.trial_ends_at, kind: 'trial' };
 }
 
 /** تحديد تاريخ النهاية (تجربة أو اشتراك حسب حالة المكتب) */

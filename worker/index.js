@@ -46,6 +46,7 @@ import * as followupRoutes        from './routes/followup.js';
 import * as devEvalRoutes         from './routes/dev-eval.js';
 import * as libraryRoutes         from './routes/library.js';
 import * as integrationsRoutes    from './routes/integrations.js'; // الربط مع Target / أنظمة تانية
+import * as referralRoutes        from './routes/referral.js'; // «ادعُ واكسب»
 import { getAccess, permissionFor, can, canAccessCase } from './lib/permissions.js';
 import { loadSuperAdmin, saCan, saPermFor, denied } from './lib/sa-permissions.js';
 import * as saTeamRoutes          from './routes/sa-team.js';
@@ -65,6 +66,7 @@ const PUBLIC_ROUTES = [
   ...paddleRoutes.publicRoutes,       // إعدادات الدفع + استقبال إشعارات Paddle (موقّعة)
   ...calendarFeedRoutes.publicRoutes,  // رابط التقويم السري (ICS) — بصمة التوكن بس متخزنة
   ...integrationsRoutes.publicRoutes,  // رابط تصدير الموكلين السري + استقبال إشعارات Target (موقّعة)
+  ...referralRoutes.publicRoutes,     // «ادعُ واكسب»: هل كود الدعوة صالح (صفحة التسجيل)
   ...devEvalRoutes.publicRoutes,      // اختبار جودة الذكاء الاصطناعي — 404 في الإنتاج (محتاج AI_EVAL_KEY)
 ];
 
@@ -77,6 +79,7 @@ const SUPERADMIN_ROUTES = [
   ...saTeamRoutes.routes,   // فريق المبيعات: الحسابات والصلاحيات وتوزيع الشغل والمتابعة
   ...saSalesRoutes.routes,     // هدف اليوم وسكريبت المكالمة ومتابعة الفريق
   ...saClientsRoutes.routes,   // كل العملاء (مكاتب + محتملين) وكارت العميل
+  ...referralRoutes.superadminRoutes, // «ادعُ واكسب»: الإعدادات والدعوات
 ];
 
 const CLIENT_PORTAL_ROUTES = [
@@ -85,6 +88,7 @@ const CLIENT_PORTAL_ROUTES = [
 
 const OFFICE_ROUTES = [
   ...authRoutes.protectedRoutes,
+  ...referralRoutes.routes,
   ...officeRoutes.routes,
   ...clientsRoutes.routes,
   ...casesRoutes.routes,

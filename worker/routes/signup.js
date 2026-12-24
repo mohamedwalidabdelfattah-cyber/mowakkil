@@ -4,6 +4,7 @@
 
 import { ok, fail } from '../lib/response.js';
 import { normalizeAttribution } from '../lib/attribution.js';
+import { resolveReferral, recordReferral } from '../lib/referral.js';
 import { normalizeCountry, countryProfile } from '../lib/country.js';
 import { hashPassword } from '../lib/crypto.js';
 import { signJWT } from '../lib/jwt.js';
@@ -91,7 +92,9 @@ async function signup({ request, env }) {
 
   // 4) نعمل المكتب (ومعاه مصدر التسجيل: إعلان فيسبوك/إنستجرام…)
   const attr = normalizeAttribution(b.attribution);
-  const trialEnds = new Date(Date.now() + 15 * 86400000).toISOString();
+  // «ادعُ واكسب»: لو جاي بكود دعوة والبرنامج شغال، التجربة أطول. أي مشكلة هنا = تسجيل عادي
+  const ref = b.ref ? await resolveReferral(env, b.ref).catch(() => null) : null;
+  const trialEnds = new Date(Date.now() + (ref?.trialDays || 15) * 86400000).toISOString();
   const officeResult = await env.DB.prepare(
     `INSERT INTO offices (name, name_ar, status, trial_ends_at, timezone,
        signup_source, signup_medium, signup_campaign, signup_content, signup_referrer, signup_landing)
@@ -119,6 +122,11 @@ async function signup({ request, env }) {
     `INSERT INTO subscriptions (office_id, plan, status, trial_ends_at)
      VALUES (?, 'pro', 'trial', ?)`
   ).bind(officeId, trialEnds).run();
+
+  if (ref) {
+    try { await recordReferral(env, { referrerId: ref.referrerId, inviteeOfficeId: officeId, ip, trialDays: ref.trialDays, cfg: ref.cfg }); }
+    catch (e) { console.error('referral record failed:', e.message); }
+  }
 
   // 7) نعمل دليل الحسابات تلقائيًا
   try {

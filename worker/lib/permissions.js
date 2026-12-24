@@ -220,6 +220,7 @@ const RULES = [
   // الربط مع Target والأنظمة التانية: رابط التصدير ومفتاح الربط بيكشفوا بيانات الموكلين → المالك بس حتى في القراية
   [/^\/api\/integrations(\/|$)/, () => 'settings.manage'],
   [/^\/api\/subscription\/change$/, () => 'subscription.manage'],
+  [/^\/api\/referral$/, () => 'subscription.manage'],
   [/^\/api\/payment-requests$/, m => (m === 'POST' ? 'subscription.manage' : null)],
   [/^\/api\/paddle\/checkout$/, () => 'subscription.manage'],
 ];
