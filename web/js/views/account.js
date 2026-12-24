@@ -32,6 +32,8 @@ export async function render(host) {
       </div>` : ''}
   `;
 
+  import('../security-settings.js').then(m => m.mountSecurity(host)).catch(() => {});
+
   host.querySelector('#save-account').addEventListener('click', async () => {
     const st = document.getElementById('ac-status');
     st.textContent = 'جاري الحفظ...'; st.className = 'status';

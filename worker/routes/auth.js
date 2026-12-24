@@ -1,6 +1,7 @@
 import { ok, fail } from '../lib/response.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
-import { signJWT } from '../lib/jwt.js';
+import { signJWT, verifyJWT } from '../lib/jwt.js';
+import { newSecret, verifyTotp, otpauthUri, sealSecret, openSecret, newRecoveryCodes, hashRecovery } from '../lib/totp.js';
 import { passwordVersion, revokeTokensBefore } from '../lib/auth.js';
 import { checkRateLimit, peekRateLimit } from '../lib/rate-limit.js';
 import { audit } from '../lib/audit.js';
@@ -16,6 +17,8 @@ export const publicRoutes = [
   { method: 'POST', path: '/api/auth/setup', handler: setup },
   { method: 'POST', path: '/api/auth/login', handler: login },
   { method: 'POST', path: '/api/auth/forgot', handler: forgotPassword },
+  // الخطوة التانية في الدخول (لو المدير مفعّل التحقق بخطوتين)
+  { method: 'POST', path: '/api/auth/2fa', handler: loginSecondStep },
 ];
 
 // ============================================================
@@ -26,6 +29,11 @@ export const protectedRoutes = [
   { method: 'PATCH', path: '/api/auth/password', handler: changePassword },
   { method: 'POST',  path: '/api/auth/logout-all', handler: logoutAll },
   { method: 'POST',  path: '/api/auth/users',    handler: createUser, adminOnly: true },
+  // التحقق بخطوتين (اختياري، لمدير المكتب)
+  { method: 'GET',   path: '/api/auth/2fa/status',  handler: twoFaStatus, adminOnly: true },
+  { method: 'POST',  path: '/api/auth/2fa/setup',   handler: twoFaSetup, adminOnly: true },
+  { method: 'POST',  path: '/api/auth/2fa/enable',  handler: twoFaEnable, adminOnly: true },
+  { method: 'POST',  path: '/api/auth/2fa/disable', handler: twoFaDisable, adminOnly: true },
 ];
 
 // ------------------------------------------------------------
@@ -111,7 +119,10 @@ async function login({ request, env }) {
          WHERE id = ?`
       ).bind(LOGIN_FAILS_PER_ACCOUNT, lockAt, LOGIN_FAILS_PER_ACCOUNT, user.id).run();
     }
-    await audit(env, { action: 'login_failed', entity: 'user', request, metadata: { identifier } });
+    // لو الحساب معروف: يتسجل في سجل المكتب (من غير ما نكتب الإيميل/الرقم). لو مش معروف: السجل العام بس، والمعرّف متخبّي.
+    await audit(env, user
+      ? { office_id: user.office_id, user_id: user.id, action: 'login_failed', entity: 'user', entity_id: user.id, request }
+      : { action: 'login_failed', entity: 'user', request, metadata: { identifier: maskIdentifier(identifier) } });
     return fail(env, 'بيانات الدخول غلط', 401);
   }
   if (user.active === 0) return fail(env, 'الحساب موقوف', 403);
@@ -121,6 +132,17 @@ async function login({ request, env }) {
   ).bind(user.office_id).first();
   if (!office) return fail(env, 'المكتب غير موجود', 403);
 
+  // التحقق بخطوتين: الباسورد صح، بس لسه محتاجين الكود — بنرجّع تذكرة قصيرة (5 دقايق) مش توكن دخول
+  if (user.totp_enabled_at && user.totp_secret) {
+    const ticket = await signJWT({ t: '2fa', user_id: user.id, pv: passwordVersion(user.salt), until: Date.now() + 5 * 60000 }, env.JWT_SECRET + TICKET_SALT);
+    return ok(env, { need_2fa: true, ticket });
+  }
+  return issueLogin(env, user, office, request);
+}
+
+const TICKET_SALT = '|2fa-ticket'; // سر مختلف: التذكرة عمرها ما تنفع كتوكن دخول
+
+async function issueLogin(env, user, office, request, extraAudit = null) {
   await env.DB.prepare(
     `UPDATE users SET last_login_at = datetime('now'), failed_logins = 0 WHERE id = ?`
   ).bind(user.id).run();
@@ -132,7 +154,7 @@ async function login({ request, env }) {
 
   await audit(env, {
     office_id: user.office_id, user_id: user.id,
-    action: 'login', entity: 'user', entity_id: user.id, request,
+    action: 'login', entity: 'user', entity_id: user.id, request, metadata: extraAudit,
   });
 
   return ok(env, {
@@ -319,4 +341,89 @@ async function forgotPassword({ request, env, ctx }) {
     await audit(env, { office_id: user.office_id, action: 'password_reset_requested', entity: 'user', entity_id: user.id, request });
   }
   return ok(env, { received: true });
+}
+
+/** a***@x.com / 010****5678 — عشان سجل المحاولات الغلط ما يبقاش فيه بيانات كاملة */
+export function maskIdentifier(v) {
+  const t = String(v || '').trim();
+  if (t.includes('@')) { const [u, d] = t.split('@'); return `${u.slice(0, 1)}***@${d}`; }
+  return t.length > 6 ? `${t.slice(0, 3)}****${t.slice(-4)}` : '***';
+}
+
+// ============================================================
+// التحقق بخطوتين
+// ============================================================
+/** POST /api/auth/2fa { ticket, code } — code = 6 أرقام من التطبيق أو كود استرجاع */
+async function loginSecondStep({ request, env }) {
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  if (!(await checkRateLimit(env, `login2fa:${ip}`, 10, 300))) return fail(env, 'محاولات كتير — حاول تاني بعد 5 دقايق', 429);
+  const b = await safeJson(request);
+  const t = b && typeof b.ticket === 'string' ? await verifyJWT(b.ticket, env.JWT_SECRET + TICKET_SALT) : null;
+  if (!t || t.t !== '2fa' || !(t.until > Date.now())) return fail(env, 'انتهت مهلة الدخول — ادخل بالباسورد تاني', 401);
+  const user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(t.user_id).first();
+  if (!user || user.active === 0 || passwordVersion(user.salt) !== t.pv || !user.totp_enabled_at) return fail(env, 'انتهت مهلة الدخول — ادخل بالباسورد تاني', 401);
+  if (!(await checkRateLimit(env, `login2fa_user:${user.id}`, 10, 900))) return fail(env, 'محاولات كتير — حاول تاني بعد 15 دقيقة', 429);
+  const code = String(b.code || '').trim();
+  let how = null;
+  const secret = await openSecret(env, user.totp_secret);
+  if (/^\d[\d\s]{5,7}$/.test(code) && secret && (await verifyTotp(secret, code))) how = 'totp';
+  if (!how && code.replace(/[^A-Za-z0-9]/g, '').length === 10) {
+    const h = await hashRecovery(code);
+    const r = await env.DB.prepare(`UPDATE user_recovery_codes SET used_at = datetime('now') WHERE user_id = ? AND code_hash = ? AND used_at IS NULL`).bind(user.id, h).run();
+    if (r.meta?.changes) how = 'recovery';
+  }
+  if (!how) {
+    await audit(env, { office_id: user.office_id, user_id: user.id, action: 'login_2fa_failed', entity: 'user', entity_id: user.id, request });
+    return fail(env, 'الكود غلط', 401);
+  }
+  if (how === 'recovery') await audit(env, { office_id: user.office_id, user_id: user.id, action: '2fa_recovery_used', entity: 'user', entity_id: user.id, request });
+  const office = await env.DB.prepare('SELECT status, trial_ends_at FROM offices WHERE id = ?').bind(user.office_id).first();
+  if (!office) return fail(env, 'المكتب غير موجود', 403);
+  return issueLogin(env, user, office, request, { second_step: how });
+}
+
+async function twoFaStatus({ env, authUser }) {
+  const u = await env.DB.prepare('SELECT totp_enabled_at FROM users WHERE id = ?').bind(authUser.user_id).first();
+  const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM user_recovery_codes WHERE user_id = ? AND used_at IS NULL').bind(authUser.user_id).first();
+  return ok(env, { enabled: !!u?.totp_enabled_at, enabled_at: u?.totp_enabled_at || null, recovery_left: left?.n || 0 });
+}
+
+/** سر جديد (لسه مش متفعّل لحد ما الكود يتأكد) */
+async function twoFaSetup({ env, authUser }) {
+  const u = await env.DB.prepare('SELECT email, phone, totp_enabled_at FROM users WHERE id = ?').bind(authUser.user_id).first();
+  if (u?.totp_enabled_at) return fail(env, 'التحقق بخطوتين متفعّل بالفعل', 409);
+  const secret = newSecret();
+  await env.DB.prepare('UPDATE users SET totp_secret = ? WHERE id = ? AND totp_enabled_at IS NULL').bind(await sealSecret(env, secret), authUser.user_id).run();
+  return ok(env, { secret, uri: otpauthUri(secret, u?.email || u?.phone || 'office') });
+}
+
+/** تأكيد بالكود → التفعيل + 10 أكواد استرجاع بتظهر مرة واحدة */
+async function twoFaEnable({ request, env, authUser, officeId }) {
+  const b = await safeJson(request);
+  const u = await env.DB.prepare('SELECT totp_secret, totp_enabled_at FROM users WHERE id = ?').bind(authUser.user_id).first();
+  if (u?.totp_enabled_at) return fail(env, 'التحقق بخطوتين متفعّل بالفعل', 409);
+  const secret = await openSecret(env, u?.totp_secret);
+  if (!secret) return fail(env, 'ابدأ الإعداد من الأول', 400);
+  if (!(await verifyTotp(secret, b?.code))) return fail(env, 'الكود غلط — اتأكد إن ساعة الموبايل مظبوطة', 400);
+  const codes = newRecoveryCodes();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM user_recovery_codes WHERE user_id = ?').bind(authUser.user_id),
+    ...(await Promise.all(codes.map(async c => env.DB.prepare('INSERT INTO user_recovery_codes (user_id, code_hash) VALUES (?, ?)').bind(authUser.user_id, await hashRecovery(c))))),
+    env.DB.prepare(`UPDATE users SET totp_enabled_at = datetime('now') WHERE id = ?`).bind(authUser.user_id),
+  ]);
+  await audit(env, { office_id: officeId, user_id: authUser.user_id, action: '2fa_enabled', entity: 'user', entity_id: authUser.user_id, request });
+  return ok(env, { enabled: true, recovery_codes: codes });
+}
+
+/** الإيقاف محتاج الباسورد */
+async function twoFaDisable({ request, env, authUser, officeId }) {
+  const b = await safeJson(request);
+  const u = await env.DB.prepare('SELECT password_hash, salt FROM users WHERE id = ?').bind(authUser.user_id).first();
+  if (!u || !isStr(b?.password, 200) || !(await verifyPassword(b.password, u.password_hash, u.salt))) return fail(env, 'الباسورد غلط', 400);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL WHERE id = ?').bind(authUser.user_id),
+    env.DB.prepare('DELETE FROM user_recovery_codes WHERE user_id = ?').bind(authUser.user_id),
+  ]);
+  await audit(env, { office_id: officeId, user_id: authUser.user_id, action: '2fa_disabled', entity: 'user', entity_id: authUser.user_id, request });
+  return ok(env, { enabled: false });
 }

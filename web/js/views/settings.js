@@ -33,16 +33,18 @@ async function renderAuditTab(content) {
     if (m.lock_before !== undefined) parts.push(m.lock_before ? 'لحد ' + m.lock_before : 'اتفتح');
     return parts.join(' · ');
   };
-  let onlyMoney = true, offset = 0, rows = [];
+  let kind = 'money', offset = 0, rows = [];
   const load = async (reset) => {
     if (reset) { offset = 0; rows = []; }
-    const d = await apiJson(`/api/audit-log?limit=50&offset=${offset}${onlyMoney ? '&money=1' : ''}`, { skipCache: true });
+    const d = await apiJson(`/api/audit-log?limit=50&offset=${offset}${kind === 'money' ? '&money=1' : kind === 'security' ? '&kind=security' : ''}`, { skipCache: true });
     rows = rows.concat(d.rows || []); offset += (d.rows || []).length;
     content.innerHTML = `
       <div class="card">
         <h3>📜 سجل الحركات</h3>
-        <p class="meta" style="margin:0 0 10px;line-height:1.8">كل إضافة أو تعديل أو حذف، مين عمله ومتى. للقراءة بس — محدش يقدر يعدّل السجل ده.</p>
-        <label class="meta" style="display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="audit-money" ${onlyMoney ? 'checked' : ''}> الحركات المالية بس</label>
+        <p class="meta" style="margin:0 0 10px;line-height:1.8">كل إضافة أو تعديل أو حذف، وكل دخول أو محاولة دخول غلط، مين ومتى. للقراءة بس — محدش يقدر يعدّل السجل ده. تسجيلات الدخول بتتشال بعد 180 يوم، وباقي الحركات بتفضل.</p>
+        <div class="filter-tabs" role="tablist" style="margin-bottom:10px">
+          ${[['money', '💰 المالية'], ['security', '🔒 الدخول والأمان'], ['all', '📋 الكل']].map(([k, l]) => `<button data-audit-kind="${k}" class="${kind === k ? 'active' : ''}">${l}</button>`).join('')}
+        </div>
         ${rows.length ? `<div class="st-table-wrap"><table class="st-table">
           <thead><tr><th>الوقت</th><th>مين</th><th>الإجراء</th><th>التفاصيل</th></tr></thead>
           <tbody>${rows.map(r => `<tr>
@@ -53,7 +55,7 @@ async function renderAuditTab(content) {
           : '<div class="empty" style="padding:24px">مفيش حركات لسه</div>'}
         ${(rows.length && rows.length % 50 === 0) ? '<button class="btn btn-ghost btn-sm" id="audit-more" style="margin-top:10px">عرض أكتر</button>' : ''}
       </div>`;
-    content.querySelector('#audit-money')?.addEventListener('change', (e) => { onlyMoney = e.target.checked; load(true).catch(err => toast(err.message, 'bad')); });
+    content.querySelectorAll('[data-audit-kind]').forEach(b => b.addEventListener('click', () => { kind = b.dataset.auditKind; load(true).catch(err => toast(err.message, 'bad')); }));
     content.querySelector('#audit-more')?.addEventListener('click', () => load(false).catch(err => toast(err.message, 'bad')));
   };
   await load(true);

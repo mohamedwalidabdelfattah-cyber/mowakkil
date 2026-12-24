@@ -337,6 +337,12 @@ if (getToken()) {
     if (v) showView(v); // نحدّث الشاشة بالبيانات الجديدة
   });
   showView('dashboard');
+  // قفل التطبيق (لو المستخدم مفعّله على الجهاز ده) — مش بعد الدخول بالباسورد على طول
+  const fresh = sessionStorage.getItem('mowakkil_just_logged_in');
+  sessionStorage.removeItem('mowakkil_just_logged_in');
+  if (localStorage.getItem('mowakkil_app_lock')) {
+    import('./app-lock.js').then(m => (fresh ? m.initAppLockLater(() => loginView.doLogout()) : m.initAppLock(() => loginView.doLogout()))).catch(() => {});
+  }
   // الشاشات الأكتر استخداماً تتحمل في الخلفية عشان التنقل يبقى فوري
   // كل الشاشات بتتحمّل في الخلفية (وبتتحفظ على الجهاز) عشان أي شاشة تفتح من غير نت
   prefetchViews(['cases', 'clients', 'tasks', 'agenda', 'fees', 'search', 'money', 'accounting', 'reports',

@@ -695,13 +695,20 @@ async function resetUserPassword({ request, env, params, superAdmin }) {
   await env.DB.prepare(`UPDATE users SET password_hash = ?, salt = ?, failed_logins = 0, locked_until = NULL WHERE id = ?`)
     .bind(hash, salt, id).run();
   await revokeTokensBefore(env, id); // أي جهاز داخل بكلمة السر القديمة بيخرج
+  // استرجاع المدير اللي ضيّع موبايله وأكواد الاسترجاع: الدعم يوقف التحقق بخطوتين مع الباسورد الجديد (بعد التأكد من شخصيته)
+  if (b.clear_2fa === true) {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL WHERE id = ?').bind(id),
+      env.DB.prepare('DELETE FROM user_recovery_codes WHERE user_id = ?').bind(id),
+    ]);
+  }
   // أي طلب «نسيت كلمة السر» مفتوح للمستخدم ده يتقفل
   await env.DB.prepare(
     `UPDATE password_reset_requests SET status = 'done', handled_at = datetime('now') WHERE user_id = ? AND status = 'pending'`
   ).bind(id).run();
   await audit(env, {
     office_id: target.office_id, action: 'password_reset_by_super', entity: 'user', entity_id: id, request,
-    metadata: { by: superAdmin?.admin_id },
+    metadata: { by: superAdmin?.admin_id, cleared_2fa: b.clear_2fa === true || undefined },
   });
   return ok(env, { updated: true });
 }

@@ -606,7 +606,9 @@ CREATE TABLE "users" (
   last_login_at TEXT,
   failed_logins INTEGER DEFAULT 0,
   locked_until TEXT
-, scope TEXT DEFAULT 'all', custom_role_id INTEGER);
+, scope TEXT DEFAULT 'all', custom_role_id INTEGER, totp_secret TEXT, totp_enabled_at TEXT);
+CREATE TABLE IF NOT EXISTS user_recovery_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, code_hash TEXT NOT NULL, used_at TEXT, created_at TEXT DEFAULT (datetime('now')));
+CREATE INDEX IF NOT EXISTS idx_recovery_user ON user_recovery_codes(user_id);
 
 CREATE INDEX idx_acc_settings_office ON accounting_settings(office_id);
 

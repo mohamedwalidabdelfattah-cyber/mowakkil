@@ -86,18 +86,29 @@ const ENTITY_AR = {
   payment: 'دفعة', fee: 'أتعاب', invoice: 'فاتورة', expense: 'مصروف', session_expense: 'مصروف جلسة', task_expense: 'مصروف مهمة',
   trust: 'أمانة', client_refund: 'رد رصيد للموكل', payroll: 'مرتبات', period_lock: 'قفل الفترة', client: 'موكل', case: 'قضية',
   session: 'جلسة', task: 'مهمة', journal: 'قيد', user: 'مستخدم', team: 'فريق', settings: 'إعدادات',
+  poa: 'توكيل', execution: 'ملف تنفيذ', service_paper: 'ورقة محضرين', judgment: 'حكم', role: 'دور وصلاحيات', case_members: 'فريق القضية',
+  document: 'مستند', office: 'المكتب', limitation: 'ميعاد تقادم',
 };
-const ACTION_AR = { create: 'إضافة', update: 'تعديل', delete: 'حذف', reverse: 'إلغاء', approve: 'موافقة', reject: 'رفض', login: 'دخول' };
+const ACTION_AR = {
+  create: 'إضافة', update: 'تعديل', delete: 'حذف', reverse: 'إلغاء', approve: 'موافقة', reject: 'رفض', login: 'دخول',
+  login_failed: 'محاولة دخول غلط', logout_all: 'خروج من كل الأجهزة', password_change: 'تغيير الباسورد', reset_password: 'إعادة تعيين باسورد',
+  password_reset_requested: 'طلب استرجاع الباسورد', link: 'ربط', unlink: 'فك ربط', setup: 'إنشاء',
+  '2fa_enabled': 'تفعيل التحقق بخطوتين', '2fa_disabled': 'إيقاف التحقق بخطوتين', '2fa_recovery_used': 'دخول بكود استرجاع', login_2fa_failed: 'كود تحقق غلط',
+};
+// «الدخول والأمان»: الدخول، والباسوردات، والمستخدمين والصلاحيات
+const SECURITY_SQL = " AND (a.action IN ('login','login_failed','logout_all','password_change','reset_password','password_reset_requested','2fa_enabled','2fa_disabled','2fa_recovery_used','login_2fa_failed') OR a.entity IN ('user','role','team','case_members'))";
 
 async function auditLog({ env, officeId, url }) {
   const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '50', 10) || 50, 1), 200);
   const offset = Math.max(parseInt(url.searchParams.get('offset') || '0', 10) || 0, 0);
   const entity = url.searchParams.get('entity');
   const money = url.searchParams.get('money') === '1';
+  const security = url.searchParams.get('kind') === 'security';
   let where = 'WHERE a.office_id = ?';
   const binds = [officeId];
   if (entity && /^[a-z_]{2,30}$/.test(entity)) { where += ' AND a.entity = ?'; binds.push(entity); }
-  if (money) where += " AND a.entity IN ('payment','fee','invoice','expense','session_expense','task_expense','trust','client_refund','payroll','period_lock','journal')";
+  if (security) where += SECURITY_SQL;
+  else if (money) where += " AND a.entity IN ('payment','fee','invoice','expense','session_expense','task_expense','trust','client_refund','payroll','period_lock','journal')";
   const { results } = await env.DB.prepare(
     `SELECT a.id, a.action, a.entity, a.entity_id, a.metadata, a.created_at, u.full_name AS user_name, u.phone AS user_phone
      FROM audit_log a LEFT JOIN users u ON u.id = a.user_id AND u.office_id = a.office_id

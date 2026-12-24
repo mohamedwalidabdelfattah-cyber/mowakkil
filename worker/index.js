@@ -261,6 +261,11 @@ export default {
     ctx.waitUntil(runNotificationJobs(env));
     // سجل إشعارات Target اللي وصلت (لمنع التكرار) — أكتر من 30 يوم مالوش لازمة
     ctx.waitUntil(env.DB.prepare(`DELETE FROM integration_deliveries WHERE created_at < datetime('now', '-30 days')`).run().catch(() => {}));
+    // سجل الحركات: محاولات الدخول وتسجيلاته بس بتتشال بعد 180 يوم (دفعة صغيرة كل يوم، على فهرس التاريخ).
+    // باقي الحركات (الفلوس والبيانات) بتفضل زي ما هي.
+    ctx.waitUntil(env.DB.prepare(
+      `DELETE FROM audit_log WHERE id IN (SELECT id FROM audit_log WHERE created_at < datetime('now', '-180 days') AND action IN ('login', 'login_failed', 'login_2fa_failed') LIMIT 2000)`
+    ).run().catch(() => {}));
     // المصاريف المتكررة (إيجار، اشتراكات…) بتتسجل لوحدها في ميعادها
     const { generateRecurring } = await import('./services/finance-advanced.js');
     ctx.waitUntil(generateRecurring(env).catch(e => console.warn('recurring expenses failed', e.message)));
