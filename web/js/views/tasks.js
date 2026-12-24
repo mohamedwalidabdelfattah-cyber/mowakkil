@@ -12,7 +12,9 @@ let currentFilters = {
   due: '',
 };
 
-export async function render(host) {
+// فتح الشاشة بفلتر جاهز (من كروت الرئيسية): showView(view, { filter }) — من غيره الشاشة زي ما هي
+export async function render(host, opts = {}) {
+  if (opts.filter) currentFilters = { search: '', status: '', due: ['overdue', 'today', 'week'].includes(opts.filter.due) ? opts.filter.due : '' };
   // Skeleton احترافي
   host.innerHTML = `
     <div class="card">${skeleton(2, 'card')}</div>

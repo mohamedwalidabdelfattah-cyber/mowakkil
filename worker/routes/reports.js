@@ -3,12 +3,14 @@ import { dashboard, monthlyTrend, getPeriodRange } from '../services/dashboard.j
 import { caseScope, can } from '../lib/permissions.js';
 import { cashSummary } from '../services/client-statement.js';
 import { officeToday, addDays } from '../lib/today.js';
+import { homeSummary } from '../services/home.js';
 
 export const routes = [
   { method: 'GET', path: '/api/reports/monthly',        handler: monthly, adminOnly: true },
   { method: 'GET', path: '/api/reports/monthly-trend',  handler: trend, adminOnly: true },
   { method: 'GET', path: '/api/agenda',                 handler: agenda },
   { method: 'GET', path: '/api/dashboard',              handler: dash },
+  { method: 'GET', path: '/api/home',                   handler: home },
   { method: 'GET', path: '/api/audit-log',              handler: auditLog, adminOnly: true },
 ];
 
@@ -66,6 +68,11 @@ async function agenda({ env, officeId, url, access, authUser }) {
      ORDER BY s.session_date`
   ).bind(officeId, today, end, ...sc.binds).all();
   return ok(env, results);
+}
+
+// الرئيسية الجديدة: طلب واحد بكل الأعداد (كل جزء حسب صلاحية المستخدم)
+async function home({ env, officeId, access, authUser }) {
+  return ok(env, await homeSummary(env, officeId, { access, authUser }));
 }
 
 async function dash({ env, officeId, url, access, authUser }) {

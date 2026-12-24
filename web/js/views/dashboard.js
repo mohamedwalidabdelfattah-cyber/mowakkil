@@ -1,133 +1,188 @@
 // web/js/views/dashboard.js
-// لوحة التحكم — تصميم v7
+// الصفحة الرئيسية — كل حاجة بأقل ضغطات:
+// كارت الترحيب (زي ما هو) ← إجراءات سريعة ← «يومك» (جلسات النهارده + المواعيد العاجلة) ← «محتاج انتباهك»
+// ← أرقام بتتضغط ← آخر حاجات فتحتها. كل الأعداد من طلب واحد: /api/home.
+// الرسوم المالية اتنقلت لـ «الإدارة المالية» (web/js/finance-performance.js).
 
 import { apiJson, hasFeature, fetchSubscription, getToken, getRole } from '../api.js';
-import { esc, empty, fmtMoney, skeleton, cur, curName, localISO, monthStartISO, monthEndISO } from '../ui.js';
+import { esc, fmtMoney, skeleton, cur } from '../ui.js';
 import { icon } from '../icons.js';
 import { openWhatsAppComposer, openTomorrowReminders } from '../whatsapp.js';
-import { PALETTE, SERIES, areaGradient } from '../chart-theme.js';
-import { dateLocale, fmtDay, hijriDate, isSaudi, dateMode } from '../country.js';
-import { can } from '../access.js';
+import { fmtDay, isSaudi } from '../country.js';
+import { can, canView } from '../access.js';
 import { mountProSlider } from '../pro-slider.js';
 import { setFirstRun } from '../first-run.js';
+import { recentItems } from '../recent.js';
 
-let charts = {};
-
-let currentFilters = {
-  period: 'month', // '7d' | '30d' | 'month' | '3m' | 'year'
-};
-
-const PERIODS = [
-  ['7d', '7 أيام'], ['30d', '30 يوم'], ['month', 'الشهر'], ['3m', '3 شهور'], ['year', 'السنة'],
-];
-
-// آخر بيانات اتعرضت لكل فترة: الرجوع للرئيسية بيظهر فوراً (بالرسوم) وبعدين بيتحدث في الخلفية
-// (قبل كده كانت بتستنى 3 طلبات ورا بعض كل مرة — ثانيتين لـ 4 على السيرفر الحقيقي والرسوم مختفية)
+// آخر بيانات اتعرضت: الرجوع للرئيسية بيظهر فوراً وبعدين بيتحدث في الخلفية
 const lastData = new Map();
-const cacheKey = (period) => `${getToken().slice(-16)}|${period}`;
-
-// كل الطلبات مرة واحدة مع بعض
-async function fetchAll(period) {
-  await fetchSubscription().catch(() => {}); // متخزنة بعد أول مرة، فمش بتأخّر
-  // الأرقام المالية للي عنده صلاحية الأتعاب بس (المحامي من غيرها كان بيطلبها وبترجع 403)
-  let hasFinance = hasFeature('finance') && can('fees.view');
-  const withAccounting = hasFinance && hasFeature('accounting') && can('accounting.view');
-  const range = getRangeForFilter(period);
-  const months = period === 'year' ? 12 : period === '3m' ? 3 : 6;
-  const locked = (e) => e?.message?.includes('🔒') || e?.message?.includes('ترقية');
-  let financeLocked = false;
-  const fin = (p, o) => apiJson(p, o).catch(e => { if (locked(e)) financeLocked = true; else console.error('Dashboard finance error:', e); return null; });
-
-  const [dashboard, sessions, trendData, summary, pl, cash] = await Promise.all([
-    apiJson(`/api/dashboard?period=${period}`).catch(() => ({})),
-    can('agenda.view') ? apiJson('/api/agenda?days=7').catch(() => []) : [],
-    hasFinance && can('reports.view') ? apiJson(`/api/reports/monthly-trend?months=${months}`).catch(() => []) : [],
-    withAccounting ? fin(`/api/reports/accounting-summary?from=${range.from}&to=${range.to}`, { silent: true }) : null,
-    withAccounting ? fin(`/api/reports/profit-loss?from=${range.from}&to=${range.to}`, { silent: true }) : null,
-    hasFinance ? apiJson(`/api/fees/cash-summary?from=${range.from}&to=${range.to}`, { skipCache: true, silent: true }).catch(() => null) : null,
-  ]);
-  if (financeLocked) hasFinance = false;
-  return { hasFinance, dashboard: dashboard || {}, sessions: sessions || [], trendData: trendData || [], summary: summary || {}, pl: pl || {}, cash };
-}
+const cacheKey = () => getToken().slice(-16);
 
 export async function render(host) {
-  let seq = 0;
-  const loadAndRender = async () => {
-    const my = ++seq;
-    const period = currentFilters.period;
-    const key = cacheKey(period);
-    const cached = lastData.get(key);
-    if (cached) paint(host, cached, loadAndRender);
-    else host.innerHTML = `
-      <div class="card">${skeleton(2, 'card')}</div>
-      <div class="card">${skeleton(1, 'chart')}</div>
-    `;
-    const data = await fetchAll(period);
-    if (my !== seq || !host.isConnected) return; // المستخدم غيّر الفترة أو راح لشاشة تانية
-    lastData.set(key, data);
-    // نرسم تاني بس لو حاجة اتغيرت (عشان الصفحة متترعشش)
-    if (!cached || JSON.stringify(cached) !== JSON.stringify(data)) paint(host, data, loadAndRender);
-  };
-
-  await loadAndRender();
+  const key = cacheKey();
+  const cached = lastData.get(key);
+  if (cached) paint(host, cached);
+  else host.innerHTML = `
+    <div class="card">${skeleton(2, 'card')}</div>
+    <div class="card">${skeleton(3, 'list')}</div>
+  `;
+  await fetchSubscription().catch(() => {}); // متخزنة بعد أول مرة
+  // من غير skipCache: الرجوع للرئيسية خلال 10 ثواني مش بيطلب تاني، وأي حفظ بيمسح النسخة دي
+  const data = await apiJson('/api/home', { silent: true }).catch(() => null);
+  if (!host.isConnected) return;
+  if (!data) { if (!cached) paint(host, { today: '', can: {} }); return; }
+  lastData.set(key, data);
+  if (!cached || JSON.stringify(cached) !== JSON.stringify(data)) paint(host, data);
 }
 
-// «يومك»: أهم ٣ حاجات محتاجة المحامي النهارده، قبل أي إحصائيات
-function myDay({ today, openTasks, fees }) {
-  const d = new Date();
-  const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const late = openTasks.filter(t => t.due_date && String(t.due_date).slice(0, 10) < todayStr);
-  const tile = (view, tone, ic, count, label, detail) => `
-    <button type="button" class="md-tile ${count ? tone : 'calm'}" data-goto="${view}">
+const dayDiff = (from, to) => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
+const inDays = (today, d) => { const n = dayDiff(today, d); return n <= 0 ? 'النهارده' : n === 1 ? 'بكرة' : `بعد ${n} يوم`; };
+const count = v => (v > 99 ? '+99' : String(v));
+
+// ====== الإجراءات السريعة: كل زرار بيفتح الفورم على طول، وبيظهر بس للي عنده صلاحيته ======
+function quickActions() {
+  const ai = hasFeature('ai') && can('ai.use');
+  const list = [
+    can('cases.create') && ['case', 'folder', 'قضية جديدة'],
+    can('agenda.create') && can('cases.view') && ['session', 'calendar', 'جلسة'],
+    can('clients.create') && ['client', 'users', 'موكل جديد'],
+    hasFeature('finance') && can('fees.create') && canView('money') && ['pay', 'banknote', 'دفعة من موكل'],
+    hasFeature('finance') && can('expenses.create') && canView('money') && ['expense', 'receipt', 'مصروف'],
+    canView('templates') && ['template', 'pencil', 'صيغة / مذكرة'],
+    hasFeature('ai') && !isSaudi() && can('cases.create') && ['photo', 'camera', 'صوّر مستند'],
+    ai && canView('search') && ['ai', 'sparkles', 'المساعد'],
+    can('tasks.create') && ['task', 'check', 'مهمة'],
+    can('invoices.create') && hasFeature('finance') && ['invoice', 'file', 'فاتورة'],
+  ].filter(Boolean);
+  if (!list.length) return '';
+  return `<div class="home-qa" id="home-qa" role="toolbar" aria-label="إجراءات سريعة">
+    ${list.map(([k, ic, label]) => `<button type="button" class="quick-action-btn" data-qa="${k}"><span class="qa-icon">${icon(ic)}</span>${label}</button>`).join('')}
+  </div>`;
+}
+
+// ====== «يومك»: جلسات النهارده + أقرب المواعيد العاجلة ======
+function myDay(d) {
+  if (!d.can?.agenda && !(d.urgent || []).length) return '';
+  const today = d.today;
+  const sessions = d.sessions_today || [];
+  const canDecide = can('agenda.create') && canView('roll');
+  const sessRow = s => `
+    <div class="hm-sess">
+      <button type="button" class="hm-sess-main" data-open-case="${s.case_id}">
+        <span class="hm-time">${s.session_time ? esc(String(s.session_time).slice(0, 5)) : '—'}</span>
+        <span class="hm-sess-txt"><b>${esc(s.case_number || 'قضية #' + s.case_id)}</b><small>${esc([s.court, s.client_name].filter(Boolean).join(' · ') || '—')}</small></span>
+      </button>
+      <span class="hm-sess-acts">
+        ${s.decision_type ? '<span class="badge active">✅ اتسجل القرار</span>'
+          : canDecide ? `<button type="button" class="btn btn-primary btn-sm" data-decide="${s.id}">${icon('pencil')} سجّل القرار</button>` : ''}
+        ${s.client_name && s.client_phone ? `<button type="button" class="btn btn-ghost btn-sm wa-ghost" data-wa-session="${s.id}" title="تذكير الموكل على واتساب" aria-label="تذكير الموكل على واتساب">💬</button>` : ''}
+      </span>
+    </div>`;
+  const URG = { appeal: ['gavel', 'آخر ميعاد طعن'], limitation: ['clock', 'تقادم'], poa: ['file', 'توكيل بيخلص'] };
+  const urgent = (d.urgent || []).filter(u => u.kind === 'poa' ? canView('papers') : canView(u.kind === 'appeal' ? 'judgments' : 'limitations'));
+  return `<section class="card hm-day">
+    <div class="section-header" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
+      <h3 style="margin:0">${icon('zap')} يومك — جلسات النهارده ${d.can?.agenda ? `<span class="meta">(${sessions.length})</span>` : ''}</h3>
+      ${d.can?.agenda ? `<div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${canView('roll') ? `<button type="button" class="btn btn-ghost btn-sm" data-go="roll-tomorrow">📋 رول بكرة (${d.tomorrow_sessions || 0})</button>` : ''}
+        ${d.tomorrow_sessions ? '<button type="button" class="btn btn-ghost btn-sm wa-ghost" id="wa-tomorrow-btn" title="تذكير موكلين جلسات بكرة على واتساب">💬 فكّر موكلين بكرة</button>' : ''}
+      </div>` : ''}
+    </div>
+    ${d.can?.agenda ? (sessions.length ? `<div class="hm-list">${sessions.map(sessRow).join('')}</div>`
+      : `<div class="hm-empty">📅 مفيش جلسات النهارده${d.week_sessions ? ` — <button type="button" class="hm-link" data-go="agenda">${d.week_sessions} جلسة الأسبوع ده ←</button>` : ''}</div>`) : ''}
+    ${urgent.length ? `<div class="hm-urgent">
+      <div class="hm-sub">⏳ أقرب المواعيد العاجلة</div>
+      ${urgent.map((u, i) => `<button type="button" class="hm-urg" data-urgent="${i}">
+        ${icon(URG[u.kind][0])}<span><b>${URG[u.kind][1]}</b> · ${esc(u.label || '')}${u.sub && u.kind === 'poa' ? ` (رقم ${esc(u.sub)})` : ''}</span>
+        <em class="${dayDiff(today, u.date) <= 3 ? 'hot' : ''}">${inDays(today, u.date)}</em>
+      </button>`).join('')}
+    </div>` : ''}
+  </section>`;
+}
+
+// ====== «محتاج انتباهك»: كل سطر عدد، والضغط بيفتح القايمة متفلترة ======
+function attention(d) {
+  const rows = [];
+  const row = (go, tone, ic, n, label, extra = '') => rows.push(`
+    <button type="button" class="md-tile ${tone}" data-go="${go}">
       <span class="md-ico">${icon(ic)}</span>
-      <span class="md-body"><b>${count}</b><span>${label}</span><small>${detail}</small></span>
-    </button>`;
-  const tiles = [];
-  if (can('agenda.view')) tiles.push(tile('agenda', 'blue', 'calendar', today.length, 'جلسات النهارده',
-    today.length ? esc([today[0].court, today[0].client_name].filter(Boolean).join(' · ')) : 'مفيش جلسات النهارده'));
-  if (can('tasks.view')) tiles.push(tile('tasks', 'red', 'clock', late.length, 'مهام متأخرة',
-    late.length ? esc(late[0].title) : 'مفيش حاجة متأخرة'));
-  if (fees) {
-    const rest = fees.reduce((s, f) => s + Math.max(0, (f.amount_due || 0) - (f.amount_paid || 0)), 0);
-    tiles.push(tile('fees', 'gold', 'banknote', fees.length >= 20 ? '20+' : fees.length, 'أتعاب فات ميعادها',
-      fees.length ? `${fmtMoney(rest)} ${cur()} لسه ما اتحصلوش` : 'مفيش مستحقات متأخرة'));
-  }
-  return tiles.length ? `<section class="my-day"><h3>${icon('zap')} يومك</h3><div class="md-grid">${tiles.join('')}</div></section>` : '';
+      <span class="md-body"><b>${count(n)}</b><span>${label}</span>${extra ? `<small>${extra}</small>` : ''}</span>
+    </button>`);
+  if (d.undecided?.n && canView('roll')) row('undecided', 'red', 'pencil', d.undecided.n, 'جلسات فاتت من غير قرار', 'سجّل القرار عشان الجلسة الجاية تنزل في الأجندة');
+  if (d.appeal_soon) row('appeal', 'red', 'gavel', d.appeal_soon, 'ميعاد طعن قريب', 'خلال 14 يوم');
+  if (d.late_fees?.n && canView('fees')) row('fees-late', 'gold', 'banknote', d.late_fees.n, 'أتعاب فات ميعادها', `${fmtMoney(d.late_fees.amount)} ${cur()} لسه ما اتحصلوش`);
+  if (d.late_tasks && canView('tasks')) row('tasks-late', 'red', 'clock', d.late_tasks, 'مهام متأخرة');
+  if (d.uncovered && canView('papers')) row('poa-uncovered', 'gold', 'alert', d.uncovered, 'قضايا من غير توكيل ساري');
+  if (d.poa_soon && canView('papers')) row('poa', 'gold', 'file', d.poa_soon, 'توكيلات بتخلص', 'خلال 30 يوم');
+  if (d.stale_cases) row('stale', 'blue', 'inbox', d.stale_cases, 'قضايا راكدة', 'مفيش جلسة جاية وآخر جلسة من أكتر من 30 يوم');
+  const any = d.can && (d.can.cases || d.can.tasks || d.can.fees || d.can.agenda);
+  if (!any) return '';
+  return `<section class="my-day hm-attn">
+    <h3>${icon('alert')} محتاج انتباهك</h3>
+    ${rows.length ? `<div class="md-grid">${rows.join('')}</div>`
+      : '<div class="card hm-empty" style="margin:0">✅ كله تمام — مفيش حاجة متأخرة ولا محتاجة متابعة دلوقتي</div>'}
+  </section>`;
 }
 
-function paint(host, data, reload) {
-    const { hasFinance, dashboard, sessions, trendData, summary, pl, cash } = data;
-    const monthlyData = {
-      months: (trendData || []).map(t => t.label),
-      revenues: (trendData || []).map(t => t.revenue),
-      expenses: (trendData || []).map(t => t.expenses),
-    };
+// ====== الأرقام: كل كارت بيفتح مكانه ======
+function kpis(d) {
+  const stat = (go, ic, label, value, hint = '', tone = '') => `
+    <button type="button" class="stat hm-stat" data-go="${go}">
+      <div class="stat-icon ${tone}">${icon(ic)}</div>
+      <div class="stat-body">
+        <div class="l">${label}</div>
+        <div class="n">${value}</div>
+        ${hint ? `<div class="meta" style="margin:0;font-size:12px">${hint}</div>` : ''}
+      </div>
+    </button>`;
+  const out = [];
+  if (d.can?.cases && canView('cases')) out.push(stat('cases', 'scale', 'القضايا النشطة', d.active_cases || 0));
+  if (d.can?.agenda && canView('agenda')) out.push(stat('agenda', 'calendar', 'جلسات الأسبوع', d.week_sessions || 0, d.tomorrow_sessions ? `${d.tomorrow_sessions} بكرة` : ''));
+  if (d.can?.tasks && canView('tasks')) out.push(stat('tasks', 'check', 'مهام مفتوحة', d.open_tasks || 0,
+    d.late_tasks ? `<span style="color:var(--c-danger)">${d.late_tasks} متأخرة</span>` : ''));
+  if (d.can?.fees && canView('fees')) out.push(stat('fees-pending', 'banknote', 'أتعاب لسه ما اتحصلتش', `${fmtMoney(d.unpaid_fees || 0)} <span style="font-size:13px;font-weight:500">${cur()}</span>`));
+  return out.length ? `<div class="stats hm-stats">${out.join('')}</div>` : '';
+}
 
-    const revenue = summary.revenue || 0;
-    const expenses = summary.expenses || 0;
-    // الرقم اللي فوق: الفلوس اللي دخلت فعلاً ناقص اللي اتصرف (زي الوضع المبسط) — مش الأتعاب المتفق عليها
-    const net = cash && cash.net != null ? cash.net : revenue - expenses;
+// ====== آخر حاجات فتحتها (من الجهاز، من غير طلب للسيرفر) ======
+function recent() {
+  const items = recentItems().filter(r => canView(r.kind === 'case' ? 'cases' : 'clients')).slice(0, 5);
+  if (!items.length) return '';
+  return `<section class="card hm-recent">
+    <h3 style="margin:0 0 8px">${icon('clock')} آخر حاجات فتحتها</h3>
+    <div class="hm-list">${items.map((r, i) => `<button type="button" class="hm-rec" data-recent="${i}">
+      ${icon(r.kind === 'case' ? 'scale' : 'user')}<span><b>${esc(r.label)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span>
+    </button>`).join('')}</div>
+  </section>`;
+}
 
-    Object.values(charts).forEach(c => c?.destroy?.());
-    charts = {};
+// ====== الأداء المالي: لينك للإدارة المالية (الرسوم اتنقلت هناك) ======
+function financeLink(d) {
+  if (!can('fees.view')) return '';
+  if (!d.can?.fees) {
+    if (hasFeature('finance')) return '';
+    return `<div class="card hm-fin" style="background:var(--gold-50) !important;border-color:var(--gold-100) !important">
+      <div class="stat-icon">${icon('chart')}</div>
+      <div style="flex:1;min-width:180px"><b>التقارير المالية والرسوم البيانية</b><div class="meta" style="margin:2px 0 0">متاحة في الباقة الأساسية</div></div>
+      <button type="button" class="btn btn-gold btn-sm" data-go="subscription">${icon('gem')} ترقية الباقة</button>
+    </div>`;
+  }
+  if (!canView('money')) return '';
+  return `<button type="button" class="card hm-fin" data-go="money">
+    <div class="stat-icon">${icon('chart')}</div>
+    <div style="flex:1;min-width:0;text-align:start"><b>📊 الأداء المالي</b><div class="meta" style="margin:2px 0 0">الإيرادات والمصاريف ومصادر الدخل بالرسوم — في الإدارة المالية</div></div>
+    <span class="hm-arrow">←</span>
+  </button>`;
+}
 
-    const userName = localStorage.getItem('mowakkil_name') || 'مسؤول';
-    const now = new Date();
-    const greeting = now.getHours() < 12 ? 'صباح الخير' : 'مساء الخير';
-    const openTasks = dashboard.open_tasks || [];
-    const today = dashboard.sessions_today || [];
+function paint(host, d) {
+  const userName = localStorage.getItem('mowakkil_name') || 'مسؤول';
+  const now = new Date();
+  const greeting = now.getHours() < 12 ? 'صباح الخير' : 'مساء الخير';
+  const hasFinance = !!d.can?.fees;
+  const net = d.net_month;
 
-    const kpi = (ic, label, value, hint = '', tone = '') => `
-      <div class="stat">
-        <div class="stat-icon ${tone}">${icon(ic)}</div>
-        <div class="stat-body">
-          <div class="l">${label}</div>
-          <div class="n">${value}</div>
-          ${hint ? `<div class="meta" style="margin:0;font-size:12px">${hint}</div>` : ''}
-        </div>
-      </div>`;
-
-    host.innerHTML = `
+  host.innerHTML = `
       <div class="welcome-hero">
         <div style="position:relative;z-index:1">
           <div class="welcome-label">${greeting}</div>
@@ -135,181 +190,133 @@ function paint(host, data, reload) {
           <div class="welcome-sub">${esc(fmtDay(now, 'long'))}</div>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;position:relative;z-index:1">
-          ${hasFinance ? `
-            <div class="welcome-badge">
-              <div class="badge-label">${net >= 0 ? 'اللي فضل معاك' : 'صرفت أكتر من اللي دخل'} · ${PERIODS.find(p => p[0] === currentFilters.period)?.[1]}</div>
+          ${hasFinance && net != null ? `
+            <div class="welcome-badge" data-go="money" role="button" tabindex="0" style="cursor:pointer" title="افتح الإدارة المالية">
+              <div class="badge-label">${net >= 0 ? 'اللي فضل معاك' : 'صرفت أكتر من اللي دخل'} · الشهر</div>
               <div class="badge-value">${fmtMoney(Math.abs(net))} <span style="font-size:13px;font-weight:500">${cur()}</span></div>
             </div>` : ''}
         </div>
       </div>
 
-      ${myDay({ today, openTasks, fees: hasFinance ? dashboard.overdue_fees || [] : null })}
+      ${quickActions()}
+
+      <div class="home-grid">
+        <div class="home-main">
+          ${myDay(d)}
+          ${attention(d)}
+          <div id="onb-slot"></div>
+        </div>
+        <div class="home-side">
+          ${kpis(d)}
+          ${recent()}
+          ${financeLink(d)}
+        </div>
+      </div>
 
       <div id="pro-slider-slot"></div>
-      <div id="onb-slot"></div>
-
-      <div class="section-header" style="margin-bottom:12px">
-        <h3 style="margin:0">${icon('chart')} نظرة عامة</h3>
-        <div class="filter-tabs" role="tablist">
-          ${PERIODS.map(([k, l]) => `<button data-period="${k}" class="${currentFilters.period === k ? 'active' : ''}">${l}</button>`).join('')}
-        </div>
-      </div>
-
-      <div class="stats">
-        ${kpi('scale', 'القضايا النشطة', dashboard.total_cases || 0)}
-        ${kpi('users', 'الموكلين', dashboard.total_clients || 0)}
-        ${kpi('calendar', 'جلسات النهارده', today.length, today[0] ? esc(today[0].court || '') : '')}
-        ${kpi('check', 'مهام مفتوحة', openTasks.length,
-              openTasks.filter(t => t.due_date && new Date(t.due_date) < now).length
-                ? `<span style="color:var(--c-danger)">${openTasks.filter(t => t.due_date && new Date(t.due_date) < now).length} متأخرة</span>` : '')}
-      </div>
-
-      <div class="dash-grid">
-        <div>
-          ${hasFinance ? `
-            <div class="chart-card">
-              <div class="section-header" style="margin-bottom:6px">
-                <h3 style="margin:0">${icon('trendUp')} الأداء المالي</h3>
-                <div style="display:flex;gap:16px;font-size:13px">
-                  <span><span class="meta" style="margin:0">الإيرادات</span> <strong style="color:var(--text)">${fmtMoney(revenue)}</strong></span>
-                  <span><span class="meta" style="margin:0">المصاريف</span> <strong style="color:var(--text)">${fmtMoney(expenses)}</strong></span>
-                </div>
-              </div>
-              <div class="chart-wrapper lg"><canvas id="chart-monthly"></canvas></div>
-            </div>
-            <div class="charts-grid">
-              <div class="chart-card">
-                <h3>${icon('receipt')} توزيع المصاريف</h3>
-                <div class="chart-wrapper sm"><canvas id="chart-expenses"></canvas></div>
-              </div>
-              <div class="chart-card">
-                <h3>${icon('banknote')} مصادر الدخل</h3>
-                <div class="chart-wrapper sm"><canvas id="chart-revenue"></canvas></div>
-              </div>
-            </div>
-          ` : !can('fees.view') ? '' : `
-            <div class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--gold-50) !important;border-color:var(--gold-100) !important">
-              <div class="stat-icon">${icon('chart')}</div>
-              <div style="flex:1;min-width:200px">
-                <h3 style="margin:0 0 4px">التقارير المالية والرسوم البيانية</h3>
-                <div class="meta" style="margin:0">متاحة في الباقة الأساسية — تابع إيراداتك ومصاريفك وربحك بشكل تفاعلي</div>
-              </div>
-              <button class="btn btn-gold" data-goto="subscription">${icon('gem')} ترقية الباقة</button>
-            </div>
-          `}
-        </div>
-
-        <div>
-          <div class="card">
-            <h3>${icon('zap')} إجراءات سريعة</h3>
-            <div class="quick-actions">
-              ${can('cases.create') ? `<button class="quick-action-btn" data-goto="cases" data-open="case-panel"><span class="qa-icon">${icon('folder')}</span>قضية جديدة</button>` : ''}
-              ${can('clients.create') ? `<button class="quick-action-btn" data-goto="clients" data-open="client-panel"><span class="qa-icon">${icon('users')}</span>موكل جديد</button>` : ''}
-              ${can('tasks.create') ? `<button class="quick-action-btn" data-goto="tasks" data-open="task-panel"><span class="qa-icon">${icon('check')}</span>مهمة جديدة</button>` : ''}
-              ${can('invoices.create') ? `<button class="quick-action-btn" data-goto="money-invoices"><span class="qa-icon">${icon('file')}</span>فاتورة جديدة</button>` : ''}
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="section-header">
-              <h3>${icon('calendar')} الجلسات القادمة</h3>
-              <div style="display:flex;gap:6px;flex-wrap:wrap">
-                <button class="btn btn-ghost btn-sm wa-ghost" id="wa-tomorrow-btn" title="تذكير موكلين جلسات بكرة على واتساب">💬 تذكير جلسات بكرة</button>
-                <button class="btn btn-ghost btn-sm" data-goto="agenda">عرض الكل</button>
-              </div>
-            </div>
-            ${sessions.length ? sessions.slice(0, 5).map(s => `
-              <div class="item">
-                <div class="top">
-                  <span class="name">${esc(s.case_number || '—')}</span>
-                  <span class="badge">${esc(fmtShortDate(s.session_date))}</span>
-                </div>
-                <div class="meta">${icon('landmark')} ${esc(s.court || '—')}${s.client_name ? ' · ' + esc(s.client_name) : ''}</div>
-                ${s.client_name ? `<button class="btn btn-ghost btn-sm wa-ghost" data-wa-session="${s.id}" style="margin-top:6px">💬 تذكير الموكل</button>` : ''}
-              </div>`).join('') : empty('مفيش جلسات خلال الأسبوع الجاي', '📅')}
-          </div>
-
-          <div class="card">
-            <div class="section-header">
-              <h3>${icon('check')} مهام مفتوحة</h3>
-              <button class="btn btn-ghost btn-sm" data-goto="tasks">عرض الكل</button>
-            </div>
-            ${openTasks.length ? openTasks.slice(0, 5).map(t => {
-              const late = t.due_date && new Date(t.due_date) < now;
-              return `
-              <div class="item">
-                <div class="top">
-                  <span class="name">${esc(t.title)}</span>
-                  <span class="badge ${late ? 'suspended' : 'trial'}">${late ? 'متأخرة' : 'مفتوحة'}</span>
-                </div>
-                <div class="meta">${t.lawyer_name ? icon('user') + ' ' + esc(t.lawyer_name) + ' · ' : ''}${icon('clock')} ${esc(t.due_date || 'بدون موعد')}</div>
-              </div>`;
-            }).join('') : empty('مفيش مهام مفتوحة', '✅')}
-          </div>
-        </div>
-      </div>
     `;
 
-    mountOnboarding(host.querySelector('#onb-slot'));
-    mountProSlider(host.querySelector('#pro-slider-slot'));
-    host.querySelector('#wa-tomorrow-btn')?.addEventListener('click', () => openTomorrowReminders(sessions));
-    host.querySelectorAll('[data-wa-session]').forEach(b => b.addEventListener('click', () => {
-      const s = sessions.find(x => String(x.id) === b.dataset.waSession);
-      if (!s) return;
-      openWhatsAppComposer({
-        kind: 'session', kinds: ['session', 'update', 'general'],
-        phone: s.client_phone, client_name: s.client_name, case_number: s.case_number,
-        court: s.court, session_date: s.session_date,
-      });
-    }));
-    host.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', async () => {
-      const { showView } = await import('../router.js');
-      await showView(b.dataset.goto);
-      // «قضية/موكل/مهمة جديدة»: نفتح فورم الإضافة على طول بدل ما المحامي يدوس تاني
-      const panelId = b.dataset.open;
-      if (!panelId) return;
+  mountOnboarding(host.querySelector('#onb-slot'));
+  mountProSlider(host.querySelector('#pro-slider-slot'));
+  wire(host, d);
+}
+
+async function nav(view, opts) {
+  const { showView } = await import('../router.js');
+  await showView(view, opts);
+}
+
+// نستنى الشاشة تترسم وندوس على زرار جواها (فورم الإضافة)
+async function clickWhenReady(sel, { panel = true } = {}) {
+  for (let i = 0; i < 40; i++) {
+    const el = document.querySelector('#view-host ' + sel);
+    if (el) {
+      const p = panel && el.dataset.togglePanel && document.getElementById(el.dataset.togglePanel);
+      if (!p || p.hidden) el.click();
+      (p || el).scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      return el;
+    }
+    await new Promise(r => setTimeout(r, 100));
+  }
+  return null;
+}
+
+const GO = {
+  cases: () => nav('cases', { filter: {} }),
+  stale: () => nav('cases', { filter: { smart: 'stale' } }),
+  appeal: () => nav('cases', { filter: { smart: 'appeal' } }),
+  agenda: () => nav('agenda'),
+  tasks: () => nav('tasks', { filter: {} }),
+  'tasks-late': () => nav('tasks', { filter: { due: 'overdue' } }),
+  'fees-late': () => nav('fees', { filter: { status: 'late' } }),
+  'fees-pending': () => nav('fees', { filter: { status: 'pending' } }),
+  poa: () => nav('papers', { tab: 'poa' }),
+  'poa-uncovered': () => nav('papers', { tab: 'poa', focus: 'uncovered' }),
+  money: () => nav('money'),
+  subscription: () => nav('subscription'),
+};
+
+function wire(host, d) {
+  host.querySelectorAll('[data-go]').forEach(b => {
+    const go = () => {
+      const k = b.dataset.go;
+      if (k === 'roll-tomorrow') return nav('roll', { day: d.tomorrow });
+      if (k === 'undecided') return nav('roll', { day: d.undecided?.last });
+      return GO[k]?.();
+    };
+    b.addEventListener('click', go);
+    if (b.getAttribute('role') === 'button') b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+
+  host.querySelector('#wa-tomorrow-btn')?.addEventListener('click', () => openTomorrowReminders());
+  host.querySelectorAll('[data-wa-session]').forEach(b => b.addEventListener('click', () => {
+    const s = (d.sessions_today || []).find(x => String(x.id) === b.dataset.waSession);
+    if (!s) return;
+    openWhatsAppComposer({
+      kind: 'session', kinds: ['session', 'update', 'general'],
+      phone: s.client_phone, client_name: s.client_name, case_number: s.case_number,
+      court: s.court, session_date: s.session_date,
+    });
+  }));
+  host.querySelectorAll('[data-decide]').forEach(b => b.addEventListener('click', () => nav('roll', { day: d.today, decide: b.dataset.decide })));
+  host.querySelectorAll('[data-open-case]').forEach(b => b.addEventListener('click', async () => {
+    const { showCaseDetail } = await import('./cases.js');
+    showCaseDetail(Number(b.dataset.openCase));
+  }));
+  host.querySelectorAll('[data-urgent]').forEach(b => b.addEventListener('click', () => {
+    const u = (d.urgent || [])[Number(b.dataset.urgent)];
+    if (!u) return;
+    if (u.kind === 'poa') return nav('papers', { tab: 'poa' });
+    return nav(u.kind === 'appeal' ? 'judgments' : 'limitations');
+  }));
+  const rec = recentItems().filter(r => canView(r.kind === 'case' ? 'cases' : 'clients')).slice(0, 5);
+  host.querySelectorAll('[data-recent]').forEach(b => b.addEventListener('click', async () => {
+    const r = rec[Number(b.dataset.recent)];
+    if (!r) return;
+    if (r.kind === 'case') (await import('./cases.js')).showCaseDetail(r.id);
+    else (await import('./clients.js')).showProfile(r.id);
+  }));
+
+  host.querySelectorAll('[data-qa]').forEach(b => b.addEventListener('click', async () => {
+    const k = b.dataset.qa;
+    if (k === 'case') { await nav('cases'); return clickWhenReady('[data-toggle-panel="case-panel"]'); }
+    if (k === 'session') { await nav('cases'); return clickWhenReady('[data-toggle-panel="session-panel"]'); }
+    if (k === 'client') { await nav('clients'); return clickWhenReady('[data-toggle-panel="client-panel"]'); }
+    if (k === 'task') { await nav('tasks'); return clickWhenReady('[data-toggle-panel="task-panel"]'); }
+    if (k === 'pay') { await nav('money'); return clickWhenReady('[data-ms="pay"]', { panel: false }); }
+    if (k === 'expense') return nav('money-expenses');
+    if (k === 'invoice') return nav('money-invoices');
+    if (k === 'template') return nav('templates');
+    if (k === 'photo') { const m = await import('../intake-ui.js'); return m.openPhotoIntake(); }
+    if (k === 'ai') {
+      await nav('search');
       for (let i = 0; i < 40; i++) {
-        const t = document.querySelector(`#view-host [data-toggle-panel="${panelId}"]`);
-        if (t) {
-          const panel = document.getElementById(panelId);
-          if (!panel || panel.hidden) t.click();
-          document.getElementById(panelId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          return;
-        }
+        const el = document.querySelector('#view-host #chat-input');
+        if (el) { el.focus(); return; }
         await new Promise(r => setTimeout(r, 100));
       }
-    }));
-    host.querySelectorAll('[data-period]').forEach(b => b.addEventListener('click', () => {
-      currentFilters.period = b.dataset.period;
-      reload();
-    }));
-
-    if (hasFinance) {
-      const canvas = host.querySelector('#chart-monthly');
-      whenChartReady(() => {
-        // لو الصفحة اترسمت تاني أو المستخدم مشي، الرسمة دي مبقتش ليها لازمة
-        if (!canvas.isConnected) return;
-        drawMonthlyChart(monthlyData);
-        drawExpensesChart(pl.expense_groups || {});
-        drawRevenueChart(pl.revenues || []);
-      });
     }
-}
-
-// مكتبة الرسوم بتتحمل من النت: لو لسه موصلتش نستناها بدل ما الرسوم متظهرش خالص
-function whenChartReady(fn, tries = 0) {
-  if (typeof window.Chart !== 'undefined') return requestAnimationFrame(fn);
-  if (tries > 60) return; // 15 ثانية
-  setTimeout(() => whenChartReady(fn, tries + 1), 250);
-}
-
-function fmtShortDate(s) {
-  if (!s) return '—';
-  const d = new Date(s);
-  if (isNaN(d)) return s;
-  // هجري: "الثلاثاء 14 جمادى الآخرة" — حسب إعداد عرض التاريخ
-  if (dateMode() === 'hijri') return hijriDate(d, { weekday: 'long', day: 'numeric', month: 'long' });
-  return d.toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
+  }));
 }
 
 // ============================================================
@@ -338,8 +345,9 @@ async function mountOnboarding(slot) {
   const firstRun = !d.steps?.case;
   setFirstRun(firstRun);
   if (firstRun) {
-    const promo = slot.parentElement?.querySelector('#pro-slider-slot');
-    if (promo) promo.before(slot);
+    // مكتب جديد: الخطوات تطلع على طول تحت الإجراءات السريعة
+    const grid = slot.closest('.home-grid');
+    if (grid) grid.before(slot);
   }
   const steps = ONB_STEPS.filter(s => !s.feature || hasFeature(s.feature));
   const done = steps.filter(s => d.steps?.[s.key]).length;
@@ -429,109 +437,4 @@ async function mountOnboarding(slot) {
       await new Promise(r => setTimeout(r, 100));
     }
   }));
-}
-
-// ============================================================
-// الفترة الزمنية
-// ============================================================
-function getRangeForFilter(period) {
-  const now = new Date();
-  const today = localISO(now);
-  switch (period) {
-    case '7d':  return { from: new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10), to: today };
-    case '30d': return { from: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10), to: today };
-    case '3m':  return { from: new Date(now.getFullYear(), now.getMonth() - 2, 1).toISOString().slice(0, 10), to: today };
-    case 'year': return { from: new Date(now.getFullYear(), 0, 1).toISOString().slice(0, 10), to: today };
-    default:    return { from: monthStartISO(now), to: today };
-  }
-}
-
-// ============================================================
-// Charts — الألوان والخطوط من chart-theme.js
-// ============================================================
-const money = v => `${Number(v || 0).toLocaleString('en-US')} ${cur()}`;
-
-function drawMonthlyChart(data) {
-  const ctx = document.getElementById('chart-monthly');
-  if (!ctx || typeof Chart === 'undefined') return;
-  if (!data.months.length) {
-    ctx.parentElement.innerHTML = empty('مفيش بيانات كفاية للرسم في الفترة دي', '📈');
-    return;
-  }
-  const c2d = ctx.getContext('2d');
-  window.Chart?.getChart?.(ctx)?.destroy();
-  charts.monthly = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: data.months,
-      datasets: [
-        { label: 'الإيرادات', data: data.revenues, borderColor: PALETTE.gold, backgroundColor: areaGradient(c2d, '#E2931C'), fill: true },
-        { label: 'المصاريف', data: data.expenses, borderColor: PALETTE.navy2, backgroundColor: 'transparent', borderDash: [5, 4], fill: false },
-      ],
-    },
-    options: {
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: { position: 'top', align: 'start' },
-        tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${money(c.parsed.y)}` } },
-      },
-      scales: {
-        x: { grid: { display: false } },
-        y: { beginAtZero: true, ticks: { callback: v => Number(v).toLocaleString('en-US') } },
-      },
-    },
-  });
-}
-
-function drawExpensesChart(groups) {
-  const ctx = document.getElementById('chart-expenses');
-  if (!ctx || typeof Chart === 'undefined') return;
-  const data = [
-    ['مرتبات', groups.salaries], ['مكتب', groups.office], ['قضايا', groups.cases], ['إدارية', groups.admin],
-  ].map(([label, value]) => ({ label, value: value || 0 })).filter(d => d.value > 0);
-
-  if (!data.length) {
-    ctx.parentElement.innerHTML = empty('مفيش مصاريف في الفترة دي', '💸');
-    return;
-  }
-  window.Chart?.getChart?.(ctx)?.destroy();
-  charts.expenses = new Chart(ctx, {
-    type: 'doughnut',
-    data: {
-      labels: data.map(d => d.label),
-      datasets: [{ data: data.map(d => d.value), backgroundColor: data.map((_, i) => SERIES[i % SERIES.length]), hoverOffset: 6 }],
-    },
-    options: {
-      cutout: '70%',
-      plugins: { tooltip: { callbacks: { label: c => ` ${c.label}: ${money(c.parsed)}` } } },
-    },
-  });
-}
-
-function drawRevenueChart(revenues) {
-  const ctx = document.getElementById('chart-revenue');
-  if (!ctx || typeof Chart === 'undefined') return;
-  if (!revenues.length) {
-    ctx.parentElement.innerHTML = empty('مفيش إيرادات في الفترة دي', '💰');
-    return;
-  }
-  window.Chart?.getChart?.(ctx)?.destroy();
-  charts.revenue = new Chart(ctx, {
-    type: 'bar',
-    data: {
-      labels: revenues.map(r => r.name),
-      datasets: [{
-        data: revenues.map(r => r.amount),
-        backgroundColor: revenues.map((_, i) => (i === 0 ? PALETTE.gold : SERIES[(i + 1) % SERIES.length])),
-        maxBarThickness: 38,
-      }],
-    },
-    options: {
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${money(c.parsed.y)}` } } },
-      scales: {
-        x: { grid: { display: false } },
-        y: { beginAtZero: true, ticks: { callback: v => Number(v).toLocaleString('en-US') } },
-      },
-    },
-  });
 }

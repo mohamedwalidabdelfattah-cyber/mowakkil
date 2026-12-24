@@ -1,4 +1,5 @@
 // web/js/views/clients.js
+import { rememberRecent } from '../recent.js';
 import { apiJson } from '../api.js';
 import { can as canDo } from '../access.js';
 import { openStatement } from '../statement.js';
@@ -572,6 +573,7 @@ export async function showProfile(id, initialTab = 'overview') {
   try {
     const d = await apiJson(`/api/clients/${id}/profile`);
     const { client, cases, fees, payments, sessions, invoices, stats } = d;
+    rememberRecent('client', id, client.name, client.phone || '');
     const money = canSeeMoney();
     const reopen = (tab) => showProfile(id, tab);
     const openCase = async (caseId, tab) => {

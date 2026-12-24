@@ -12,7 +12,11 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
 const DAY_NAMES = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
 const dayName = iso => DAY_NAMES[new Date(iso + 'T00:00:00Z').getUTCDay()];
 
-export async function render(host) {
+// من الرئيسية: showView('roll', { day, decide }) — يفتح اليوم ده، ولو فيه decide يفتح قرار الجلسة على طول
+let decideNext = null;
+export async function render(host, opts = {}) {
+  if (opts.day && /^\d{4}-\d{2}-\d{2}$/.test(opts.day)) day = opts.day;
+  if (opts.decide) decideNext = String(opts.decide);
   host.innerHTML = `<div class="card">${skeleton(4, 'list')}</div>`;
   let data;
   try {
@@ -61,6 +65,11 @@ export async function render(host) {
   host.querySelectorAll('[data-decide]').forEach(b => b.addEventListener('click', () =>
     openDecision(host, data.sessions.find(s => String(s.id) === b.dataset.decide))));
   host.querySelectorAll('[data-open-case]').forEach(b => b.addEventListener('click', () => { location.hash = `#case-${b.dataset.openCase}`; }));
+  if (decideNext) {
+    const s = canDecide && past && data.sessions.find(x => String(x.id) === decideNext);
+    decideNext = null;
+    if (s) openDecision(host, s);
+  }
 }
 
 function row(s, past, canDecide) {

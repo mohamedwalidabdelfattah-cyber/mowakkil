@@ -18,7 +18,11 @@ const TABS = [
 const opt = (v, t, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(t)}</option>`;
 const COLORS = { valid: '#067647', soon: '#B54708', expired: '#B42318', revoked: 'var(--ink-soft)' };
 
-export async function render(host) {
+// من الرئيسية: showView('papers', { tab: 'poa', focus: 'uncovered' }) — يفتح التبويب وينزل لقضايا من غير توكيل
+let focusNext = '';
+export async function render(host, opts = {}) {
+  if (opts.tab && TABS.some(t => t.id === opts.tab)) tab = opts.tab;
+  if (opts.focus) focusNext = opts.focus;
   const tabs = TABS.filter(t => can(`${t.perm}.view`));
   if (!tabs.length) { host.innerHTML = `<div class="card">${empty('مالكش صلاحية على الشاشة دي', '🔒')}</div>`; return; }
   if (!tabs.some(t => t.id === tab)) tab = tabs[0].id;
@@ -53,7 +57,7 @@ export async function render(host) {
     <div class="filter-tabs" role="tablist" style="margin-bottom:12px">
       ${tabs.map(t => `<button data-tab="${t.id}" class="${t.id === tab ? 'active' : ''}">${t.label}</button>`).join('')}
     </div>
-    ${bare?.length ? `<div class="card" style="border-inline-start:4px solid #B42318">
+    ${bare?.length ? `<div class="card" id="poa-uncovered" style="border-inline-start:4px solid #B42318">
       <h3 style="margin:0 0 6px;font-size:15px">⚠️ قضايا من غير توكيل ساري (${bare.length})</h3>
       <div class="meta" style="margin:0 0 8px">الموكل ليه توكيلات متسجلة، بس كلها منتهية أو ملغية أو «خاصة» ومش مربوطة بالقضية.</div>
       <div style="display:grid;gap:6px">${bare.map(k => `<button class="ghost" data-open-case="${k.id}" style="text-align:start;padding:8px 12px">⚖️ ${esc(k.case_number || 'قضية #' + k.id)} · 👤 ${esc(k.client_name || '')}${k.court ? ` · ${esc(k.court)}` : ''}</button>`).join('')}</div>
@@ -64,6 +68,11 @@ export async function render(host) {
     </div></div>`;
 
   host.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; render(host); }));
+  if (focusNext) {
+    const el = focusNext === 'uncovered' ? host.querySelector('#poa-uncovered') : null;
+    focusNext = '';
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   host.querySelector('#p-new')?.addEventListener('click', () => openForm(host, T, { cases, clients }));
   host.querySelectorAll('[data-p-edit]').forEach(b => b.addEventListener('click', () =>
     openForm(host, T, { cases, clients }, items.find(x => String(x.id) === b.dataset.pEdit))));

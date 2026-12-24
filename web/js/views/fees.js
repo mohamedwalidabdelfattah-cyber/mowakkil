@@ -16,7 +16,9 @@ let currentFilters = {
   to: '',
 };
 
-export async function render(host) {
+// فتح الشاشة بفلتر جاهز (من كروت الرئيسية): showView(view, { filter }) — من غيره الشاشة زي ما هي
+export async function render(host, opts = {}) {
+  if (opts.filter) currentFilters = { search: '', status: ['pending', 'late', 'paid'].includes(opts.filter.status) ? opts.filter.status : '', from: '', to: '' };
   // تدمير الرسوم القديمة
   Object.values(charts).forEach(c => c?.destroy?.());
   charts = {};

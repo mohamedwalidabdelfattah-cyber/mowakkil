@@ -1,4 +1,5 @@
 // web/js/views/cases.js
+import { rememberRecent } from '../recent.js';
 import { apiJson, api, uploadDocument, downloadDocument } from '../api.js';
 import { esc, empty, toast, skeleton, fmtMoney, fmtDate, cur, curName, localISO, monthStartISO, monthEndISO } from '../ui.js';
 import { getClients, setCases } from '../state.js';
@@ -31,7 +32,12 @@ let currentFilters = {
 const VIEW_KEY = 'mowakkil_cases_view';
 const casesView = () => { try { return localStorage.getItem(VIEW_KEY) === 'board' ? 'board' : 'list'; } catch { return 'list'; } };
 
-export async function render(host) {
+// فتح الشاشة بفلتر جاهز (من كروت الرئيسية): showView(view, { filter }) — من غيره الشاشة زي ما هي
+export async function render(host, opts = {}) {
+  if (opts.filter) {
+    const smart = SMART_FILTERS.some(f => f.id === opts.filter.smart) ? opts.filter.smart : '';
+    currentFilters = { archived: false, search: '', type: '', court: '', smart, sort: opts.filter.sort === 'next' ? 'next' : '' };
+  }
   // skeleton احترافي
   host.innerHTML = `
     <div class="card">${skeleton(3, 'card')}</div>
@@ -619,6 +625,7 @@ export async function showCaseDetail(id, initialTab = 'overview') {
   try {
     const d = await apiJson(`/api/cases/${id}/profile`);
     const { case: c, sessions, expenses, fees, documents, tasks, stats } = d;
+    rememberRecent('case', id, c.case_number || `قضية #${id}`, [c.client_name, c.court].filter(Boolean).join(' · '));
     const hideFees = d.hidden?.fees || !can('fees.view');
     const hideExp = d.hidden?.expenses || !can('expenses.view');
     const todayStr = localDateStr();

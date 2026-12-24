@@ -1116,3 +1116,5 @@ CREATE TABLE IF NOT EXISTS referrals (
   decided_by INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_referrals_referrer ON referrals(referrer_office_id, status);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_case_date ON sessions(case_id, session_date);

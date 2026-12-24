@@ -73,6 +73,8 @@ export async function renderSimple(host) {
       </div>
     </div>
 
+    <div id="fin-perf-slot"></div>
+
     <div class="ms-row">
       <div class="card ms-have">
         <h3>👛 الفلوس اللي معاك دلوقتي</h3>
@@ -176,6 +178,8 @@ export async function renderSimple(host) {
   });
   host.querySelector('[data-ms="export"]')?.addEventListener('click', () => exportForAccountant(from, to, monthLabel));
   if (host.querySelector('#ms-branches')) wireAdvanced(host);
+  // «📊 الأداء المالي» (اتنقل من الرئيسية) — بيتحمّل بعد الأرقام عشان الشاشة متستناهوش
+  import('../finance-performance.js').then(m => m.mountPerformance(host.querySelector('#fin-perf-slot'))).catch(() => {});
 
   const goto = async (v) => { const { showView } = await import('../router.js'); showView(v); };
   host.querySelector('[data-ms="expense"]')?.addEventListener('click', () => goto('money-expenses'));
