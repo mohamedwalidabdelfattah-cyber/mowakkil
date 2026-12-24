@@ -10,7 +10,7 @@ import { CATEGORIES_EG, TEMPLATES_EG } from './doc-templates-eg.js';
 import { CATEGORIES_SA, TEMPLATES_SA } from './doc-templates-sa.js';
 import { CATEGORIES_EG_MORE, TEMPLATES_EG_MORE } from './doc-templates-eg-more.js';
 import { LAW_NAMES, basisLabel, basisNote } from './doc-templates-basis.js';
-import { DOTS, normAr, matchWords, fillTemplate, lawyerFromOffice } from './doc-templates-fill.js';
+import { DOTS, normAr, matchWords, fillTemplate, lawyerFromOffice, honorificParties, genderize } from './doc-templates-fill.js';
 export { normAr, fillTemplate };
 
 // بيانات المكتب للتعبئة والترويسة: من إعدادات المكتب (اسم/عنوان/تليفون)، وإلا اسم المكتب من حسابه.
@@ -97,7 +97,7 @@ export function mountTemplates(host, { onSave, start } = {}) {
     const qi = host.querySelector('#tpl-q');
     qi.addEventListener('input', () => { q = qi.value.trim(); const pos = qi.selectionStart; list(); const n = host.querySelector('#tpl-q'); n.focus(); n.setSelectionRange(pos, pos); });
     host.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => { cat = b.dataset.cat; list(); }));
-    host.querySelectorAll('[data-tpl]').forEach(b => b.addEventListener('click', () => open(templates.find(t => t.id === b.dataset.tpl))));
+    host.querySelectorAll('[data-tpl]').forEach(b => b.addEventListener('click', () => open(templates.find(t => t.id === b.dataset.tpl), start?.caseId ? { caseId: start.caseId } : null)));
   };
 
   const loadPickers = async () => {
@@ -151,7 +151,14 @@ export function mountTemplates(host, { onSave, start } = {}) {
     host.querySelector('[data-back]').addEventListener('click', list);
 
     const fieldsBox = host.querySelector('#tpl-fields');
-    fieldsBox.innerHTML = tpl.fields.map(f => `
+    // السيد/السيدة لكل طرف (الافتراضي من اسم الخانة: «المدعية» = السيدة)
+    const hon = honorificParties(tpl);
+    const female = Object.fromEntries(hon.map(h => [h.p, h.female]));
+    let cur = genderize(tpl, female);
+    const honHTML = hon.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${hon.map(h => `
+      <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin:0">${esc(h.label)}:
+        <select data-hon="${h.p}" style="width:auto;padding:4px 8px"><option value="m"${h.female ? '' : ' selected'}>السيد/</option><option value="f"${h.female ? ' selected' : ''}>السيدة/</option></select></label>`).join('')}</div>` : '';
+    fieldsBox.innerHTML = honHTML + tpl.fields.map(f => `
       <div><label for="tf-${f.k}">${esc(f.label)}${f.src ? ' <span title="بتتملي تلقائي من القضية/الموكل" style="opacity:.6">⚡</span>' : ''}</label>
       ${f.type === 'textarea'
         ? `<textarea id="tf-${f.k}" data-k="${f.k}" rows="3" placeholder="${esc(f.placeholder || '')}"></textarea>`
@@ -159,7 +166,10 @@ export function mountTemplates(host, { onSave, start } = {}) {
       </div>`).join('');
 
     const preview = host.querySelector('#tpl-preview');
-    const render = () => { preview.textContent = fillTemplate(tpl, values); };
+    const render = () => { preview.textContent = fillTemplate(cur, values); };
+    fieldsBox.querySelectorAll('[data-hon]').forEach(sel => sel.addEventListener('change', () => {
+      female[sel.dataset.hon] = sel.value === 'f'; cur = genderize(tpl, female); render();
+    }));
     fieldsBox.querySelectorAll('[data-k]').forEach(el => el.addEventListener('input', () => {
       values[el.dataset.k] = el.value; auto.delete(el.dataset.k); render();
     }));
@@ -182,7 +192,7 @@ export function mountTemplates(host, { onSave, start } = {}) {
       const [law, art] = tpl.basis[Number(b.dataset.basis)];
       showArticle(host.querySelector('#tpl-basis-box'), law, art);
     }));
-    host.querySelector('#tpl-review').addEventListener('click', () => reviewWithAi(host, tpl, fillTemplate(tpl, values)));
+    host.querySelector('#tpl-review').addEventListener('click', () => reviewWithAi(host, tpl, fillTemplate(cur, values)));
 
     await Promise.all([loadPickers(), loadOffice()]);
     if (!host.querySelector('#tpl-case')) return; // المستخدم رجع للقايمة
@@ -209,14 +219,14 @@ export function mountTemplates(host, { onSave, start } = {}) {
     if (preset) render();
 
     host.querySelector('#tpl-copy').addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(fillTemplate(tpl, values)); toast('📋 اتنسخ', 'ok'); } catch { toast('انسخ يدوي', 'bad'); }
+      try { await navigator.clipboard.writeText(fillTemplate(cur, values)); toast('📋 اتنسخ', 'ok'); } catch { toast('انسخ يدوي', 'bad'); }
     });
     mountExportMenu(host.querySelector('#tpl-export'), () => ({
-      title: tpl.title, meta: [], blocks: [{ type: 'text', text: fillTemplate(tpl, values) }],
+      title: tpl.title, meta: [], blocks: [{ type: 'text', text: fillTemplate(cur, values) }],
       letterhead: { name: officeInfo?.name ? (/^مكتب\s/.test(officeInfo.name) ? officeInfo.name : `مكتب ${officeInfo.name}`) : '', lines: [officeInfo?.address, [officeInfo?.phone, officeInfo?.email].filter(Boolean).join(' · ')] },
     }), { formats: ['word', 'pdf'], label: '⬇️ Word / طباعة', filename: tpl.title });
     host.querySelector('#tpl-save')?.addEventListener('click', () =>
-      onSave({ title: tpl.title, body: fillTemplate(tpl, values), source: 'template', template_id: tpl.id, case_id: kase?.id || null }));
+      onSave({ title: tpl.title, body: fillTemplate(cur, values), source: 'template', template_id: tpl.id, case_id: kase?.id || null }));
   };
 
   const first = start?.id && templates.find(t => t.id === start.id);

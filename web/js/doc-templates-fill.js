@@ -48,3 +48,38 @@ export const lawyerFromOffice = (name) => {
     .replace(/\s+(للمحاماة|المحامي|المحامى)(\s+والاستشارات\s+القانونية)?$/, '').trim();
   return n || String(name || '').trim();
 };
+
+// ============================================================ السيد/السيدة
+// الصيغ مكتوبة «السيد/ {{p1_name}}… ومهنته… والمقيم في…». لو الطرف ست بنحوّل السطر بتاعه بس.
+const FEMALE_ROLE = /(المدعية|الطالبة|الحاضنة|المنذرة|المنذر إليها|الزوجة|المطلقة|الأرملة|الأم|المستأنفة|المستأنف ضدها|الشاكية|المجني عليها|المتهمة|الموكلة|الطاعنة|المطعون ضدها|المعترضة|المؤجرة|المستأجرة|البائعة|المشترية|العاملة|الموظفة)/;
+
+/** الأطراف اللي ليها «السيد/ {{pX_name}}» في الصيغة، والافتراضي ست ولا راجل من اسم الخانة */
+export function honorificParties(tpl) {
+  const out = [];
+  for (const f of tpl.fields || []) {
+    const m = /^(p\d)_name$/.exec(f.k);
+    if (!m || !String(tpl.body || '').includes(`السيد/ {{${f.k}}}`)) continue;
+    const label = String(f.label || '').replace(/^اسم\s*/, '');
+    // «الطالب/الطالبة» أو «المدعي/المدعية»: الاختيار للمحامي، والافتراضي السيد/
+    const female = label.replace(/\(.*?\)/g, '').split('/').every(part => FEMALE_ROLE.test(part)) || /^(المدعية|المدعى عليها|المعترضة|الطالبة)\s*\(/.test(label);
+    out.push({ p: m[1], label, female });
+  }
+  return out;
+}
+
+/** نسخة من الصيغة بـ «السيدة/… ومهنتها… والمقيمة في…» للأطراف اللي في female */
+export function genderize(tpl, female = {}) {
+  const ps = Object.keys(female).filter(p => female[p]);
+  if (!ps.length) return tpl;
+  const body = String(tpl.body || '').split('\n').map(line => {
+    for (const p of ps) {
+      if (!line.includes(`السيد/ {{${p}_name}}`)) continue;
+      line = line.split(`السيد/ {{${p}_name}}`).join(`السيدة/ {{${p}_name}}`)
+        .split(`ومهنته {{${p}_job}}`).join(`ومهنتها {{${p}_job}}`)
+        .split(`والمقيم في {{${p}_address}}`).join(`والمقيمة في {{${p}_address}}`)
+        .split('، ومحله المختار').join('، ومحلها المختار');
+    }
+    return line;
+  }).join('\n');
+  return { ...tpl, body };
+}

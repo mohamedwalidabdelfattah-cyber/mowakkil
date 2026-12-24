@@ -6,6 +6,7 @@ import { startTour, tourFor, isTourRunning } from './tour.js';
 import { VIDEOS, CHANNEL } from './tour-videos.js';
 import { isSaudi } from './country.js';
 import { hasTips, showTipsNow } from './feature-tips.js';
+import { isFirstRun } from './first-run.js';
 
 // نصوص القايمة والتلميح (مصري / فصحى للسعودية)
 const T = () => isSaudi() ? {
@@ -104,7 +105,7 @@ function openMenu(btn) {
 // تلميح أول زيارة: صغير جنب الأيقونة، ومش بيوقّف الشغل
 function maybeHint(view) {
   closeHint();
-  if (!tourFor(view) || seen(view) || recording() || isTourRunning()) return;
+  if (!tourFor(view) || seen(view) || recording() || isTourRunning() || isFirstRun()) return;
   const btn = document.getElementById('help-btn');
   if (!btn || btn.hidden) return;
   setTimeout(() => {

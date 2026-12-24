@@ -9,6 +9,7 @@ import { getSubscriptionCache } from './api.js';
 import { canView } from './access.js';
 import { isSaudi } from './country.js';
 import { showView } from './router.js';
+import { isFirstRun } from './first-run.js';
 
 // كل نصيحة: ico، text (ممكن فيها <b>)، و sa (نص فصحى بديل اختياري)، و eg: true (للمكاتب المصرية بس)
 // cta: { label, view?, click?, spot? } — view: يفتح صفحة، click: يدوس زرار في الصفحة، spot: ينوّر على عنصر في الصفحة
@@ -152,6 +153,7 @@ export const hasTips = view => !!TIPS[String(view || '').replace(/-.*$/, '')];
 function shouldShow(view) {
   if (recording() || !TIPS[view]) return false;
   if (forced.has(view)) return true;
+  if (isFirstRun()) return false; // مكتب جديد: خطوات البداية الأول
   const p = prefs();
   return isTrial() && !p.off && !(p.hide || {})[view];
 }
@@ -314,6 +316,7 @@ export function initFeatureTips() {
   });
   // الاشتراك بيوصل بعد أول شاشة → نعيد التقييم
   document.addEventListener('mowakkil:access-changed', () => { if (current) evaluate(); });
+  document.addEventListener('mowakkil:first-run', () => { if (current) evaluate(); });
   window.addEventListener('resize', () => {
     const box = document.getElementById('ftips');
     if (box) { box.classList.remove('pinned'); pin(); tune(box); }

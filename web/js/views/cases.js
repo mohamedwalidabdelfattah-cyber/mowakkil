@@ -16,6 +16,7 @@ import { sessionActionsHTML, bindSessionActions } from '../session-edit.js';
 import { editFee, canEditFee } from '../fee-edit.js';
 import { quickBar, addFee, addPayment, addSession, canAddFee, canAddPayment } from '../quick-actions.js';
 import { STAGES, SMART_FILTERS, caseStage, stageLabel, groupByStage } from '../case-stages.js';
+import { setFirstRun } from '../first-run.js';
 
 const CASES_PAGE = 200; // القضايا بتتحمّل 200 200
 
@@ -81,7 +82,8 @@ export async function render(host) {
         <h3>إضافة قضية جديدة</h3>
         <div class="row">
           <div><label>الموكل</label>
-            <select id="c-client"><option value="">— بدون تحديد —</option>${clientOpts}</select></div>
+            <select id="c-client"><option value="">— بدون تحديد —</option>${clientOpts}</select>
+            ${can('clients.create') ? '<button type="button" class="btn btn-ghost btn-sm" id="c-new-client" style="margin-top:6px">➕ موكل جديد</button>' : ''}</div>
           <div><label>${isSaudi() ? 'رقم القضية (ناجز)' : 'رقم القضية'}</label><input id="c-num" placeholder="${isSaudi() ? '4470123456' : '1234 لسنة 2026'}"></div>
         </div>
         <div class="row">
@@ -99,6 +101,10 @@ export async function render(host) {
             <select id="c-branch"><option value="">— من غير فرع —</option></select>
           </div>
         </div>
+        ${can('agenda.create') ? `<div class="row">
+          <div><label>الجلسة الجاية (اختياري — بتنزل في الأجندة والرول)</label><input id="c-next" type="date"></div>
+          <div><label>الساعة (اختياري)</label><input id="c-next-time" type="time"></div>
+        </div>` : ''}
         <div class="row">
           <div><label>الخصم (اختياري)</label><input id="c-opponent" placeholder="اسم الخصم"></div>
           <div><label>صفة الموكل (اختياري)</label><select id="c-role">${clientRoleOptions()}</select></div>
@@ -315,6 +321,33 @@ export async function render(host) {
     // الفروع (المتقدمة): بتظهر بس لو المكتب عامل فروع
     fillBranchSelect(host.querySelector('#c-branch'), host.querySelector('#c-branch-wrap'));
 
+    // ➕ موكل جديد من جوه فورم القضية: الاسم والموبايل، ويتختار على طول
+    host.querySelector('#c-new-client')?.addEventListener('click', () => {
+      openModal({
+        title: '👤 موكل جديد', submitText: 'حفظ واختياره',
+        fields: [
+          { name: 'name', label: 'الاسم', required: true, placeholder: 'أحمد السيد' },
+          { name: 'phone', label: 'رقم الهاتف (اختياري)', type: 'tel', placeholder: '01012345678' },
+        ],
+        onSubmit: async (d) => {
+          const body = { name: d.name.trim(), phone: (d.phone || '').trim() || null };
+          let r;
+          try { r = await apiJson('/api/clients', { method: 'POST', body: JSON.stringify(body) }); }
+          catch (e) {
+            if (e.code !== 'DUPLICATE_PHONE' || !confirm(`${e.message}\nتضيف «${body.name}» كموكل جديد برضه؟`)) throw e;
+            r = await apiJson('/api/clients', { method: 'POST', body: JSON.stringify({ ...body, allow_duplicate: true }) });
+          }
+          const sel = host.querySelector('#c-client');
+          if (sel && r?.id) {
+            sel.insertAdjacentHTML('beforeend', `<option value="${r.id}">${esc(body.name)}</option>`);
+            sel.value = String(r.id);
+          }
+          // نضيفه لقايمة الموكلين المحفوظة (من غير ما نفضّيها: الشاشات بتقرا منها على طول)
+          try { const st = await import('../state.js'); const list = st.getClients(); if (Array.isArray(list) && r?.id) st.setClients([...list, { id: r.id, name: body.name, phone: body.phone }]); } catch {}
+        },
+      });
+    });
+
     // === الأحداث القديمة ===
     host.querySelector('#add-case')?.addEventListener('click', async () => {
       const body = {
@@ -330,8 +363,16 @@ export async function render(host) {
         claim_amount: host.querySelector('#c-claim').value || null,
       };
       if (!body.case_number && !body.court) return toast('اكتب رقم القضية أو المحكمة', 'bad');
-      await apiJson('/api/cases', { method: 'POST', body: JSON.stringify(body) });
-      toast('اتحفظت القضية', 'ok');
+      const created = await apiJson('/api/cases', { method: 'POST', body: JSON.stringify(body) });
+      setFirstRun(false);
+      // الجلسة الجاية (اختياري): بتتسجل مع القضية في نفس الخطوة
+      const nextDate = host.querySelector('#c-next')?.value;
+      if (nextDate && created?.id) {
+        try {
+          await apiJson('/api/sessions', { method: 'POST', body: JSON.stringify({ case_id: created.id, session_date: nextDate, session_time: host.querySelector('#c-next-time')?.value || null, notes: null }) });
+          toast('اتحفظت القضية وجلستها الجاية', 'ok');
+        } catch (e) { toast('اتحفظت القضية، بس الجلسة ما اتسجلتش: ' + e.message, 'bad'); }
+      } else toast('اتحفظت القضية', 'ok');
       loadAndRender();
     });
 
@@ -712,13 +753,19 @@ export async function showCaseDetail(id, initialTab = 'overview') {
           !hideExp && can('expenses.create') && { key: 'expense', label: '💸 مصروف' },
           can('tasks.create') && { key: 'task', label: '✅ مهمة' },
           can('documents.create') && { key: 'doc', label: '📎 رفع مستند' },
-        ], (k) => {
+          { key: 'tpl', label: '📚 اعمل صيغة' },
+        ], async (k) => {
           if (k === 'session') return addSession({ caseId: id }, () => { reloadCases?.(); showCaseDetail(id, 'sessions'); });
           if (k === 'fee') return addFee({ clientId: c.client_id || null, caseId: id }, () => showCaseDetail(id, 'fees'));
           if (k === 'pay') return addPayment({ clientId: c.client_id || null, caseId: id, fees: fees.map(f => ({ ...f, case_number: c.case_number })) }, () => showCaseDetail(id, 'fees'));
           if (k === 'expense') return goTab('expenses', '[data-add-case-expense]');
           if (k === 'task') return goTab('tasks', '[data-add-case-task]');
           if (k === 'doc') return goTab('docs');
+          if (k === 'tpl') {
+            document.getElementById('case-detail-modal')?.remove();
+            const { showView } = await import('../router.js');
+            return showView('templates', { caseId: id });
+          }
         });
         el.querySelector('[data-edit-case]')?.addEventListener('click', () =>
           editCaseInfo(c, () => { reloadCases?.(); showCaseDetail(id, 'overview'); }));

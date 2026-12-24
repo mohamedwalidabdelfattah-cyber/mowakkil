@@ -96,7 +96,7 @@ export async function showView(name, opts = {}) {
   host.replaceChildren(page);
   toTop(host);
   try {
-    await module.render(page, { subView: name });
+    await module.render(page, { ...opts, subView: name });
   } catch (e) {
     if (page.isConnected) page.innerHTML = `<div class="card"><div class="empty">خطأ: ${e.message}</div></div>`;
   }

@@ -140,7 +140,7 @@ function mountEditor(box, { title, body, source = 'ai', template_id = null, case
   });
 }
 
-export function mountDocStudio(host) {
+export function mountDocStudio(host, { start } = {}) {
   const sa = isSaudi();
   host.innerHTML = `
     <div class="doc-subtabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
@@ -157,7 +157,7 @@ export function mountDocStudio(host) {
     host.querySelectorAll('[data-sub]').forEach(b => { const on = b.dataset.sub === k; b.classList.toggle('primary', on); b.classList.toggle('ghost', !on); });
     Object.entries(panes).forEach(([n, p]) => { p.hidden = n !== k; });
     if (k === 'saved') renderSaved(panes.saved); // دايماً أحدث نسخة
-    else if (!loaded.has(k)) { loaded.add(k); k === 'templates' ? mountTemplates(panes.templates, { onSave: saveDocDialog }) : renderAi(panes.ai); }
+    else if (!loaded.has(k)) { loaded.add(k); k === 'templates' ? mountTemplates(panes.templates, { onSave: saveDocDialog, start }) : renderAi(panes.ai); }
   };
   host.querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => show(b.dataset.sub)));
   show('templates');

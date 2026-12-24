@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 
 // نفس مجموعة الأيقونات الخطية في كل التطبيق (web/js/icons.js)
 const ICONS = Object.fromEntries(
-  ['home', 'briefcase', 'users', 'calendar', 'banknote', 'check', 'gavel', 'wallet', 'chart', 'calculator', 'scale', 'shield', 'settings', 'gem', 'user', 'book', 'clock', 'file', 'printer']
+  ['home', 'briefcase', 'users', 'calendar', 'banknote', 'check', 'gavel', 'wallet', 'chart', 'calculator', 'scale', 'shield', 'settings', 'gem', 'user', 'book', 'clock', 'file', 'printer', 'clipboard']
     .map(n => [n, icon(n)]));
 
 // نفس المجموعات والترتيب بتوع قائمة «المزيد» في الموبايل (web/js/main.js)
@@ -31,6 +31,7 @@ const MENU = [
   { group: G_WORK, id: 'limitations', icon: ICONS.clock, label: 'حاسبة التقادم' },
   { group: G_WORK, id: 'papers', icon: ICONS.file, label: 'التوكيلات والتنفيذ' },
   { group: G_WORK, id: 'lawyers', icon: ICONS.gavel, label: 'المحامون' },
+  { group: G_WORK, id: 'templates', icon: ICONS.clipboard, label: 'الصيغ' },
   { group: G_WORK, id: 'search',  icon: ICONS.scale, label: 'البحث القانوني' },
   { group: G_WORK, id: 'library', icon: ICONS.book, label: 'المكتبة القانونية' },
   {

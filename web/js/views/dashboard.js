@@ -9,6 +9,7 @@ import { PALETTE, SERIES, areaGradient } from '../chart-theme.js';
 import { dateLocale, fmtDay, hijriDate, isSaudi, dateMode } from '../country.js';
 import { can } from '../access.js';
 import { mountProSlider } from '../pro-slider.js';
+import { setFirstRun } from '../first-run.js';
 
 let charts = {};
 
@@ -202,9 +203,9 @@ function paint(host, data, reload) {
           <div class="card">
             <h3>${icon('zap')} إجراءات سريعة</h3>
             <div class="quick-actions">
-              ${can('cases.create') ? `<button class="quick-action-btn" data-goto="cases"><span class="qa-icon">${icon('folder')}</span>قضية جديدة</button>` : ''}
-              ${can('clients.create') ? `<button class="quick-action-btn" data-goto="clients"><span class="qa-icon">${icon('users')}</span>موكل جديد</button>` : ''}
-              ${can('tasks.create') ? `<button class="quick-action-btn" data-goto="tasks"><span class="qa-icon">${icon('check')}</span>مهمة جديدة</button>` : ''}
+              ${can('cases.create') ? `<button class="quick-action-btn" data-goto="cases" data-open="case-panel"><span class="qa-icon">${icon('folder')}</span>قضية جديدة</button>` : ''}
+              ${can('clients.create') ? `<button class="quick-action-btn" data-goto="clients" data-open="client-panel"><span class="qa-icon">${icon('users')}</span>موكل جديد</button>` : ''}
+              ${can('tasks.create') ? `<button class="quick-action-btn" data-goto="tasks" data-open="task-panel"><span class="qa-icon">${icon('check')}</span>مهمة جديدة</button>` : ''}
               ${can('invoices.create') ? `<button class="quick-action-btn" data-goto="money-invoices"><span class="qa-icon">${icon('file')}</span>فاتورة جديدة</button>` : ''}
             </div>
           </div>
@@ -263,7 +264,20 @@ function paint(host, data, reload) {
     }));
     host.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', async () => {
       const { showView } = await import('../router.js');
-      showView(b.dataset.goto);
+      await showView(b.dataset.goto);
+      // «قضية/موكل/مهمة جديدة»: نفتح فورم الإضافة على طول بدل ما المحامي يدوس تاني
+      const panelId = b.dataset.open;
+      if (!panelId) return;
+      for (let i = 0; i < 40; i++) {
+        const t = document.querySelector(`#view-host [data-toggle-panel="${panelId}"]`);
+        if (t) {
+          const panel = document.getElementById(panelId);
+          if (!panel || panel.hidden) t.click();
+          document.getElementById(panelId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        await new Promise(r => setTimeout(r, 100));
+      }
     }));
     host.querySelectorAll('[data-period]').forEach(b => b.addEventListener('click', () => {
       currentFilters.period = b.dataset.period;
@@ -316,10 +330,17 @@ const onbGet = (k) => { try { return localStorage.getItem(k) === '1'; } catch { 
 const onbSet = (k) => { try { localStorage.setItem(k, '1'); } catch {} };
 
 async function mountOnboarding(slot) {
-  if (!slot || getRole() !== 'admin' || onbGet(onbKey())) return;
+  if (!slot || getRole() !== 'admin' || onbGet(onbKey())) { setFirstRun(false); return; }
   let d;
   try { d = await apiJson('/api/office/onboarding', { silent: true, skipCache: true }); } catch { return; }
   if (!slot.isConnected) return;
+  // مكتب لسه ماسجلش ولا قضية: خطوات البداية فوق الكروت، والشريط والفقاعات يستنوا
+  const firstRun = !d.steps?.case;
+  setFirstRun(firstRun);
+  if (firstRun) {
+    const promo = slot.parentElement?.querySelector('#pro-slider-slot');
+    if (promo) promo.before(slot);
+  }
   const steps = ONB_STEPS.filter(s => !s.feature || hasFeature(s.feature));
   const done = steps.filter(s => d.steps?.[s.key]).length;
   const allDone = done === steps.length;
