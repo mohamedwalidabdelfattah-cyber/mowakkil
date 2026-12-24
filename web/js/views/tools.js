@@ -7,6 +7,10 @@ const TOOLS = [
   { view: 'calc',        icon: '🧮', title: 'حاسبة الرسوم القضائية', desc: 'رسم تقديري للدعوى حسب قيمتها ودرجة التقاضي.' },
   { view: 'limitations', icon: '⏳', title: 'حاسبة التقادم والسقوط', desc: 'آخر ميعاد لرفع الدعوى أو التقادم، مع السند.' },
   { view: 'judgments',   icon: '⚖️', title: 'مواعيد الطعن',           desc: 'آخر ميعاد للاستئناف والنقض من تاريخ الحكم.' },
+  { view: 'quicktools', tab: 'tafqeet',  icon: '📝', title: 'التفقيط', desc: 'المبلغ بالحروف بصيغة العقود («فقط … لا غير»)، مع نسخ.' },
+  { view: 'quicktools', tab: 'dates',    icon: '📅', title: 'الهجري والميلادي والسن', desc: 'تحويل التاريخ، وحساب السن أو أي مدة بالسنين والشهور والأيام.' },
+  { view: 'quicktools', tab: 'interest', icon: '💵', title: 'فوائد التأخير', desc: 'الفوائد القانونية 4% و5% أو المتفق عليها، بحدود م 227 و232 مدني.', egOnly: true },
+  { view: 'quicktools', tab: 'dues',     icon: '💼', title: 'مستحقات العامل', desc: 'أجور متأخرة ورصيد إجازات وتعويض، مجموعين وبالحروف.' },
   { href: '/mawareeth',  icon: '📜', title: 'حاسبة المواريث',         desc: 'أنصبة الورثة بالكسور والمبالغ حسب قانون المواريث 77 لسنة 1943، مع طباعة PDF.', egOnly: true },
 ];
 
@@ -28,6 +32,6 @@ export async function render(host) {
   host.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => {
     const t = list[Number(b.dataset.tool)];
     if (t.href) window.open(t.href, '_blank', 'noopener');
-    else showView(t.view);
+    else showView(t.view, t.tab ? { tab: t.tab } : undefined);
   }));
 }

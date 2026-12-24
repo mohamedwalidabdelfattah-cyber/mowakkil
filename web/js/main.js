@@ -45,6 +45,7 @@ registerView('papers',       () => import('./views/papers.js'));
 registerView('roll',         () => import('./views/roll.js'));
 registerView('reports',      () => import('./views/reports.js'));
 registerView('calc',         () => import('./views/calc.js'));
+registerView('quicktools',   () => import('./views/quicktools.js'));
 registerView('search',       () => import('./views/search.js'));
 registerView('templates',    () => import('./views/templates.js'));
 registerView('library',      () => import('./views/library.js'));
