@@ -6,7 +6,7 @@ import { esc, toast, skeleton, empty, localISO } from '../ui.js';
 import { getCases, getClients } from '../state.js';
 import { can } from '../access.js';
 import {
-  POA_TYPES, EXEC_STAGES, PAPER_TYPES, PAPER_STATUS, labelOf, poaStatus, POA_STATUS_LABEL, paperNeedsFollowup, PAPER_FOLLOWUP_DAYS,
+  POA_TYPES, POA_RIGHTS, parseRights, EXEC_STAGES, PAPER_TYPES, PAPER_STATUS, labelOf, poaStatus, POA_STATUS_LABEL, paperNeedsFollowup, PAPER_FOLLOWUP_DAYS,
 } from '../papers.js';
 
 let tab = 'poa';
@@ -24,12 +24,13 @@ export async function render(host) {
   if (!tabs.some(t => t.id === tab)) tab = tabs[0].id;
   const T = TABS.find(t => t.id === tab);
   host.innerHTML = `<div class="card">${skeleton(4, 'list')}</div>`;
-  let data, cases, clients;
+  let data, cases, clients, bare;
   try {
-    [data, cases, clients] = await Promise.all([
+    [data, cases, clients, bare] = await Promise.all([
       apiJson(T.api, { skipCache: true }),
       T.perm === 'cases' ? (getCases().length ? Promise.resolve(getCases()) : apiJson('/api/cases').catch(() => [])) : [],
       T.perm === 'clients' ? (getClients().length ? Promise.resolve(getClients()) : apiJson('/api/clients').catch(() => [])) : [],
+      tab === 'poa' && can('cases.view') ? apiJson('/api/poas/uncovered', { skipCache: true }).then(r => r.items || []).catch(() => []) : [],
     ]);
   } catch (e) {
     host.innerHTML = `<div class="card">${empty(esc(e.message || 'حصل خطأ'), '⚠️')}</div>`;
@@ -52,6 +53,11 @@ export async function render(host) {
     <div class="filter-tabs" role="tablist" style="margin-bottom:12px">
       ${tabs.map(t => `<button data-tab="${t.id}" class="${t.id === tab ? 'active' : ''}">${t.label}</button>`).join('')}
     </div>
+    ${bare?.length ? `<div class="card" style="border-inline-start:4px solid #B42318">
+      <h3 style="margin:0 0 6px;font-size:15px">⚠️ قضايا من غير توكيل ساري (${bare.length})</h3>
+      <div class="meta" style="margin:0 0 8px">الموكل ليه توكيلات متسجلة، بس كلها منتهية أو ملغية أو «خاصة» ومش مربوطة بالقضية.</div>
+      <div style="display:grid;gap:6px">${bare.map(k => `<button class="ghost" data-open-case="${k.id}" style="text-align:start;padding:8px 12px">⚖️ ${esc(k.case_number || 'قضية #' + k.id)} · 👤 ${esc(k.client_name || '')}${k.court ? ` · ${esc(k.court)}` : ''}</button>`).join('')}</div>
+    </div>` : ''}
     <div class="card" id="p-form" style="display:none"></div>
     <div class="card"><div style="display:grid;gap:10px">
       ${items.length ? items.map(x => card(x, today)).join('') : empty(EMPTY[tab], '📂')}
@@ -71,6 +77,21 @@ export async function render(host) {
     }
     try { await apiJson(`${T.api}/${id}`, { method: 'PATCH', body: JSON.stringify(body) }); toast('✅ اتسجل', 'ok'); render(host); }
     catch (e) { toast(e.message, 'bad'); }
+  }));
+  host.querySelectorAll('[data-open-case]').forEach(b => b.addEventListener('click', async () => {
+    const { showCaseDetail } = await import('./cases.js');
+    showCaseDetail(Number(b.dataset.openCase));
+  }));
+  host.querySelectorAll('[data-p-renew]').forEach(b => b.addEventListener('click', async () => {
+    const exp = prompt('تاريخ انتهاء التوكيل الجديد (YYYY-MM-DD) — سيبه فاضي لو مالوش مدة:', '');
+    if (exp === null) return;
+    try {
+      const r = await apiJson(`/api/poas/${b.dataset.pRenew}/renew`, { method: 'POST', body: JSON.stringify({ expiry_date: exp.trim() || null, issue_date: today }) });
+      toast('🔄 اتجدد — نسخة جديدة بنفس البيانات والقضايا المربوطة', 'ok');
+      await render(host);
+      const nx = (await apiJson(T.api, { skipCache: true })).items.find(p => p.id === r.id);
+      if (nx) openForm(host, T, { cases, clients }, nx);
+    } catch (e) { toast(e.message, 'bad'); }
   }));
   host.querySelectorAll('[data-p-del]').forEach(b => b.addEventListener('click', async () => {
     if (!confirm('تمسحها؟')) return;
@@ -94,8 +115,10 @@ function card(x, today) {
     color = COLORS[st.id];
     badge = st.id === 'soon' ? `بيخلص بعد ${st.left} يوم` : st.id === 'expired' ? `انتهى من ${-st.left} يوم` : POA_STATUS_LABEL[st.id];
     lines = `👤 ${esc(x.client_name || '')} · توكيل ${esc(labelOf(POA_TYPES, x.poa_type))}${x.poa_number ? ` رقم <b>${esc(x.poa_number)}</b>` : ''}<br>
-      ${x.notary_office ? `🏛️ ${esc(x.notary_office)} · ` : ''}${x.issue_date ? `اتعمل ${esc(x.issue_date)} · ` : ''}${x.expiry_date ? `📅 <b style="color:var(--ink)">بينتهي ${esc(x.expiry_date)}</b>` : 'مالوش تاريخ انتهاء'}`;
+      ${x.notary_office ? `🏛️ ${esc(x.notary_office)} · ` : ''}${x.issue_date ? `اتعمل ${esc(x.issue_date)} · ` : ''}${x.expiry_date ? `📅 <b style="color:var(--ink)">بينتهي ${esc(x.expiry_date)}</b>` : 'مالوش تاريخ انتهاء'}
+      ${Number(x.case_count) ? `<br>🔗 مربوط بـ ${Number(x.case_count)} قضية` : x.poa_type !== 'special' && ['valid', 'soon'].includes(st.id) ? '<br>بيغطي كل قضايا الموكل' : ''}${parseRights(x.rights)?.length ? `<br>✔️ ${parseRights(x.rights).map(r => esc(labelOf(POA_RIGHTS, r))).join('، ')}` : ''}`;
     if (edit && st.id !== 'revoked') acts = `<button class="ghost" data-p-set="${x.id}:revoked_at:today" style="padding:6px 12px">🚫 اتلغى</button>`;
+    if (can('clients.create') && ['soon', 'expired'].includes(st.id)) acts += `<button class="ghost" data-p-renew="${x.id}" style="padding:6px 12px">🔄 تجديد</button>`;
   } else if (tab === 'exec') {
     const i = EXEC_STAGES.findIndex(s => s.id === x.stage);
     color = x.stage === 'done' ? 'var(--ink-soft)' : '#175CD3';
@@ -138,7 +161,9 @@ function openForm(host, T, { cases, clients }, x = null) {
   const sel = (id, label, list, def) => `<div><label>${label}</label><select id="f-${id}">${list.map(s => opt(s.id, s.label, (x?.[id] || def) === s.id)).join('')}</select></div>`;
   const fields = tab === 'poa'
     ? `<div class="row">${inp('poa_number', 'رقم التوكيل', 'text', 'مثلاً: 1234 حرف أ لسنة 2025')}${inp('notary_office', 'مكتب التوثيق', 'text', 'مثلاً: توثيق مصر الجديدة')}</div>
-       <div class="row">${sel('poa_type', 'نوعه', POA_TYPES, 'cases')}${inp('issue_date', 'اتعمل في', 'date')}${inp('expiry_date', 'بينتهي في (لو له مدة)', 'date')}</div>`
+       <div class="row">${sel('poa_type', 'نوعه', POA_TYPES, 'cases')}${inp('issue_date', 'اتعمل في', 'date')}${inp('expiry_date', 'بينتهي في (لو له مدة)', 'date')}</div>
+       <label>الحقوق اللي فيه (اختياري — للتذكير، وراجع نص التوكيل نفسه)</label>
+       <div style="display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13px">${POA_RIGHTS.map(r => `<label style="display:flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" data-right="${r.id}" ${(parseRights(x?.rights) || []).includes(r.id) ? 'checked' : ''} style="width:auto">${esc(r.label)}</label>`).join('')}</div>`
     : tab === 'exec'
       ? `<div class="row">${inp('exec_number', 'رقم ملف التنفيذ')}${inp('exec_office', 'قلم / إدارة التنفيذ')}</div>
          <div class="row">${sel('stage', 'المرحلة', EXEC_STAGES, 'opened')}${inp('amount', 'المبلغ المطلوب تنفيذه', 'number')}${inp('opened_date', 'اتفتح في', 'date')}${inp('next_date', 'الإجراء الجاي', 'date')}</div>`
@@ -166,6 +191,7 @@ function openForm(host, T, { cases, clients }, x = null) {
     }
     // الخانات اللي ليها قيمة افتراضية في الجدول ما نبعتهاش فاضية
     for (const k of ['poa_type', 'stage', 'paper_type', 'status']) if (body[k] === null) delete body[k];
+    if (tab === 'poa') { const rs = [...box.querySelectorAll('[data-right]:checked')].map(c => c.dataset.right); if (rs.length || x?.rights) body.rights = rs.join(',') || null; }
     btn.disabled = true;
     try {
       await apiJson(x ? `${T.api}/${x.id}` : T.api, { method: x ? 'PATCH' : 'POST', body: JSON.stringify(body) });

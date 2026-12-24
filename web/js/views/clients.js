@@ -653,6 +653,11 @@ export async function showProfile(id, initialTab = 'overview') {
           money && canAddFee() && { key: 'fee', label: '💰 أتعاب' },
           money && canAddPayment() && { key: 'pay', label: '💵 تسجيل دفعة' },
         ], quick);
+        // 📜 توكيلات الموكل (بتظهر بس لو ليه توكيلات متسجلة)
+        if (canDo('clients.view')) {
+          el.insertAdjacentHTML('beforeend', '<div class="card" style="background:var(--gray-50);display:none" id="cp-poas"></div>');
+          renderClientPoas(el.querySelector('#cp-poas'), client.id);
+        }
       }
 
       if (tab === 'cases') {
@@ -791,4 +796,29 @@ export async function showProfile(id, initialTab = 'overview') {
 // كشف الحساب للي عندهم صلاحية الأتعاب
 function canSeeMoney() {
   return canDo('fees.view');
+}
+
+async function renderClientPoas(box, clientId) {
+  let d;
+  try { d = await apiJson(`/api/poas?client_id=${clientId}`, { skipCache: true }); } catch { return; }
+  const items = d.items || [];
+  if (!items.length || !box.isConnected) return;
+  const { poaStatus, POA_STATUS_LABEL, POA_TYPES, labelOf } = await import('../papers.js');
+  const COL = { valid: '#067647', soon: '#B54708', expired: '#B42318', revoked: 'var(--ink-soft)' };
+  box.style.display = '';
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 8px">
+      <h4 style="margin:0;font-size:14px">📜 التوكيلات (${items.length})</h4>
+      <button class="btn btn-ghost btn-sm" data-cp-papers>إدارة التوكيلات</button>
+    </div>
+    ${items.map(p => { const st = poaStatus(p, d.today); return `
+      <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px;padding:4px 0;border-top:1px solid var(--border-soft)">
+        <span>توكيل ${esc(labelOf(POA_TYPES, p.poa_type))}${p.poa_number ? ` رقم <b>${esc(p.poa_number)}</b>` : ''}${p.expiry_date ? ` · 📅 ${esc(p.expiry_date)}` : ''}${Number(p.case_count) ? ` · 🔗 ${Number(p.case_count)} قضية` : ''}</span>
+        <b style="color:${COL[st.id]}">${esc(st.id === 'soon' ? `بيخلص بعد ${st.left} يوم` : POA_STATUS_LABEL[st.id])}</b>
+      </div>`; }).join('')}`;
+  box.querySelector('[data-cp-papers]').addEventListener('click', async () => {
+    document.getElementById('client-profile-modal')?.remove();
+    const { showView } = await import('../router.js');
+    showView('papers');
+  });
 }

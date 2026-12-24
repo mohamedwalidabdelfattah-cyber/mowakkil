@@ -75,3 +75,63 @@ export function paperNeedsFollowup(p, today) {
   if (p.status !== 'sent' || !p.sent_date) return false;
   return daysBetween(p.sent_date, today) > PAPER_FOLLOWUP_DAYS;
 }
+
+// ── ربط التوكيل بالقضية ──
+// الحقوق اللي ممكن تتسجل للتوكيل (اختياري). ده تسجيل للمعلومة بس — المحامي لازم يراجع نص التوكيل نفسه.
+export const POA_RIGHTS = [
+  { id: 'litigate', label: 'التقاضي والمرافعة' },
+  { id: 'appeal', label: 'الطعن' },
+  { id: 'settle', label: 'الصلح' },
+  { id: 'admit', label: 'الإقرار' },
+  { id: 'receive', label: 'قبض المبالغ' },
+  { id: 'waive', label: 'التنازل وترك الخصومة' },
+  { id: 'oath', label: 'توجيه اليمين وردها' },
+];
+export const POA_RIGHT_IDS = POA_RIGHTS.map(r => r.id);
+
+/** الحقوق المتسجلة: مصفوفة ids، أو null لو ما اتسجلتش (يعني مش معروفة — مش «مفيش») */
+export function parseRights(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const arr = Array.isArray(v) ? v : String(v).split(',');
+  return [...new Set(arr.map(s => String(s).trim()).filter(s => POA_RIGHT_IDS.includes(s)))];
+}
+
+const usable = p => p && !p.deleted_at && ['valid', 'soon'].includes(poaStatus(p, p.__today).id);
+
+/**
+ * التوكيل اللي بيغطي القضية:
+ * 1) توكيل مربوط بالقضية وساري، 2) وإلا توكيل «عام في القضايا» أو «عام» ساري للموكل بيغطي كل قضاياه.
+ * التوكيل الخاص مش بيغطي غير القضية اللي اتربط بيها.
+ * ملاحظات للتنبيه بس (مش منع): كله منتهي، بينتهي قبل الجلسة الجاية، حق ناقص متسجل.
+ * لو الموكل مالوش توكيلات متسجلة خالص: مفيش ملاحظات (المكاتب اللي مش بتسجل التوكيلات ما يظهرلهاش حاجة).
+ * @param {{ poas: object[], linkedIds?: number[], today: string, nextDate?: string|null, needs?: string[] }} a
+ */
+export function casePoaCover({ poas, linkedIds = [], today, nextDate = null, needs = [] }) {
+  const list = (poas || []).filter(p => !p.deleted_at).map(p => ({ ...p, __today: today }));
+  const linked = new Set(linkedIds.map(Number));
+  if (!list.length) return { cover: null, how: null, notes: [] };
+  const notes = [];
+  const nd = nextDate ? String(nextDate).slice(0, 10) : null;
+  const lasts = p => !nd || !p.expiry_date || p.expiry_date >= nd;
+  let cover = list.find(p => linked.has(Number(p.id)) && usable(p));
+  let how = cover ? 'linked' : null;
+  const gen = list.find(p => ['cases', 'general'].includes(p.poa_type) && usable(p) && (cover ? lasts(p) : true));
+  // المربوط بينتهي قبل الجلسة الجاية وفيه عام ساري بعدها → العام هو اللي بيغطي، مع تنبيه
+  if (cover && !lasts(cover) && gen) { notes.push(`التوكيل المربوط بالقضية بينتهي ${cover.expiry_date} قبل الجلسة الجاية — وبيغطيها التوكيل العام`); cover = gen; how = 'auto'; }
+  if (!cover && gen) { cover = gen; how = 'auto'; }
+  if (!cover) {
+    notes.push(list.some(usable)
+      ? 'التوكيل الساري للموكل «خاص» ومش مربوط بالقضية دي — اربطه لو بيغطيها'
+      : 'توكيلات الموكل المتسجلة كلها منتهية أو ملغية — جدّد التوكيل');
+  } else {
+    if (list.some(p => linked.has(Number(p.id)) && !usable(p)) && how === 'auto') notes.push('التوكيل المربوط بالقضية انتهى أو اتلغى، وبيغطيها دلوقتي توكيل عام ساري');
+    if (!lasts(cover)) notes.push(`التوكيل بينتهي ${cover.expiry_date} قبل الجلسة الجاية ${nd}`);
+    const rights = parseRights(cover.rights);
+    if (rights) {
+      const miss = needs.filter(n => !rights.includes(n)).map(n => POA_RIGHTS.find(r => r.id === n)?.label).filter(Boolean);
+      if (miss.length) notes.push(`مش متسجل في التوكيل: ${miss.join('، ')}`);
+    }
+  }
+  const { __today, ...clean } = cover || {};
+  return { cover: cover ? clean : null, how, notes };
+}

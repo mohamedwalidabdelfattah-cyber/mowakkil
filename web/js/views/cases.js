@@ -738,8 +738,10 @@ export async function showCaseDetail(id, initialTab = 'overview') {
             <h4 style="margin:0 0 8px;font-size:14px">👥 فريق القضية</h4>
             <div class="meta">جاري التحميل...</div>
           </div>
+          <div class="card" style="background:var(--gray-50)" id="case-poa-card"><div class="meta">📜 التوكيل...</div></div>
         `;
         renderCaseTeam(document.getElementById('case-team-card'), c.id);
+        import('../case-poa.js').then(m => m.renderCasePoa(document.getElementById('case-poa-card'), c)).catch(() => document.getElementById('case-poa-card')?.remove());
         fillCaseBranch(el, c);
         el.querySelector('[data-open-client]')?.addEventListener('click', async () => {
           const { showProfile } = await import('./clients.js');
