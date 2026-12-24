@@ -388,7 +388,9 @@ async function myCaseDetail({ request, env, params }) {
   const caseId = toInt(params[0]);
 
   const c = await env.DB.prepare(
-    `SELECT * FROM cases
+    // الأعمدة اللي تخص الموكل بس (مش بيانات المكتب الداخلية زي الفرع وقيمة الدعوى)
+    `SELECT id, case_number, court, degree, case_type, status, stage, subject, opponent_name, client_role, created_at
+     FROM cases
      WHERE id = ? AND client_id = ? AND office_id = ? AND deleted_at IS NULL`
   ).bind(caseId, user.client_id, user.office_id).first();
 

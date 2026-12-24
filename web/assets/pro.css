@@ -411,3 +411,7 @@ html[data-theme="dark"] .hm-link{color:#E9C27A}
   .hm-attn .md-body span{font-size:.8rem;line-height:1.25}
   .hm-attn .md-body small{display:none}
 }
+
+/* أزرار شريط المميزات: مساحة الضغط أكبر على الموبايل من غير ما شكلها يتغير */
+.ftips-go{position:relative}
+.ftips-go::after{content:'';position:absolute;inset:-8px -6px}

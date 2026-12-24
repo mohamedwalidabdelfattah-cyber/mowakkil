@@ -232,4 +232,25 @@ describe('web push', () => {
     await pushDigest(env, { now: cairo(3) });
     expect(sent.length).toBe(3);
   });
+
+  it('Saudi office: reminder hour and quiet hours follow Riyadh time (Cairo + 1 in winter)', async () => {
+    const a = await makeOffice('A', 'a@a.com');
+    await env.DB.prepare(`UPDATE office_settings SET country = 'SA' WHERE office_id = ?`).bind(a.office_id).run();
+    await env.DB.prepare(`INSERT INTO office_settings (office_id, country) SELECT ?, 'SA' WHERE NOT EXISTS (SELECT 1 FROM office_settings WHERE office_id = ?)`).bind(a.office_id, a.office_id).run();
+    await api(a.token, '/api/notifications/prefs', 'PATCH', { remind_hour: 9, quiet_from: 23, quiet_to: 6 });
+    const dev = await makeDevice();
+    await api(a.token, '/api/notifications/push/subscribe', 'POST', dev.json);
+    const add = (type, title) => env.DB.prepare(`INSERT INTO notifications (office_id, type, title) VALUES (?, ?, ?)`).bind(a.office_id, type, title).run();
+    await add('session_reminder', 'جلسة النهارده');
+    await add('case_created', 'قضية جديدة');
+
+    await pushDigest(env, { now: cairo(4) });   // 5 الفجر في الرياض: لسه هدوء
+    expect(sent.length).toBe(0);
+    await pushDigest(env, { now: cairo(5) });   // 6 في الرياض: الهدوء خلص
+    expect(sent.length).toBe(1);
+    expect((await decrypt(dev, sent[0].body)).title).toBe('قضية جديدة');
+    await pushDigest(env, { now: cairo(8) });   // 9 في الرياض: ميعاد التذكيرات
+    expect(sent.length).toBe(2);
+    expect((await decrypt(dev, sent[1].body)).title).toBe('جلسة النهارده');
+  });
 });

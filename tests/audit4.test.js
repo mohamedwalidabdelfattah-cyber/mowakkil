@@ -49,5 +49,15 @@ describe('audit 4', () => {
     const nums = ag.data.map(s => s.case_number);
     expect(nums).toContain('401/2026');
     expect(nums).not.toContain('402/2026');
+
+    // تفاصيل القضية: من غير بيانات المكتب الداخلية
+    await env.DB.prepare(`UPDATE cases SET claim_amount = 50000 WHERE id = ?`).bind(keep).run();
+    const det = await call('GET', '/api/client-portal/cases/' + keep, null, q.data.token);
+    expect(det.status).toBe(200);
+    expect(det.data.case.case_number).toBe('401/2026');
+    expect(det.data.case).not.toHaveProperty('claim_amount');
+    expect(det.data.case).not.toHaveProperty('office_id');
+    expect(det.data.case).not.toHaveProperty('branch_id');
+    expect((await call('GET', '/api/client-portal/cases/' + gone, null, q.data.token)).status).toBe(404);
   });
 });

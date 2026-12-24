@@ -24,6 +24,14 @@ export function cairoHour(d = new Date()) {
     return (d.getUTCHours() + 2) % 24;
   }
 }
+/** الساعة بتوقيت الرياض (للمكاتب السعودية: ساعات الهدوء وميعاد التذكيرات بتوقيتهم) */
+export function riyadhHour(d = new Date()) {
+  try {
+    return Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: 'numeric', hour12: false }).format(d)) % 24;
+  } catch {
+    return (d.getUTCHours() + 3) % 24;
+  }
+}
 /** الساعة h جوه ساعات الهدوء [from, to)؟ (لو from > to يبقى بتعدّي نص الليل؛ from = to يعني مفيش) */
 export const inQuiet = (h, from = 22, to = 7) =>
   from === to ? false : from > to ? (h >= from || h < to) : (h >= from && h < to);
@@ -52,18 +60,19 @@ export async function pushDigest(env, { officeIds = null, now = new Date() } = {
     const top = await env.DB.prepare('SELECT MAX(id) AS m FROM notifications').first();
     const maxId = Number(top?.m || 0);
     if (!maxId) return { sent: 0 };
-    const h = cairoHour(now);
+    const hEG = cairoHour(now), hSA = riyadhHour(now);
     const RT = REMIND_TYPES.map(t => `'${t}'`).join(',');
 
     // مين عنده حاجة توصله دلوقتي: إشعارات عادية وهو مش في ساعات الهدوء، أو تذكيرات وجه ميعادها
-    // ?1 = آخر إشعار، ?2 = الساعة دلوقتي
+    // ?1 = آخر إشعار، ?2 = الساعة دلوقتي بتوقيت القاهرة، ?3 = بتوقيت الرياض (حسب دولة المكتب)
+    const H = `(CASE WHEN os.country = 'SA' THEN ?3 ELSE ?2 END)`;
     const due = `(
         (p.last_push_id < ?1 AND (p.quiet_hours = 0 OR NOT (CASE
-            WHEN p.quiet_from > p.quiet_to THEN (?2 >= p.quiet_from OR ?2 < p.quiet_to)
-            WHEN p.quiet_from < p.quiet_to THEN (?2 >= p.quiet_from AND ?2 < p.quiet_to)
+            WHEN p.quiet_from > p.quiet_to THEN (${H} >= p.quiet_from OR ${H} < p.quiet_to)
+            WHEN p.quiet_from < p.quiet_to THEN (${H} >= p.quiet_from AND ${H} < p.quiet_to)
             ELSE 0 END)))
-        OR (p.last_remind_id < ?1 AND ?2 >= p.remind_hour))`;
-    const COLS = 'p.user_id, p.office_id, p.muted, p.last_push_id, p.last_remind_id, p.quiet_hours, p.quiet_from, p.quiet_to, p.remind_hour, u.role';
+        OR (p.last_remind_id < ?1 AND ${H} >= p.remind_hour))`;
+    const COLS = 'p.user_id, p.office_id, p.muted, p.last_push_id, p.last_remind_id, p.quiet_hours, p.quiet_from, p.quiet_to, p.remind_hour, u.role, os.country';
 
     let sent = 0;
     // الفحص الدوري: لحد 4 دفعات (120 مستخدم) في المرة — تذكيرات الصبح بتوصل لناس كتير مع بعض
@@ -77,24 +86,27 @@ export async function pushDigest(env, { officeIds = null, now = new Date() } = {
            FROM push_subscriptions s
            JOIN user_notif_prefs p ON p.user_id = s.user_id
            JOIN users u ON u.id = p.user_id AND u.office_id = p.office_id
-           WHERE s.office_id IN (${ids.map((_, i) => '?' + (i + 3)).join(',')}) AND ${due}
+           LEFT JOIN office_settings os ON os.office_id = p.office_id
+           WHERE s.office_id IN (${ids.map((_, i) => '?' + (i + 4)).join(',')}) AND ${due}
            LIMIT ${MAX_USERS}`
-        ).bind(maxId, h, ...ids).all());
+        ).bind(maxId, hEG, hSA, ...ids).all());
       } else {
         ({ results: users } = await env.DB.prepare(
           `SELECT ${COLS}
            FROM user_notif_prefs p
            JOIN users u ON u.id = p.user_id AND u.office_id = p.office_id
+           LEFT JOIN office_settings os ON os.office_id = p.office_id
            WHERE ${due}
              AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = p.user_id)
            ORDER BY MIN(p.last_push_id, p.last_remind_id)
            LIMIT ${MAX_USERS}`
-        ).bind(maxId, h).all());
+        ).bind(maxId, hEG, hSA).all());
       }
 
       for (const u of users || []) {
         if (sent >= MAX_SENDS) break;
         const lp = Number(u.last_push_id), lr = Number(u.last_remind_id);
+        const h = u.country === 'SA' ? hSA : hEG;
         const quietNow = Number(u.quiet_hours) === 1 && inQuiet(h, Number(u.quiet_from), Number(u.quiet_to));
         const doRegular = lp < maxId && !quietNow;
         const doRemind = lr < maxId && h >= Number(u.remind_hour);
