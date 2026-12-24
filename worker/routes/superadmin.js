@@ -8,6 +8,7 @@ import { checkRateLimit } from '../lib/rate-limit.js';
 import { routes as chatRoutes } from './sa-chat.js';
 import { routes as leadRoutes } from './sa-leads.js';
 import { routes as notifyRoutes } from './sa-notify.js';
+import { routes as sa2faRoutes, saSecondStepTicket, checkSaSecondStep } from './sa-2fa.js';
 import { audit } from '../lib/audit.js';
 import { isValidEmail, isStr, toInt, safeJson } from '../lib/validation.js';
 import { getSubscription } from '../middleware/feature-gate.js';
@@ -107,6 +108,7 @@ async function reindexLaws({ request, env }) {
 export const publicRoutes = [
   { method: 'POST', path: '/api/superadmin/setup', handler: setup },
   { method: 'POST', path: '/api/superadmin/login', handler: login },
+  { method: 'POST', path: '/api/superadmin/login/2fa', handler: loginSecondStep },
 ];
 
 // ============================================================
@@ -314,6 +316,7 @@ export const protectedRoutes = [
   ...notifyRoutes, // 🔔 إشعارات الفريق وإعدادات التنبيهات (sa-notify.js)
   ...leadRoutes, // 📥 العملاء المحتملين (sa-leads.js)
   ...chatRoutes, // 💬 شات فريق الإدارة (sa-chat.js)
+  ...sa2faRoutes, // 🔐 التحقق بخطوتين لحسابي في اللوحة (sa-2fa.js)
 ];
 
 // ============================================================
@@ -359,7 +362,19 @@ async function login({ request, env }) {
     return fail(env, 'بيانات الدخول غلط', 401);
   }
   if (sa.active === 0) return fail(env, 'الحساب موقوف', 403);
+  // التحقق بخطوتين (لو العضو مفعّله): الباسورد صح، ولسه محتاجين الكود
+  const ticket = await saSecondStepTicket(env, sa);
+  if (ticket) return ok(env, { need_2fa: true, ticket });
+  return issueSaLogin(env, sa, request);
+}
 
+async function loginSecondStep({ request, env }) {
+  const r = await checkSaSecondStep(request, env);
+  if (r.error) return r.error;
+  return issueSaLogin(env, r.sa, request);
+}
+
+async function issueSaLogin(env, sa, request) {
   const token = await signJWT({ super: true, admin_id: sa.id, name: sa.full_name, pv: passwordVersion(sa.salt) }, env.JWT_SECRET);
   await env.DB.prepare(`UPDATE super_admins SET last_login_at = datetime('now') WHERE id = ?`)
     .bind(sa.id).run();
@@ -687,7 +702,8 @@ async function resetUserPassword({ request, env, params, superAdmin }) {
   const id = toInt(params[0]);
   if (!id) return fail(env, 'id غلط', 400);
   const target = await env.DB.prepare(`SELECT id, office_id FROM users WHERE id = ?`).bind(id).first();
-  if (!target) return fail(env, 'المستخدم مش موجود', 404);
+  // الموظف بيغيّر باسورد مستخدمين المكاتب اللي في نطاقه بس (المالك ومين عنده «يشوف كل العملاء»: الكل)
+  if (!target || !(await canSeeOffice(env, superAdmin, target.office_id))) return fail(env, 'المستخدم مش موجود', 404);
   const b = await safeJson(request);
   if (!b || !isStr(b.new_password, 200) || b.new_password.length < 8) {
     return fail(env, 'كلمة السر لازم 8 حروف على الأقل', 400);

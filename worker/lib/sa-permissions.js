@@ -38,6 +38,8 @@ const P = '/api/superadmin';
 const RULES = [
   ['GET',    `${P}/me`, ANY],
   ['POST',   `${P}/me/password`, ANY], // كل واحد بيغيّر كلمة سره هو بس (بالقديمة)
+  ['GET',    `${P}/me/2fa`, ANY], // التحقق بخطوتين: كل واحد لحسابه هو بس
+  ['POST',   /^\/api\/superadmin\/me\/2fa\/(setup|enable|recovery|disable)$/, ANY],
   ['GET',    `${P}/stats`, 'sources.view'],
   // العملاء المحتملين (المستوردين من Excel): الموظف بيشوف المتوزّع عليه بس، والاستيراد والتوزيع بصلاحية توزيع الشغل
   // إشعارات الفريق: الجهاز لأي عضو، والإعدادات للمالك

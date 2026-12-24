@@ -35,6 +35,19 @@ export async function login(email, password) {
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || 'خطأ في الدخول');
+  if (d.need_2fa) return d; // التحقق بخطوتين: الشاشة بتطلب الكود
+  if (!d.token) throw new Error('لم يتم استلام توكن');
+  setSAToken(d.token);
+  return d;
+}
+
+/** الخطوة التانية في الدخول: كود 6 أرقام أو كود استرجاع */
+export async function loginSecondStep(ticket, code) {
+  const r = await fetch(API_BASE + '/api/superadmin/login/2fa', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticket, code }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(d.error || 'الكود غلط'); e.expired = r.status === 401 && /مهلة/.test(d.error || ''); throw e; }
   if (!d.token) throw new Error('لم يتم استلام توكن');
   setSAToken(d.token);
   return d;

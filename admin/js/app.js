@@ -1,5 +1,5 @@
 // admin/js/app.js — تشغيل لوحة الإدارة: الدخول ← /me ← التابات حسب الصلاحيات
-import { saApiJson, login, getSAToken, clearSAToken, onAuthExpired } from './api.js';
+import { saApiJson, login, loginSecondStep, getSAToken, clearSAToken, onAuthExpired } from './api.js';
 import { start } from './views/superadmin.js';
 import { installDialer } from './dial.js';
 import { installClientCard } from './views/sa-clients.js';
@@ -43,13 +43,36 @@ $('adm-login-form').addEventListener('submit', async (e) => {
   const st = $('adm-status');
   st.textContent = 'جاري الدخول...'; st.className = 'status';
   try {
-    await login($('adm-email').value.trim(), $('adm-pass').value);
+    const d = await login($('adm-email').value.trim(), $('adm-pass').value);
     $('adm-pass').value = '';
+    if (d?.need_2fa) { st.textContent = ''; return askCode(d.ticket); }
     await boot();
   } catch (err) {
     st.textContent = err.message || 'مش قادر يتصل بالسيرفر'; st.className = 'status bad';
   }
 });
+
+// التحقق بخطوتين: خانة الكود تحت فورم الدخول
+function askCode(ticket) {
+  $('adm-2fa')?.remove();
+  const st = $('adm-status');
+  const box = document.createElement('form');
+  box.id = 'adm-2fa';
+  box.style.marginTop = '14px';
+  box.innerHTML = `
+    <label class="label" for="adm-2fa-code">🔐 كود التحقق (6 أرقام من تطبيق المصادقة)</label>
+    <input id="adm-2fa-code" class="input" inputmode="numeric" autocomplete="one-time-code" maxlength="11" dir="ltr" style="text-align:center;letter-spacing:4px" required>
+    <button class="btn btn-primary btn-block" type="submit" style="margin-top:10px">تأكيد</button>
+    <p class="meta" style="font-size:12.5px;margin-top:8px">ضيّعت الموبايل؟ اكتب واحد من أكواد الاسترجاع مكان الكود.</p>`;
+  st.before(box);
+  $('adm-2fa-code').focus();
+  box.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    st.textContent = 'جاري التأكد...'; st.className = 'status';
+    try { await loginSecondStep(ticket, $('adm-2fa-code').value.trim()); box.remove(); st.textContent = ''; await boot(); }
+    catch (err) { st.textContent = err.message; st.className = 'status bad'; if (err.expired) box.remove(); }
+  });
+}
 
 installDialer(); // أزرار «اتصل»/«واتساب» في كل الشاشات → فورم نتيجة المكالمة
 installClientCard(); // «ملف العميل» من أي شاشة

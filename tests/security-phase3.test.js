@@ -162,3 +162,52 @@ describe('أدوات الدعم في لوحة الإدارة', () => {
     expect((await post(`/api/superadmin/users/${uid}/support`, { action: 'unlock', reason: 'سبب كافي' }, d.token)).status).toBeGreaterThanOrEqual(401);
   }, 60000);
 });
+
+describe('لوحة الإدارة: التحقق بخطوتين ونطاق تغيير الباسورد', () => {
+  it('المالك يفعّل ويدخل بالكود، والموظف يتقفل عليه برّه نطاقه، والمالك يسترجع حساب الموظف', async () => {
+    env.SETUP_KEY = SETUP_KEY; env.JWT_SECRET = 'test-jwt-secret';
+    await SELF.fetch('https://x/api/superadmin/setup', { method: 'POST', headers: { 'content-type': 'application/json', 'x-setup-key': SETUP_KEY }, body: JSON.stringify({ email: 'owner@sa.test', password: 'sa-pass-12345', full_name: 'المالك' }) });
+    let lg = await j(await post('/api/superadmin/login', { email: 'owner@sa.test', password: 'sa-pass-12345' }));
+    expect(Object.keys(lg)).toContain('token'); // من غير تفعيل: الدخول زي ما هو
+    const T = lg.token;
+
+    // موظف عنده صلاحية الباسوردات بس من غير «يشوف كل العملاء»
+    const st = await j(await post('/api/superadmin/team', { email: 'staff@sa.test', full_name: 'موظف', password: 'staff-pass-123', permissions: ['users.reset_password'] }, T));
+    const S = (await j(await post('/api/superadmin/login', { email: 'staff@sa.test', password: 'staff-pass-123' }))).token;
+    expect(S).toBeTruthy();
+    const office = (await env.DB.prepare(`INSERT INTO offices (name, status) VALUES ('مكتب بعيد', 'active') RETURNING id`).first()).id;
+    const uid = (await env.DB.prepare(`INSERT INTO users (office_id, email, full_name, role, password_hash, salt) VALUES (?, 'far@test.com', 'بعيد', 'admin', 'x', 'y') RETURNING id`).bind(office).first()).id;
+    const reset = tok => SELF.fetch(`https://x/api/superadmin/users/${uid}/reset-password`, { method: 'PATCH', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ new_password: 'new-pass-1234' }) });
+    expect((await reset(S)).status).toBe(404); // مش في نطاقه
+    expect((await post(`/api/superadmin/users/${uid}/support`, { action: 'unlock', reason: 'سبب كافي هنا' }, S)).status).toBe(404);
+    expect((await reset(T)).status).toBe(200); // المالك: الكل
+
+    // تفعيل للمالك
+    const setup = await j(await post('/api/superadmin/me/2fa/setup', {}, T));
+    expect((await post('/api/superadmin/me/2fa/enable', { code: '000000' }, T)).status).toBe(400);
+    const en = await j(await post('/api/superadmin/me/2fa/enable', { code: await nowCode(setup.secret) }, T));
+    expect(en.recovery_codes.length).toBe(10);
+    lg = await j(await post('/api/superadmin/login', { email: 'owner@sa.test', password: 'sa-pass-12345' }));
+    expect([lg.need_2fa, lg.token]).toEqual([true, undefined]);
+    expect((await get('/api/superadmin/me', lg.ticket)).status).toBeGreaterThanOrEqual(401); // التذكرة مش توكن
+    expect((await post('/api/superadmin/login/2fa', { ticket: lg.ticket, code: '123456' })).status).toBe(401);
+    const ok2 = await j(await post('/api/superadmin/login/2fa', { ticket: lg.ticket, code: en.recovery_codes[3] }));
+    expect(ok2.token).toBeTruthy();
+    expect((await get('/api/superadmin/me', ok2.token)).status).toBe(200);
+    expect((await j(await get('/api/superadmin/me/2fa', ok2.token))).recovery_left).toBe(9);
+    // تذكرة لوحة الإدارة ما تنفعش في دخول المكاتب والعكس
+    expect((await post('/api/auth/2fa', { ticket: lg.ticket, code: '123456' })).status).toBe(401);
+
+    // الموظف يفعّل، والمالك يسترجعله الحساب بباسورد جديد → التحقق بيتشال
+    const s2 = await j(await post('/api/superadmin/me/2fa/setup', {}, S));
+    await post('/api/superadmin/me/2fa/enable', { code: await nowCode(s2.secret) }, S);
+    expect((await j(await post('/api/superadmin/login', { email: 'staff@sa.test', password: 'staff-pass-123' }))).need_2fa).toBe(true);
+    await SELF.fetch(`https://x/api/superadmin/team/${st.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ok2.token }, body: JSON.stringify({ password: 'staff-new-1234' }) });
+    expect((await j(await post('/api/superadmin/login', { email: 'staff@sa.test', password: 'staff-new-1234' }))).token).toBeTruthy();
+
+    // الإيقاف بالباسورد
+    expect((await post('/api/superadmin/me/2fa/disable', { password: 'nope' }, ok2.token)).status).toBe(400);
+    expect((await post('/api/superadmin/me/2fa/disable', { password: 'sa-pass-12345' }, ok2.token)).status).toBe(200);
+    expect((await j(await post('/api/superadmin/login', { email: 'owner@sa.test', password: 'sa-pass-12345' }))).token).toBeTruthy();
+  }, 60000);
+});

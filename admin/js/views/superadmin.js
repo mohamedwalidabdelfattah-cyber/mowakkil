@@ -104,6 +104,7 @@ async function renderSABody() {
         <div class="adm-user"><span class="adm-avatar">${esc((ME.name || 'م').trim().charAt(0))}</span><div><b>${esc(ME.name || '')}</b><span>${isOwner() ? '👑 المالك' : '🧑‍💼 ' + esc(ME.job_title || 'فريق المبيعات')}</span></div></div>
         <button class="btn btn-ghost btn-sm adm-install-app" data-adm-install title="ثبّت لوحة الإدارة على موبايلك أو الكمبيوتر كتطبيق" hidden>📲 تنزيل التطبيق</button>
         <button class="btn btn-ghost btn-sm" data-action="sa-mypass">🔐 كلمة السر بتاعتي</button>
+        <button class="btn btn-ghost btn-sm" data-action="sa-my2fa">🛡️ التحقق بخطوتين</button>
         <button class="btn btn-ghost btn-sm" data-action="sa-logout">🚪 خروج</button>
       </div>
     </aside>
@@ -230,6 +231,7 @@ async function renderSABody() {
 
   host.querySelector('[data-action="sa-logout"]').addEventListener('click', () => document.dispatchEvent(new CustomEvent('adm-logout')));
   host.querySelector('[data-action="sa-mypass"]').addEventListener('click', () => import('./sa-mypass.js').then(m => m.openMyPassword()));
+  host.querySelector('[data-action="sa-my2fa"]').addEventListener('click', () => import('./sa-my2fa.js').then(m => m.openMy2fa()));
   host.querySelector('[data-action="ai-health"]').addEventListener('click', runAiHealth);
   host.querySelector('[data-action="ai-reindex"]').addEventListener('click', runReindex);
   host.querySelector('[data-action="sa-export"]').addEventListener('click', (e) => exportOfficesXlsx(e.currentTarget));

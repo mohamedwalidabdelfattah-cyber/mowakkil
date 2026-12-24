@@ -154,6 +154,16 @@ async function updateMember({ request, env, params, superAdmin }) {
   }
   if (!sets.length) return fail(env, 'مفيش تغيير', 400);
   await env.DB.prepare(`UPDATE super_admins SET ${sets.join(', ')} WHERE id = ?`).bind(...binds, id).run();
+  // المالك بيغيّر باسورد عضو = استرجاع الحساب: التحقق بخطوتين بيتشال كمان (لو ضيّع الموبايل)، ويفعّله تاني بنفسه
+  if (changed.password && id !== superAdmin.admin_id) {
+    try {
+      await env.DB.batch([
+        env.DB.prepare('UPDATE super_admins SET totp_secret = NULL, totp_enabled_at = NULL WHERE id = ?').bind(id),
+        env.DB.prepare('DELETE FROM sa_recovery_codes WHERE admin_id = ?').bind(id),
+      ]);
+      changed.cleared_2fa = true;
+    } catch { /* قبل migration 079 */ }
+  }
   forgetSuperAdmin(id);
   await audit(env, { action: 'sa_staff_update', entity: 'super_admin', entity_id: id, request, metadata: { by: superAdmin.admin_id, ...changed } });
   return ok(env, { updated: true });
