@@ -7,7 +7,7 @@ import { setClients } from '../state.js';
 import { openWhatsAppComposer } from '../whatsapp.js';
 import { waLinkFor } from '../phone.js';
 import { mountExportMenu, filterMeta } from '../exporter.js';
-import { countryInfo } from '../country.js';
+import { countryInfo, isSaudi } from '../country.js';
 import { openModal } from '../modal.js';
 import { quickBar, addFee, addPayment, addCaseForClient, addSession, canAddFee, canAddPayment } from '../quick-actions.js';
 
@@ -72,6 +72,12 @@ export async function render(host) {
 
       <div class="card" id="client-panel" hidden>
         <h3>👥 إضافة موكل جديد</h3>
+        ${isSaudi() ? '' : `<div style="margin:-4px 0 10px">
+          <button type="button" class="btn btn-ghost btn-sm" id="cl-id-scan">📷 املا من صورة البطاقة</button>
+          <input type="file" id="cl-id-file" accept="image/*" capture="environment" hidden>
+          <div class="meta" style="margin:4px 0 0;font-size:12px">🔒 الصورة بتتقري على جهازك، ومش بتتبعت لأي حد ولا بتتحفظ.</div>
+          <div id="cl-id-out"></div>
+        </div>`}
         <div class="row">
           <div><label>الاسم</label><input id="cl-name" placeholder="أحمد السيد"></div>
           <div><label>رقم الهاتف</label><input id="cl-phone" placeholder="${countryInfo().phonePlaceholder}"></div>
@@ -199,6 +205,7 @@ export async function render(host) {
 
     // ربط أحداث إضافة الموكل
     host.querySelector('#add-client')?.addEventListener('click', () => addClient(host));
+    bindIdScan(host);
 
     // ربط أحداث كل موكل
     host.querySelector('#clients-list').addEventListener('click', async e => {
@@ -820,5 +827,38 @@ async function renderClientPoas(box, clientId) {
     document.getElementById('client-profile-modal')?.remove();
     const { showView } = await import('../router.js');
     showView('papers');
+  });
+}
+
+// 📷 املا من صورة البطاقة: القراءة على الجهاز (web/js/id-ocr.js)، والمحامي بيراجع الخانات قبل «حفظ الموكل»
+function bindIdScan(host) {
+  const btn = host.querySelector('#cl-id-scan'), file = host.querySelector('#cl-id-file'), out = host.querySelector('#cl-id-out');
+  if (!btn) return;
+  btn.addEventListener('click', () => file.click());
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0];
+    file.value = '';
+    if (!f) return;
+    btn.disabled = true;
+    const say = (h, bad) => { out.innerHTML = `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;font-size:13px;line-height:1.8;background:${bad ? '#FEF3F2;color:#912018' : 'var(--gray-50)'}">${h}</div>`; };
+    try {
+      const { readIdCard, OCR_DOWNLOAD_MB } = await import('../id-ocr.js');
+      say(`⏳ بجهّز أداة القراءة… (أول مرة بس: حوالي ${OCR_DOWNLOAD_MB} ميجا)`);
+      const r = await readIdCard(f, p => say(`⏳ ${esc(p.status)}… ${Math.round((p.progress || 0) * 100)}%`));
+      const got = [];
+      const fill = (id, v, label) => { const el = host.querySelector(id); if (v && el && !el.value.trim()) { el.value = v; got.push(label); } };
+      fill('#cl-name', r.name, 'الاسم');
+      fill('#cl-national', r.national_id, 'الرقم القومي');
+      if (r.address) { host.querySelector('#cl-address')?.closest('details')?.setAttribute('open', ''); fill('#cl-address', r.address, 'العنوان'); }
+      const inf = r.id_info;
+      const idLine = inf?.valid
+        ? `<br>🪪 الرقم القومي سليم: مواليد <bdi>${esc(inf.birth_date)}</bdi> · ${esc(inf.governorate)} · ${inf.gender === 'male' ? 'ذكر' : 'أنثى'}`
+        : inf ? `<br>⚠️ ${esc(inf.reason)} — راجعه` : '<br>⚠️ الرقم القومي ما اتقراش بوضوح — اكتبه بإيدك من البطاقة.';
+      if (!got.length && !inf) return say('ما قدرتش أقرا البطاقة من الصورة دي. جرّب صورة أوضح للوش (إضاءة كويسة ومن غير لمعة)، أو اكتب البيانات بإيدك.', true);
+      say(`✅ اتملى: ${got.length ? esc(got.join('، ')) : 'مفيش خانات فاضية اتملت'}${idLine}<br><b>راجع البيانات وصلّح أي غلط قبل «حفظ الموكل».</b>`);
+      host.querySelector('#cl-name')?.focus();
+    } catch (e) {
+      say(`ما قدرتش أكمّل القراءة: ${esc(e.message || 'خطأ')}. اكتب البيانات بإيدك.`, true);
+    } finally { btn.disabled = false; }
   });
 }

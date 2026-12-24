@@ -48,3 +48,7 @@
   Cache-Control: no-cache
 /client/assets/*
   Cache-Control: no-cache
+
+# أداة قراءة البطاقة (بإصدار ثابت، بتتحمّل بس لما الزرار يتداس)
+/vendor/ocr/*
+  Cache-Control: public, max-age=2592000
