@@ -303,6 +303,7 @@ export const protectedRoutes = [
   { method: 'POST',   path: /^\/api\/superadmin\/offices\/(\d+)\/change-plan$/,  handler: changePlan },
   { method: 'GET',    path: /^\/api\/superadmin\/offices\/(\d+)\/users$/,        handler: getOfficeUsers },
   { method: 'PATCH',  path: /^\/api\/superadmin\/users\/(\d+)\/reset-password$/, handler: resetUserPassword },
+  { method: 'POST',   path: /^\/api\/superadmin\/users\/(\d+)\/support$/,       handler: supportAction },
   { method: 'GET',    path: '/api/superadmin/password-requests',                 handler: listPasswordRequests },
   { method: 'POST',   path: /^\/api\/superadmin\/password-requests\/(\d+)\/dismiss$/, handler: dismissPasswordRequest },
   // ✅ أدوات الذكاء الاصطناعي
@@ -536,7 +537,8 @@ async function getOfficeUsers({ env, params, superAdmin }) {
   const fu = await env.DB.prepare('SELECT assigned_to FROM office_followup WHERE office_id = ?').bind(id).first();
 
   const { results } = await env.DB.prepare(
-    `SELECT id, full_name, email, phone, role, active, created_at, last_login_at
+    `SELECT id, full_name, email, phone, role, active, created_at, last_login_at,
+            failed_logins, locked_until, (totp_enabled_at IS NOT NULL) AS totp_on
      FROM users WHERE office_id = ? ORDER BY role DESC, id ASC`
   ).bind(id).all();
 
@@ -712,6 +714,41 @@ async function resetUserPassword({ request, env, params, superAdmin }) {
   });
   return ok(env, { updated: true });
 }
+// ============================================================
+// 🛟 دعم العميل اللي اتلخبط: فك القفل / إيقاف التحقق بخطوتين / خروج من كل الأجهزة
+// لازم سبب، وبيتسجل في سجل المكتب نفسه (صاحب المكتب بيشوفه «بواسطة دعم موكّل»)
+// ============================================================
+const SUPPORT_ACTIONS = {
+  unlock: 'support_unlock',
+  clear_2fa: 'support_clear_2fa',
+  logout_all: 'support_logout_all',
+};
+async function supportAction({ request, env, params, superAdmin }) {
+  const id = toInt(params[0]);
+  const b = await safeJson(request);
+  const action = SUPPORT_ACTIONS[b?.action];
+  if (!id || !action) return fail(env, 'طلب غلط', 400);
+  const reason = typeof b.reason === 'string' ? b.reason.trim().slice(0, 300) : '';
+  if (reason.length < 5) return fail(env, 'اكتب السبب (وإزاي اتأكدت من شخصية العميل)', 400);
+  const target = await env.DB.prepare('SELECT id, office_id FROM users WHERE id = ?').bind(id).first();
+  if (!target || !(await canSeeOffice(env, superAdmin, target.office_id))) return fail(env, 'المستخدم مش موجود', 404);
+  if (b.action === 'unlock') {
+    await env.DB.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?').bind(id).run();
+  } else if (b.action === 'clear_2fa') {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL WHERE id = ?').bind(id),
+      env.DB.prepare('DELETE FROM user_recovery_codes WHERE user_id = ?').bind(id),
+    ]);
+  } else {
+    await revokeTokensBefore(env, id);
+  }
+  await audit(env, {
+    office_id: target.office_id, action, entity: 'user', entity_id: id, request,
+    metadata: { by: superAdmin?.admin_id, reason },
+  });
+  return ok(env, { done: true });
+}
+
 // ============================================================
 // طلبات «نسيت كلمة السر»
 // ============================================================

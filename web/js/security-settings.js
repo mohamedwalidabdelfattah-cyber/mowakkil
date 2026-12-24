@@ -60,7 +60,12 @@ async function render2fa(el) {
     ${s.enabled
       ? `<b>✅ متفعّل</b> <span class="meta">· أكواد الاسترجاع الباقية: ${s.recovery_left}</span>
          <label style="margin-top:10px">عشان توقفه، اكتب الباسورد</label><input id="tf-pw" type="password" autocomplete="current-password">
-         <button class="btn btn-ghost btn-sm" id="tf-off" style="margin-top:8px">إيقاف التحقق بخطوتين</button>`
+         <button class="btn btn-ghost btn-sm" id="tf-off" style="margin-top:8px">إيقاف التحقق بخطوتين</button>
+         <details style="margin-top:10px"><summary style="cursor:pointer">🔄 أكواد استرجاع جديدة (لو ضاعوا أو خلصوا)</summary>
+           <label style="margin-top:8px">اكتب الكود الحالي من التطبيق</label>
+           <input id="tf-rc-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456" style="text-align:center;letter-spacing:4px;direction:ltr">
+           <button class="btn btn-ghost btn-sm" id="tf-rc" style="margin-top:8px">اعمل أكواد جديدة (القديمة هتبطل)</button>
+         </details>`
       : '<button class="btn btn-primary btn-sm" id="tf-start">ابدأ التفعيل</button>'}
     <div id="tf-body"></div><div class="status" id="tf-st"></div>`;
   const st = el.querySelector('#tf-st');
@@ -68,6 +73,12 @@ async function render2fa(el) {
   el.querySelector('#tf-off')?.addEventListener('click', async () => {
     try { await apiJson('/api/auth/2fa/disable', { method: 'POST', body: JSON.stringify({ password: el.querySelector('#tf-pw').value }) }); toast('اتوقف التحقق بخطوتين', 'ok'); render2fa(el); }
     catch (e) { bad(e.message); }
+  });
+  el.querySelector('#tf-rc')?.addEventListener('click', async () => {
+    try {
+      const r = await apiJson('/api/auth/2fa/recovery', { method: 'POST', body: JSON.stringify({ code: el.querySelector('#tf-rc-code').value }) });
+      showCodes(el, r.recovery_codes);
+    } catch (e) { bad(e.message); }
   });
   el.querySelector('#tf-start')?.addEventListener('click', async () => {
     let d;
@@ -95,7 +106,7 @@ async function render2fa(el) {
 function showCodes(el, codes) {
   const text = codes.join('\n');
   el.innerHTML = `
-    <h3>✅ التحقق بخطوتين اتفعّل</h3>
+    <h3>✅ أكواد الاسترجاع</h3>
     <p style="line-height:1.8;margin:0 0 8px"><b>احفظ أكواد الاسترجاع دي دلوقتي</b> (اكتبها في ورقة أو صوّرها واحفظها في مكان آمن). لو ضيّعت الموبايل، كل كود منهم بيدخّلك مرة واحدة. <b>مش هتظهر تاني.</b></p>
     <div style="direction:ltr;display:grid;grid-template-columns:repeat(2,1fr);gap:6px;font-family:var(--font-mono,monospace);background:var(--gray-50);border-radius:10px;padding:10px;user-select:all">${codes.map(c => `<span>${esc(c)}</span>`).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">

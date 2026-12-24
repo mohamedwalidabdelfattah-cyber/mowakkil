@@ -1076,9 +1076,19 @@ async function loadOfficeUsers(officeId) {
           <div style="font-size:12px;font-family:var(--font-mono)">${esc(u.phone || u.email || (u.contact_hidden ? '🔒 التليفون مخفي' : ''))}</div>
         </div>
         ${can('users.reset_password') ? `<button class="btn btn-ghost btn-sm" data-reset-user="${u.id}">🔑 إعادة تعيين كلمة السر</button>` : ''}
+        <div style="width:100%;font-size:12px;color:var(--text-soft);display:flex;gap:10px;flex-wrap:wrap">${securityLine(u)}</div>
+        ${can('users.reset_password') ? `<div style="width:100%;display:flex;gap:6px;flex-wrap:wrap">
+          ${isLocked(u) || u.failed_logins > 0 ? `<button class="btn btn-ghost btn-sm" data-support="unlock" data-uid="${u.id}">🔓 فك القفل</button>` : ''}
+          ${u.totp_on ? `<button class="btn btn-ghost btn-sm" data-support="clear_2fa" data-uid="${u.id}">🔐 إيقاف التحقق بخطوتين</button>` : ''}
+          <button class="btn btn-ghost btn-sm" data-support="logout_all" data-uid="${u.id}">🚪 خروج من كل الأجهزة</button>
+        </div>` : ''}
         <div data-reset-result="${u.id}" style="width:100%"></div>
       </div>`).join('');
 
+    box.querySelectorAll('[data-support]').forEach(btn => btn.addEventListener('click', async () => {
+      const u = users.find(x => x.id === Number(btn.dataset.uid));
+      if (await supportAction(u, btn.dataset.support)) loadOfficeUsers(officeId);
+    }));
     box.querySelectorAll('[data-reset-user]').forEach(btn => btn.addEventListener('click', async () => {
       const id = Number(btn.dataset.resetUser);
       const u = users.find(x => x.id === id);
@@ -1086,6 +1096,40 @@ async function loadOfficeUsers(officeId) {
       await resetAndShow(u, btn, res);
     }));
   } catch (e) { box.textContent = e.message; }
+}
+
+// 🛟 حالة أمان المستخدم + أدوات الدعم
+const isLocked = u => !!u.locked_until && new Date(u.locked_until.replace(' ', 'T') + (u.locked_until.endsWith('Z') ? '' : 'Z')) > new Date();
+function securityLine(u) {
+  return [
+    `آخر دخول: ${u.last_login_at ? esc(String(u.last_login_at).slice(0, 16)) : 'لسه'}`,
+    u.totp_on ? '🔐 التحقق بخطوتين متفعّل' : 'التحقق بخطوتين مقفول',
+    isLocked(u) ? '<b style="color:var(--danger)">🔒 الحساب مقفول مؤقتاً من كتر المحاولات</b>' : '',
+    u.failed_logins > 0 ? `محاولات غلط: ${Number(u.failed_logins)}` : '',
+  ].filter(Boolean).map(x => `<span>${x}</span>`).join('');
+}
+const SUPPORT_TEXT = {
+  unlock: { title: 'فك قفل الحساب', note: 'الحساب بيتقفل مؤقتاً بعد محاولات دخول غلط كتير. فك القفل بيصفّر العداد، والعميل يدخل بالباسورد عادي.' },
+  clear_2fa: { title: 'إيقاف التحقق بخطوتين', note: 'استخدمه بس لو العميل ضيّع الموبايل وأكواد الاسترجاع كمان. بعدها هيدخل بالباسورد بس، ويقدر يفعّله تاني من «حسابي».' },
+  logout_all: { title: 'خروج من كل الأجهزة', note: 'كل الأجهزة الداخلة على الحساب ده هتخرج (مثلاً موبايل اتسرق، أو موظف ساب المكتب).' },
+};
+const VERIFY_CHECKLIST = `قبل ما تكمّل، اتأكد إنه صاحب الحساب فعلاً:
+• بيكلّمك من رقم الموبايل المسجّل أو بعت من الإيميل المسجّل
+• قالك اسم المكتب واسمه بالظبط
+• قالك اسم موكل أو قضية من عنده
+• لو مش متأكد: ما تكمّلش، واطلب منه يكلّم صاحب المكتب`;
+async function supportAction(u, kind) {
+  const t = SUPPORT_TEXT[kind];
+  if (!u || !t) return false;
+  if (!confirm(`${t.title} — «${u.full_name || ''}»\n\n${t.note}\n\n${VERIFY_CHECKLIST}\n\nتكمّل؟`)) return false;
+  const reason = prompt('اكتب السبب وإزاي اتأكدت من شخصيته (بيتسجل، وصاحب المكتب بيشوفه):', '');
+  if (reason == null) return false;
+  if (reason.trim().length < 5) { toast('لازم تكتب السبب', 'bad'); return false; }
+  try {
+    await saApiJson(`/api/superadmin/users/${u.id}/support`, { method: 'POST', body: JSON.stringify({ action: kind, reason: reason.trim() }) });
+    toast(`✅ ${t.title}: تم`, 'ok');
+    return true;
+  } catch (e) { toast(e.message, 'bad'); return false; }
 }
 
 // بيعمل كلمة سر مؤقتة للمستخدم ويعرضها مع «نسخ» و«ابعتها واتساب»

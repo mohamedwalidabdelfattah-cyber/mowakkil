@@ -64,6 +64,11 @@ describe('الدخول والتحقق بخطوتين', () => {
     expect((await post('/api/auth/2fa/enable', { code: '000000' }, token)).status).toBe(400);
     const en = await j(await post('/api/auth/2fa/enable', { code: await nowCode(setup.secret) }, token));
     expect(en.recovery_codes.length).toBe(10);
+    // أكواد جديدة: محتاجة كود حالي، والقديمة بتبطل
+    expect((await post('/api/auth/2fa/recovery', { code: '000000' }, token)).status).toBe(400);
+    const fresh = await j(await post('/api/auth/2fa/recovery', { code: await nowCode(setup.secret) }, token));
+    expect(fresh.recovery_codes.length).toBe(10);
+    en.recovery_codes = fresh.recovery_codes;
 
     // 3) الدخول بعد التفعيل: الباسورد لوحده مش بيدّي توكن
     d = await j(await post('/api/auth/login', { email: 'sec@test.com', password: 'password123' }));
@@ -112,4 +117,48 @@ describe('قفل التطبيق (على الجهاز)', () => {
     expect((await hashPin('4826')).hash).not.toBe(a.hash);
     expect([validPin('123'), validPin('1234'), validPin('12345678'), validPin('12a4')]).toEqual([false, true, true, false]);
   });
+});
+
+describe('أدوات الدعم في لوحة الإدارة', () => {
+  it('فك القفل وإيقاف التحقق بخطوتين وخروج الأجهزة: محتاجين سبب، وبيظهروا في سجل المكتب «بواسطة دعم موكّل»', async () => {
+    env.SETUP_KEY = SETUP_KEY; env.JWT_SECRET = 'test-jwt-secret';
+    // مكتب + مدير
+    const office = (await env.DB.prepare(`INSERT INTO offices (name, status) VALUES ('مكتب دعم', 'active') RETURNING id`).first()).id;
+    const { hashPassword } = await import('../worker/lib/crypto.js');
+    const { hash, salt } = await hashPassword('password123');
+    const uid = (await env.DB.prepare(`INSERT INTO users (office_id, email, full_name, role, password_hash, salt, failed_logins, locked_until, totp_secret, totp_enabled_at)
+      VALUES (?, 'help@test.com', 'مدير دعم', 'admin', ?, ?, 7, datetime('now', '+1 hour'), 'x', datetime('now')) RETURNING id`).bind(office, hash, salt).first()).id;
+    await env.DB.prepare(`INSERT INTO user_recovery_codes (user_id, code_hash) VALUES (?, 'h')`).bind(uid).run();
+    // سوبر أدمن (المالك)
+    const sa = await SELF.fetch('https://x/api/superadmin/setup', { method: 'POST', headers: { 'content-type': 'application/json', 'x-setup-key': SETUP_KEY }, body: JSON.stringify({ email: 'owner@sa.test', password: 'sa-pass-12345', full_name: 'المالك' }) });
+    expect([200, 201, 403]).toContain(sa.status);
+    const lg = await j(await post('/api/superadmin/login', { email: 'owner@sa.test', password: 'sa-pass-12345' }));
+    const T = lg.token;
+    expect(T).toBeTruthy();
+
+    const users = await j(await get(`/api/superadmin/offices/${office}/users`, T));
+    expect(users[0]).toMatchObject({ totp_on: 1, failed_logins: 7 });
+    expect(users[0].totp_secret).toBeUndefined();
+
+    const sup = (action, reason) => post(`/api/superadmin/users/${uid}/support`, { action, reason }, T);
+    expect((await sup('unlock', '')).status).toBe(400);
+    expect((await sup('wipe', 'سبب كافي')).status).toBe(400);
+    expect((await sup('unlock', 'كلمني من رقمه المسجل')).status).toBe(200);
+    expect((await sup('clear_2fa', 'ضيّع الموبايل والأكواد — اتأكدت من الرقم')).status).toBe(200);
+    expect((await sup('logout_all', 'موبايل اتسرق')).status).toBe(200);
+    const u = await env.DB.prepare('SELECT failed_logins, locked_until, totp_secret, totp_enabled_at FROM users WHERE id = ?').bind(uid).first();
+    expect(u).toEqual({ failed_logins: 0, locked_until: null, totp_secret: null, totp_enabled_at: null });
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM user_recovery_codes WHERE user_id = ?').bind(uid).first()).n).toBe(0);
+
+    // صاحب المكتب بيدخل بالباسورد بس دلوقتي، وبيشوف اللي الدعم عمله
+    const d = await j(await post('/api/auth/login', { email: 'help@test.com', password: 'password123' }));
+    expect(d.token).toBeTruthy();
+    const log = await j(await get('/api/audit-log?kind=security', d.token));
+    const ar = log.rows.map(x => x.action_ar);
+    expect(ar).toContain('فك قفل الحساب (بواسطة دعم موكّل)');
+    expect(ar).toContain('إيقاف التحقق بخطوتين (بواسطة دعم موكّل)');
+    expect(ar).toContain('خروج من كل الأجهزة (بواسطة دعم موكّل)');
+    // ومن غير توكن سوبر أدمن: ممنوع
+    expect((await post(`/api/superadmin/users/${uid}/support`, { action: 'unlock', reason: 'سبب كافي' }, d.token)).status).toBeGreaterThanOrEqual(401);
+  }, 60000);
 });

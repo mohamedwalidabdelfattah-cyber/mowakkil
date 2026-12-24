@@ -94,6 +94,9 @@ const ACTION_AR = {
   login_failed: 'محاولة دخول غلط', logout_all: 'خروج من كل الأجهزة', password_change: 'تغيير الباسورد', reset_password: 'إعادة تعيين باسورد',
   password_reset_requested: 'طلب استرجاع الباسورد', link: 'ربط', unlink: 'فك ربط', setup: 'إنشاء',
   '2fa_enabled': 'تفعيل التحقق بخطوتين', '2fa_disabled': 'إيقاف التحقق بخطوتين', '2fa_recovery_used': 'دخول بكود استرجاع', login_2fa_failed: 'كود تحقق غلط',
+  '2fa_recovery_regenerated': 'أكواد استرجاع جديدة',
+  password_reset_by_super: 'باسورد مؤقت (بواسطة دعم موكّل)', support_unlock: 'فك قفل الحساب (بواسطة دعم موكّل)',
+  support_clear_2fa: 'إيقاف التحقق بخطوتين (بواسطة دعم موكّل)', support_logout_all: 'خروج من كل الأجهزة (بواسطة دعم موكّل)',
 };
 // «الدخول والأمان»: الدخول، والباسوردات، والمستخدمين والصلاحيات
 const SECURITY_SQL = " AND (a.action IN ('login','login_failed','logout_all','password_change','reset_password','password_reset_requested','2fa_enabled','2fa_disabled','2fa_recovery_used','login_2fa_failed') OR a.entity IN ('user','role','team','case_members'))";

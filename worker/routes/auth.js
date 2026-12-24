@@ -34,6 +34,7 @@ export const protectedRoutes = [
   { method: 'POST',  path: '/api/auth/2fa/setup',   handler: twoFaSetup, adminOnly: true },
   { method: 'POST',  path: '/api/auth/2fa/enable',  handler: twoFaEnable, adminOnly: true },
   { method: 'POST',  path: '/api/auth/2fa/disable', handler: twoFaDisable, adminOnly: true },
+  { method: 'POST',  path: '/api/auth/2fa/recovery', handler: twoFaNewCodes, adminOnly: true },
 ];
 
 // ------------------------------------------------------------
@@ -427,3 +428,21 @@ async function twoFaDisable({ request, env, authUser, officeId }) {
   await audit(env, { office_id: officeId, user_id: authUser.user_id, action: '2fa_disabled', entity: 'user', entity_id: authUser.user_id, request });
   return ok(env, { enabled: false });
 }
+
+/** أكواد استرجاع جديدة (القديمة بتبطل) — محتاج كود حالي من التطبيق */
+async function twoFaNewCodes({ request, env, authUser, officeId }) {
+  if (!(await checkRateLimit(env, `2fa_codes:${authUser.user_id}`, 5, 900))) return fail(env, 'محاولات كتير — حاول بعد شوية', 429);
+  const b = await safeJson(request);
+  const u = await env.DB.prepare('SELECT totp_secret, totp_enabled_at FROM users WHERE id = ?').bind(authUser.user_id).first();
+  const secret = u?.totp_enabled_at ? await openSecret(env, u.totp_secret) : null;
+  if (!secret) return fail(env, 'التحقق بخطوتين مش متفعّل', 400);
+  if (!(await verifyTotp(secret, b?.code))) return fail(env, 'الكود غلط', 400);
+  const codes = newRecoveryCodes();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM user_recovery_codes WHERE user_id = ?').bind(authUser.user_id),
+    ...(await Promise.all(codes.map(async c => env.DB.prepare('INSERT INTO user_recovery_codes (user_id, code_hash) VALUES (?, ?)').bind(authUser.user_id, await hashRecovery(c))))),
+  ]);
+  await audit(env, { office_id: officeId, user_id: authUser.user_id, action: '2fa_recovery_regenerated', entity: 'user', entity_id: authUser.user_id, request });
+  return ok(env, { recovery_codes: codes });
+}
+

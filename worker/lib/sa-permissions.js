@@ -80,6 +80,7 @@ const RULES = [
   ['POST',   /^\/api\/superadmin\/offices\/\d+\/subscription$/, 'offices.manage'],
   ['DELETE', /^\/api\/superadmin\/offices\/\d+$/, OWNER],
   ['PATCH',  /^\/api\/superadmin\/users\/\d+\/reset-password$/, 'users.reset_password'],
+  ['POST',   /^\/api\/superadmin\/users\/\d+\/support$/, 'users.reset_password'],
   ['GET',    `${P}/password-requests`, 'users.reset_password'],
   ['POST',   /^\/api\/superadmin\/password-requests\/\d+\/dismiss$/, 'users.reset_password'],
   ['GET',    `${P}/payment-requests`, 'payments.view'],
