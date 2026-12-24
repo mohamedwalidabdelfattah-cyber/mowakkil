@@ -255,3 +255,9 @@ html[data-theme="dark"] .bottom-nav-item.active .bottom-nav-icon { background: r
 html[data-theme="dark"] .nt-switch input:checked + .nt-slider { background: #3FA877 !important; }
 html[data-theme="dark"] .nt-row-ic { background: var(--surface-2) !important; }
 html[data-theme="dark"] .welcome-hero::after { opacity: .45; }
+
+/* الوضع الليلي: النصوص اللي لونها var(--primary) مكتوب جوه الـ style (الكحلي) كانت مش باينة على الخلفية الغامقة. أمثلة: ساعة الجلسة في الرول، والإجمالي في الفاتورة */
+html[data-theme="dark"] [style*="color:var(--primary)"]:not([style*="background:var(--primary)"]),
+html[data-theme="dark"] [style*="color: var(--primary)"]:not([style*="background: var(--primary)"]) {
+  color: var(--gold-300) !important;
+}

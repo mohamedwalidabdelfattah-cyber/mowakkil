@@ -468,7 +468,7 @@ async function myAgenda({ request, env }) {
             c.case_number, c.court
      FROM sessions s
      JOIN cases c ON c.id = s.case_id
-     WHERE c.client_id = ? AND c.office_id = ?
+     WHERE c.client_id = ? AND c.office_id = ? AND c.deleted_at IS NULL
        AND s.session_date >= ?
      ORDER BY s.session_date ASC
      LIMIT 30`
