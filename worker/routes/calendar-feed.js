@@ -8,7 +8,7 @@ import { audit } from '../lib/audit.js';
 import { safeJson } from '../lib/validation.js';
 import { b64url } from '../lib/crypto.js';
 import { checkRateLimit } from '../lib/rate-limit.js';
-import { getAccess, can } from '../lib/permissions.js';
+import { getAccess, can, contractScope } from '../lib/permissions.js';
 import { checkSubscription } from '../middleware/subscription.js';
 import { localDay, addDays } from '../lib/today.js';
 import { countryProfile, officeCountry } from '../lib/country.js';
@@ -165,6 +165,28 @@ async function feed({ request, env, params }) {
         title: `⌛ آخر يوم قبل التقادم — ${label}${l.case_number ? ` — قضية ${l.case_number}` : ''}`,
         description: 'محسوب من حاسبة التقادم في مُوكِّل — راجع المدة بنفسك.', alarms: [30, 7, 1],
       });
+    }
+  }
+
+  // مواعيد العقود (حسابات الشركات بس) — «إخفاء الأسماء» بيشيل اسم الطرف التاني
+  if (access?.orgType === 'company' && can(access, 'cases.view')) {
+    const ks = contractScope(access, authUser, 'k');
+    const { results: cs } = await env.DB.prepare(
+      `SELECT k.id, k.title, k.counterparty, k.end_date, k.notice_date, k.auto_renew FROM contracts k
+       WHERE k.office_id = ? AND k.deleted_at IS NULL AND k.status NOT IN ('expired', 'terminated')
+         AND (k.end_date >= ? OR k.notice_date >= ?)${ks.sql}
+       LIMIT 1000`
+    ).bind(row.office_id, from, from, ...ks.binds).all().catch(() => ({ results: [] }));
+    for (const k of cs || []) {
+      const name = `${k.title}${!hide && k.counterparty ? ` — ${k.counterparty}` : ''}`;
+      if (k.end_date && k.end_date >= from) {
+        events.push({ uid: `contract-end-${k.id}@mowakkil`, date: k.end_date,
+          title: `📑 ${k.auto_renew ? 'تجديد تلقائي' : 'نهاية عقد'}: ${name}`, alarms: [30, 7, 1] });
+      }
+      if (k.notice_date && k.notice_date >= from) {
+        events.push({ uid: `contract-notice-${k.id}@mowakkil`, date: k.notice_date,
+          title: `📮 آخر يوم لإخطار عدم التجديد: ${name}`, description: 'بعد اليوم ده العقد بيتجدد لوحده.', alarms: [14, 7, 1] });
+      }
     }
   }
 

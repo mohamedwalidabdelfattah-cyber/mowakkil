@@ -4,7 +4,7 @@
 import { ok, fail } from '../lib/response.js';
 import { audit } from '../lib/audit.js';
 import { toInt, safeJson, isStr, isRealDate, isTime } from '../lib/validation.js';
-import { caseScope, can, canAccessCase, confidentialScope } from '../lib/permissions.js';
+import { caseScope, can, canAccessCase, confidentialScope, contractScope } from '../lib/permissions.js';
 
 // أنواع المواعيد الحرة في الأجندة (غير الجلسات والمهام والأتعاب)
 export const EVENT_KINDS = {
@@ -126,6 +126,22 @@ async function listEvents({ env, officeId, url, access, authUser }) {
     );
   }
 
+  // مواعيد العقود (حسابات الشركات بس): نهاية العقد وآخر يوم للإخطار — للقراءة بس (بتتغير من شاشة العقد)
+  if (access?.orgType === 'company' && can(access, 'cases.view') && (!type || type === 'contract')) {
+    const ks = contractScope(access, authUser, 'k');
+    promises.push(
+      env.DB.prepare(
+        `SELECT k.id, k.title, k.counterparty, k.status, k.end_date, k.notice_date, k.auto_renew, cl.name AS client_name
+         FROM contracts k LEFT JOIN clients cl ON cl.id = k.client_id
+         WHERE k.office_id = ? AND k.deleted_at IS NULL AND k.status NOT IN ('expired', 'terminated')
+           AND ((k.end_date BETWEEN ? AND ?) OR (k.notice_date BETWEEN ? AND ?))${ks.sql}
+         LIMIT 500`
+      ).bind(officeId, from, to, from, to, ...ks.binds).all()
+        .then(r => ({ type: 'contract', rows: r.results || [] }))
+        .catch(() => ({ type: 'contract', rows: [] }))
+    );
+  }
+
   const results = await Promise.all(promises);
   const events = [];
 
@@ -172,6 +188,22 @@ async function listEvents({ env, officeId, url, access, authUser }) {
           category: 'fee',
           raw: f,
         });
+      }
+    }
+  }
+
+  for (const { type: t, rows } of results) {
+    if (t !== 'contract') continue;
+    for (const k of rows) {
+      const who = [k.counterparty, k.client_name].filter(Boolean).join(' · ');
+      const base = { calendarId: 'contracts', isAllDay: true, category: 'contract', isReadOnly: true };
+      if (k.end_date && k.end_date >= from && k.end_date <= to) {
+        events.push({ ...base, id: `contract-${k.id}-end`, title: `📑 ${k.auto_renew ? 'تجديد' : 'نهاية'}: ${k.title}`,
+          body: who, start: k.end_date, end: k.end_date, raw: { ...k, contract_id: k.id, point: k.auto_renew ? 'renew' : 'end' } });
+      }
+      if (k.notice_date && k.notice_date >= from && k.notice_date <= to) {
+        events.push({ ...base, id: `contract-${k.id}-notice`, title: `📮 آخر يوم إخطار: ${k.title}`,
+          body: who, start: k.notice_date, end: k.notice_date, raw: { ...k, contract_id: k.id, point: 'notice' } });
       }
     }
   }

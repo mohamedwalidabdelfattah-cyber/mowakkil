@@ -536,6 +536,17 @@ function renderOfficeTab(s, isAdmin) {
       ${isAdmin ? '<button class="btn btn-ghost btn-sm" data-company-only id="save-org-details" style="margin-top:8px">💾 حفظ الحجم والمجال</button>' : '<div class="meta" style="margin-top:8px">مالك الحساب بس اللي يقدر يغيّر نوعه.</div>'}
     </div>
 
+    ${org === 'company' ? `<div class="card" data-company-only id="ap-card">
+      <h3>✅ مستويات اعتماد العقود</h3>
+      <div class="meta" style="margin:0 0 6px;line-height:1.8">العادي: العقد بيتعتمد مرة واحدة من مالك الحساب أو الشريك. لو شركتك محتاجة أكتر من توقيع (مثلاً: المستشار القانوني ← مدير الإدارة القانونية ← المدير المالي)، حدد المستويات هنا بالترتيب (لحد 3).
+        كل مستوى بيعتمده المسؤول عنه بس (ومالك الحساب يقدر يعتمد بداله)، ولو العقد رجع للمراجعة الاعتمادات بتبدأ من الأول. المسؤول لازم يكون عنده صلاحية تعديل القضايا.</div>
+      <div id="ap-rows"></div>
+      ${isAdmin ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="btn btn-ghost btn-sm" id="ap-add">➕ مستوى</button>
+        <button class="btn btn-primary btn-sm" id="ap-save">💾 حفظ المستويات</button>
+      </div>` : '<div class="meta" style="margin-top:8px">مالك الحساب بس اللي يقدر يغيّر المستويات.</div>'}
+    </div>` : ''}
+
     <div class="card">
       <h3>🌍 دولة المكتب</h3>
       <div class="meta" style="margin:0 0 10px">بتحدد العملة والضريبة والتوقيت، والتواريخ (في السعودية هجري وميلادي)، والمحاكم ودرجات التقاضي وأنواع القضايا، والقوانين اللي الذكاء الاصطناعي بيجاوب بيها.</div>
@@ -1210,6 +1221,7 @@ function bindTabEvents(host, tab, settings) {
         setTimeout(() => location.reload(), 600);
       } catch (e) { toast('⚠️ ' + e.message, 'bad'); }
     }));
+    mountApprovalChain(host, settings);
     host.querySelector('#save-org-details')?.addEventListener('click', async () => {
       try {
         await apiJson('/api/settings', { method: 'PATCH', body: JSON.stringify({ org_size: val('s-org-size'), sector: val('s-sector') }) });
@@ -1373,4 +1385,42 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+// مستويات اعتماد العقود (حسابات الشركات) — فاضي = اعتماد واحد زي الأول
+async function mountApprovalChain(host, s) {
+  const card = host.querySelector('#ap-card');
+  if (!card) return;
+  const rowsBox = card.querySelector('#ap-rows');
+  const isAdmin = !!card.querySelector('#ap-save');
+  let chain = [];
+  try { chain = JSON.parse(s.contract_approval_chain || '[]'); } catch { chain = []; }
+  if (!Array.isArray(chain)) chain = [];
+  const team = await apiJson('/api/team/directory').catch(() => []);
+  const esc2 = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const draw = () => {
+    rowsBox.innerHTML = chain.length ? chain.map((st, i) => `<div class="ap-row" data-i="${i}">
+      <div><label class="label">المستوى ${i + 1}</label><input class="input" data-k="label" maxlength="40" value="${esc2(st.label)}" placeholder="مثال: المدير المالي" ${isAdmin ? '' : 'disabled'}></div>
+      <div><label class="label">المسؤول</label><select class="input" data-k="user_id" ${isAdmin ? '' : 'disabled'}><option value="">—</option>${(team || []).map(u => `<option value="${u.id}" ${Number(u.id) === Number(st.user_id) ? 'selected' : ''}>${esc2(u.full_name)}</option>`).join('')}</select></div>
+      ${isAdmin ? `<button class="btn btn-ghost btn-sm" data-rm="${i}" aria-label="شيل المستوى ${i + 1}" style="color:var(--danger)">🗑</button>` : '<span></span>'}
+    </div>`).join('') : '<div class="meta">مفيش مستويات — اعتماد واحد من مالك الحساب أو الشريك.</div>';
+    rowsBox.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => { read(); chain.splice(Number(b.dataset.rm), 1); draw(); }));
+    card.querySelector('#ap-add')?.toggleAttribute('disabled', chain.length >= 3);
+  };
+  const read = () => {
+    rowsBox.querySelectorAll('.ap-row').forEach(r => {
+      const i = Number(r.dataset.i);
+      chain[i] = { label: r.querySelector('[data-k=label]').value.trim(), user_id: Number(r.querySelector('[data-k=user_id]').value) || null };
+    });
+  };
+  draw();
+  card.querySelector('#ap-add')?.addEventListener('click', () => { read(); if (chain.length < 3) chain.push({ label: '', user_id: null }); draw(); });
+  card.querySelector('#ap-save')?.addEventListener('click', async () => {
+    read();
+    if (chain.some(st => !st.label || !st.user_id)) return toast('كل مستوى محتاج اسم ومسؤول', 'bad');
+    try {
+      await apiJson('/api/settings', { method: 'PATCH', body: JSON.stringify({ contract_approval_chain: chain }) });
+      s.contract_approval_chain = chain.length ? JSON.stringify(chain) : null;
+      toast(chain.length ? `✅ اتحفظ — ${chain.length} مستوى اعتماد` : '✅ رجع لاعتماد واحد', 'ok');
+    } catch (e) { toast('⚠️ ' + e.message, 'bad'); }
+  });
 }

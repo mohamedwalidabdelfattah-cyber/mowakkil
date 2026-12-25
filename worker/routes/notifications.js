@@ -48,6 +48,7 @@ export const NOTIF_TYPES = {
   contract_expiry:  { pref: 'notif_cases',    perm: 'cases.view',    cat: 'case' }, // العقد بيخلص (قبله بـ 90/60/30/7 ويومه)
   contract_notice:  { pref: 'notif_cases',    perm: 'cases.view',    cat: 'case' }, // آخر ميعاد للإخطار بعدم التجديد
   contract_renewed: { pref: 'notif_cases',    perm: 'cases.view',    cat: 'case' }, // اتجدد تلقائي
+  contract_approval:{ pref: 'notif_cases',    perm: 'cases.view',    cat: 'case' }, // دورك تعتمد العقد (مستويات الاعتماد)
   limit_reached:    { pref: null, perm: 'subscription.manage', cat: 'system' },
   limit_warning:    { pref: null, perm: 'subscription.manage', cat: 'system' },
   test:             { pref: null, perm: null, cat: 'system' },

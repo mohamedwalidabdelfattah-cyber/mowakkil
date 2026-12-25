@@ -5,7 +5,8 @@
 import { apiJson, api, hasFeature } from '../api.js';
 import { openWhatsAppComposer } from '../whatsapp.js';
 import { esc, toast, skeleton } from '../ui.js';
-import { can } from '../access.js';
+import { can, canView } from '../access.js';
+import { isCompany } from '../org.js';
 import { editSession } from '../session-edit.js';
 import { dateLocale, fmtDay, hijriDate, isSaudi, dateMode, showsHijri } from '../country.js';
 
@@ -24,6 +25,8 @@ export const AGENDA_KINDS = [
   { key: 'personal',     cal: 'ev-personal',      label: 'شخصي',                 icon: '🙂', bg: '#DD2590', fg: '#ffffff', create: 'agenda.create', ev: true },
   { key: 'other',        cal: 'ev-other',         label: 'أخرى',                 icon: '📌', bg: '#667085', fg: '#ffffff', create: 'agenda.create', ev: true },
   { key: 'fee',          cal: 'fees',             label: 'أتعاب مستحقة',         icon: '💰', bg: '#E2931C', fg: '#000B19', create: 'fees.create' },
+  // حسابات الشركات بس: نهاية العقد وآخر يوم للإخطار (للقراءة — بتتعدل من شاشة العقد)
+  { key: 'contract',     cal: 'contracts',        label: 'مواعيد العقود',        icon: '📑', bg: '#0E7C66', fg: '#ffffff', create: 'contracts.__readonly', company: true },
 ];
 const KIND_BY_KEY = Object.fromEntries(AGENDA_KINDS.map(k => [k.key, k]));
 const KIND_BY_CAL = Object.fromEntries(AGENDA_KINDS.map(k => [k.cal, k]));
@@ -71,7 +74,8 @@ export async function render(host) {
   hostEl = host;
   loadPrefs();
   const canFees = can('fees.view') && hasFeature('finance');
-  const kinds = AGENDA_KINDS.filter(k => k.key !== 'fee' || canFees).filter(k => k.key !== 'task' || can('tasks.view'));
+  const kinds = AGENDA_KINDS.filter(k => k.key !== 'fee' || canFees).filter(k => k.key !== 'task' || can('tasks.view'))
+    .filter(k => !k.company || (isCompany() && canView('contracts')));
 
   host.innerHTML = `
     <div class="ag-top">
@@ -89,7 +93,7 @@ export async function render(host) {
           ${[['month', 'شهر'], ['week', 'أسبوع'], ['day', 'يوم'], ['list', 'قائمة']].map(([v, l]) =>
             `<button class="ag-view ${currentView === v ? 'active' : ''}" data-view="${v}" role="tab" aria-selected="${currentView === v}">${l}</button>`).join('')}
         </div>
-        ${AGENDA_KINDS.some(k => can(k.create)) ? '<button class="btn btn-primary btn-sm" id="ag-add">➕ إضافة</button>' : ''}
+        ${AGENDA_KINDS.some(k => !k.company && can(k.create)) ? '<button class="btn btn-primary btn-sm" id="ag-add">➕ إضافة</button>' : ''}
       </div>
     </div>
 
@@ -284,7 +288,7 @@ function initCalendar(host, kinds) {
   // الضغط على يوم فاضي (أو سحب على ساعات) → إضافة بنفس التاريخ/الوقت
   calendar.on('selectDateTime', (info) => {
     calendar.clearGridSelections();
-    if (!AGENDA_KINDS.some(k => can(k.create))) return;
+    if (!AGENDA_KINDS.some(k => !k.company && can(k.create))) return;
     const s = info.start?.toDate ? info.start.toDate() : new Date(info.start);
     const e = info.end?.toDate ? info.end.toDate() : new Date(info.end);
     const init = { date: formatDate(s) };
@@ -326,7 +330,7 @@ function prepare(list) {
     // Toast UI بيرسم العنوان حسب category (allday/time) — فبنحفظ نوعنا في raw.cat
     category: e.isAllDay === false ? 'time' : 'allday',
     raw: { ...(e.raw || {}), cat: e.category, pending: !!e._pending },
-    isReadOnly: !!e._pending,
+    isReadOnly: !!e._pending || !!e.isReadOnly,
   }));
 }
 
@@ -396,7 +400,7 @@ function renderList() {
     .sort((a, b) => String(a.start).localeCompare(String(b.start)));
   if (!items.length) {
     el.innerHTML = `<div class="ag-empty"><div style="font-size:34px">📭</div><div>مفيش مواعيد في الفترة دي</div>
-      ${AGENDA_KINDS.some(k => can(k.create)) ? '<button class="btn btn-primary btn-sm" data-add>➕ إضافة موعد</button>' : ''}</div>`;
+      ${AGENDA_KINDS.some(k => !k.company && can(k.create)) ? '<button class="btn btn-primary btn-sm" data-add>➕ إضافة موعد</button>' : ''}</div>`;
     el.querySelector('[data-add]')?.addEventListener('click', () => openEventForm({}));
     return;
   }
@@ -455,7 +459,7 @@ function showEventDetails(event) {
   const time = allDay ? '' : hm(startD);
   const endD = event.end?.toDate ? event.end.toDate() : (event.end ? new Date(event.end) : null);
   const canEdit = realId && !r.pending && (cat === 'event' || cat === 'session' || cat === 'task' || cat === 'fee') && can(cat === 'fee' ? 'fees.edit' : cat === 'task' ? 'tasks.edit' : 'agenda.edit');
-  const canDel = realId && !r.pending && cat !== 'fee' && can(cat === 'task' ? 'tasks.delete' : 'agenda.delete');
+  const canDel = realId && !r.pending && cat !== 'fee' && cat !== 'contract' && can(cat === 'task' ? 'tasks.delete' : 'agenda.delete');
   const hasClient = !!(r.client_name || r.client_phone);
 
   const rows = [
@@ -465,6 +469,9 @@ function showEventDetails(event) {
     r.client_name && ['👤 الموكل', r.client_name],
     cat === 'fee' && ['💰 المتبقي', `${((r.amount_due || 0) - (r.amount_paid || 0)).toLocaleString('en-US')} ج`],
     r.lawyer_name && ['👤 المسؤول', r.lawyer_name],
+    cat === 'contract' && r.counterparty && ['🤝 الطرف التاني', r.counterparty],
+    cat === 'contract' && r.end_date && ['📅 نهاية العقد', `${formatDateAr(new Date(r.end_date + 'T00:00:00'))}${r.auto_renew ? ' · بيتجدد لوحده' : ''}`],
+    cat === 'contract' && r.notice_date && ['📮 آخر يوم إخطار', formatDateAr(new Date(r.notice_date + 'T00:00:00'))],
   ].filter(Boolean);
   const notes = cat === 'event' ? r.notes : (cat === 'session' ? r.notes : '');
 
@@ -500,6 +507,7 @@ function showEventDetails(event) {
           ? `<button class="btn wa-send btn-sm" data-action="wa">💬 رسالة للموكل</button>` : ''}
         ${cat === 'event' && canEdit ? `<button class="btn btn-ghost btn-sm" data-action="done">${r.done ? '↩️ لسه ما اتعملش' : '✔️ تم'}</button>` : ''}
         ${(cat === 'event' || cat === 'session') && canEdit ? `<button class="btn btn-ghost btn-sm" data-action="edit">✏️ تعديل</button>` : ''}
+        ${cat === 'contract' ? `<button class="btn btn-primary btn-sm" data-action="open-contract">📑 فتح العقد</button>` : ''}
         ${canDel ? `<button class="btn btn-ghost btn-sm" data-action="delete" style="color:var(--danger)">🗑 حذف</button>` : ''}
       </div>
     </div>`;
@@ -512,6 +520,11 @@ function showEventDetails(event) {
     const a = e.target.closest('[data-action]')?.dataset.action;
     if (e.target === modal || a === 'close') return close();
     if (!a) return;
+    if (a === 'open-contract') {
+      close();
+      const { showView } = await import('../router.js');
+      return showView('contracts', { open: String(r.contract_id || realId) });
+    }
     try {
       if (a === 'wa') {
         close();
@@ -582,7 +595,7 @@ async function openEventForm(init = {}) {
   document.getElementById('calendar-add-modal')?.remove();
   const editing = !!init.id;
   const finance = hasFeature('finance');
-  const allowed = AGENDA_KINDS.filter(k => (editing ? k.ev : true) && can(k.create) && (k.key !== 'fee' || finance));
+  const allowed = AGENDA_KINDS.filter(k => !k.company && (editing ? k.ev : true) && can(k.create) && (k.key !== 'fee' || finance));
   if (!allowed.length) return toast('مش عندك صلاحية تضيف مواعيد', 'bad');
   let kind = init.kind && allowed.some(k => k.key === init.kind) ? init.kind : (allowed.find(k => k.key === 'meeting') || allowed[0]).key;
 

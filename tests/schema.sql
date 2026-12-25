@@ -1196,3 +1196,7 @@ CREATE TABLE IF NOT EXISTS contract_events (
   created_at TEXT DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_contract_events ON contract_events(contract_id);
+ALTER TABLE office_settings ADD COLUMN contract_approval_chain TEXT;
+ALTER TABLE contracts ADD COLUMN approval_step INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE contracts ADD COLUMN import_batch TEXT;
+CREATE INDEX IF NOT EXISTS idx_contracts_batch ON contracts(office_id, import_batch);

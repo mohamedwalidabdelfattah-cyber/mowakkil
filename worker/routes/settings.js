@@ -103,7 +103,24 @@ async function update({ request, env, authUser, officeId }) {
     'expense_approval_limit', // المصروفات اللي فوقه محتاجة موافقة المدير (المتقدمة)
     'country', // دولة المكتب: EG | SA
     'org_type', 'org_size', 'sector', // نوع الحساب: firm (مكتب/محامي) | company (شركة) + الحجم والقطاع
+    'contract_approval_chain', // مستويات اعتماد العقود (شركات): JSON [{label, user_id}] — فاضي = اعتماد واحد
   ];
+  if (b.contract_approval_chain !== undefined) {
+    let list = b.contract_approval_chain;
+    if (list === null || list === '') list = [];
+    if (typeof list === 'string') { try { list = JSON.parse(list); } catch { list = null; } }
+    if (!Array.isArray(list) || list.length > 3) return fail(env, 'مستويات الاعتماد: من 0 لـ 3 مستويات', 400);
+    const clean = [];
+    for (const s of list) {
+      const uid = Number(s?.user_id);
+      const label = String(s?.label ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (!Number.isInteger(uid) || uid <= 0 || !label) return fail(env, 'كل مستوى محتاج اسم ومسؤول', 400);
+      const u = await env.DB.prepare('SELECT id FROM users WHERE id = ? AND office_id = ? AND COALESCE(active, 1) != 0').bind(uid, officeId).first();
+      if (!u) return fail(env, 'المسؤول عن الاعتماد لازم يكون من فريق الحساب', 400);
+      clean.push({ label, user_id: uid });
+    }
+    b.contract_approval_chain = clean.length ? JSON.stringify(clean) : null;
+  }
   // نوع الحساب: التغيير بيغيّر الكلمات والقوايم بس — مفيش أي بيانات بتتمسح
   let orgChange = null;
   if (b.org_type !== undefined) {

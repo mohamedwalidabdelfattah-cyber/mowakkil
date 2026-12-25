@@ -428,3 +428,23 @@ html[data-theme="dark"] .badge-confidential { background: rgba(248,113,113,.15);
 /* سجل العقود (حسابات الشركات) */
 .ct-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
 .ct-chips .ct-chip { padding: 6px 12px; border-radius: 999px; font-size: 13px; }
+
+/* استيراد العقود + مستويات الاعتماد (حسابات الشركات) */
+.cti-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.cti-f { display: grid; gap: 4px; font-size: 13px; padding: 8px; border: 1px solid var(--border-soft, #EAECF0); border-radius: 10px; }
+.cti-f.on { border-color: #0E7C66; background: rgba(14, 124, 102, .06); }
+.cti-f select { width: 100%; }
+.cti-table-wrap { overflow-x: auto; border: 1px solid var(--border-soft, #EAECF0); border-radius: 10px; }
+.cti-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
+.cti-table th, .cti-table td { padding: 7px 9px; text-align: start; border-bottom: 1px solid var(--border-soft, #EAECF0); vertical-align: top; }
+.cti-table th { background: var(--gray-50, #F9FAFB); font-weight: 700; white-space: nowrap; }
+.ct-steps { display: flex; gap: 6px; margin: 4px 0 10px; flex-wrap: wrap; }
+.ct-step { flex: 1 1 140px; display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; padding: 8px 10px;
+  border: 1px solid var(--border-soft, #EAECF0); border-radius: 10px; font-size: 13px; }
+.ct-step b { grid-row: span 2; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--gray-100, #F2F4F7); }
+.ct-step small { color: var(--text-3, #667085); }
+.ct-step.done b { background: #067647; color: #fff; }
+.ct-step.cur { border-color: #175CD3; }
+.ct-step.cur b { background: #175CD3; color: #fff; }
+.ap-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; margin-top: 8px; }
+@media (max-width: 560px) { .ap-row { grid-template-columns: 1fr; } }

@@ -20,7 +20,7 @@ const FILTERS = [
 const CURRENCIES = ['EGP', 'SAR', 'AED', 'KWD', 'QAR', 'USD', 'EUR'];
 const TONE = { ok: '#067647', warn: '#B54708', bad: '#B42318', info: '#175CD3', gray: 'var(--text-3, #667085)' };
 const opt = (v, t, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(t)}</option>`;
-const ACTION_LABEL = { create: 'اتضاف', update: 'اتعدّل', status: 'الحالة اتغيّرت', renew: 'اتجدد', auto_renew: 'اتجدد تلقائي', auto_expire: 'انتهى تلقائي', version: 'نسخة جديدة' };
+const ACTION_LABEL = { create: 'اتضاف', update: 'اتعدّل', status: 'الحالة اتغيّرت', renew: 'اتجدد', auto_renew: 'اتجدد تلقائي', auto_expire: 'انتهى تلقائي', version: 'نسخة جديدة', approve_step: 'اعتماد مرحلة', import: 'اتستورد' };
 
 let state = { filter: 'open', q: '', type: '', page: 1 };
 // تواريخ السيرفر UTC ('2026-12-25 08:46:00') → وقت الجهاز
@@ -57,7 +57,9 @@ async function paint(host) {
   host.innerHTML = `
     <div class="app-top">
       <div><h2>📑 العقود</h2><div class="meta" style="margin:2px 0 0">${sum.open} عقد شغال · ${sum.active} ساري</div></div>
-      ${can('cases.create') ? '<button class="btn btn-primary" id="ct-new">➕ عقد جديد</button>' : ''}
+      ${can('cases.create') ? `<div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="ghost" id="ct-import-btn">📥 استيراد من إكسل</button>
+        <button class="btn btn-primary" id="ct-new">➕ عقد جديد</button></div>` : ''}
     </div>
     <div class="ct-chips">
       ${chip('notice', sum.notice30, '⏰ إخطار خلال 30 يوم', 'bad')}
@@ -86,6 +88,10 @@ async function paint(host) {
   host.querySelector('#ct-type')?.addEventListener('change', e => { state = { ...state, type: e.target.value, page: 1 }; paint(host); });
   host.querySelector('#ct-more')?.addEventListener('click', () => { state = { ...state, page: state.page + 1 }; paint(host); });
   host.querySelector('#ct-new')?.addEventListener('click', () => openForm(host, null));
+  host.querySelector('#ct-import-btn')?.addEventListener('click', async () => {
+    const { openContractImport } = await import('../contract-import-ui.js');
+    openContractImport(() => paint(host));
+  });
   host.querySelectorAll('[data-ct]').forEach(el => el.addEventListener('click', () => openDetail(Number(el.dataset.ct), () => paint(host))));
 }
 
@@ -217,8 +223,13 @@ export async function openDetail(id, onChange) {
     const k = d.contract, s = statusOf(k.status), a = contractAlert(k, d.today);
     const kv = (l, v) => (v ? `<div style="display:flex;justify-content:space-between;gap:12px;font-size:13.5px;margin-top:6px"><span>${l}</span><strong style="text-align:end">${v}</strong></div>` : '');
     const edit = can('cases.edit');
-    const moves = edit ? (TRANSITIONS[k.status] || []).filter(t => !t.approve || d.can_approve) : [];
+    const ap = k.status === 'review' ? d.approval : null; // مستويات الاعتماد (لو الشركة مفعّلاها)
+    const curStep = ap ? ap.steps[ap.step] : null;
+    const moves = (edit ? (TRANSITIONS[k.status] || []).filter(t => !t.approve || d.can_approve) : [])
+      .map(t => (t.approve && curStep && ap.total > 1 ? { ...t, label: `✅ اعتماد ${ap.step + 1} من ${ap.total} — ${curStep.label}` } : t));
     const needsApprover = edit && (TRANSITIONS[k.status] || []).some(t => t.approve) && !d.can_approve;
+    const steps = ap ? `<div class="ct-steps" aria-label="مستويات الاعتماد">${ap.steps.map((s, i) => `<div class="ct-step ${s.done ? 'done' : i === ap.step ? 'cur' : ''}">
+        <b>${s.done ? '✓' : i + 1}</b><span>${esc(s.label)}</span><small>${esc(s.user_name || '')}</small></div>`).join('')}</div>` : '';
     body.innerHTML = `
       <div style="font-size:19px;font-weight:800">${k.confidential ? '<span class="badge-confidential" style="vertical-align:middle">🔒 سري</span> ' : ''}${esc(k.title)}</div>
       <div class="meta" style="margin:4px 0 10px"><span style="color:${TONE[s.tone]};font-weight:700">${s.icon} ${s.label}</span>${k.contract_type ? ' · ' + esc(typeLabel(k.contract_type)) : ''}</div>
@@ -239,7 +250,8 @@ export async function openDetail(id, onChange) {
         ${can('ai.use') ? '<button class="ghost" data-ai>🤖 حلل العقد بالذكاء الاصطناعي</button>' : ''}
         ${can('cases.delete') ? '<button class="ghost" data-del style="color:var(--danger)">🗑 حذف</button>' : ''}
       </div>` : ''}
-      ${needsApprover ? '<div class="meta" style="margin-bottom:8px">✅ الاعتماد لمدير الإدارة القانونية أو الشريك.</div>' : ''}
+      ${steps}
+      ${needsApprover ? `<div class="meta" style="margin-bottom:8px">${curStep ? `⏳ مستني اعتماد «${esc(curStep.label)}»${curStep.user_name ? ` (${esc(curStep.user_name)})` : ''}.` : '✅ الاعتماد لمدير الإدارة القانونية أو الشريك.'}</div>` : ''}
       <h4 style="margin:14px 0 6px">📎 النسخ (${d.versions.length})</h4>
       ${d.versions.length ? d.versions.map(v => `<div class="item" style="padding:10px 0;border-bottom:1px solid var(--border-soft)">
         <div class="top"><span class="name">نسخة ${v.version_no}${v.label ? ' — ' + esc(v.label) : ''}</span><span class="meta">${esc(fmtTs(v.created_at).slice(0, 10))}${v.by_name ? ' · ' + esc(v.by_name) : ''}</span></div>

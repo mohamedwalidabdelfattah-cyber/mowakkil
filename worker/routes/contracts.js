@@ -5,9 +5,12 @@
 import { ok, fail } from '../lib/response.js';
 import { audit } from '../lib/audit.js';
 import { isStr, toInt, safeJson } from '../lib/validation.js';
-import { contractScope, canApproveContract, canAccessCase } from '../lib/permissions.js';
+import { contractScope, canApproveContract, canAccessCase, can } from '../lib/permissions.js';
 import { refsError } from '../lib/ownership.js';
 import { officeToday } from '../lib/today.js';
+import { checkLimit } from '../middleware/feature-gate.js';
+import { createNotification } from './notifications.js';
+import { dupKey, CONTRACT_IMPORT_CHUNK } from '../../web/js/contract-import.js';
 import {
   CONTRACT_TYPE_IDS, CONTRACT_STATUS_IDS, OPEN_STATUSES, canTransition, isISODate,
   noticeDate, addDaysISO, addMonthsISO,
@@ -15,6 +18,9 @@ import {
 
 export const routes = [
   { method: 'GET',    path: '/api/contracts/summary',                 handler: summary },
+  { method: 'POST',   path: '/api/contracts/import',                  handler: importContracts },
+  { method: 'GET',    path: '/api/contracts/imports',                 handler: listImports },
+  { method: 'DELETE', path: /^\/api\/contracts\/import\/(imp_[a-z0-9]{6,40})$/, handler: undoImport },
   { method: 'GET',    path: '/api/contracts',                         handler: list },
   { method: 'POST',   path: '/api/contracts',                         handler: create },
   { method: 'GET',    path: /^\/api\/contracts\/(\d+)$/,              handler: getOne },
@@ -85,6 +91,34 @@ async function refsCheck(env, officeId, access, authUser, f) {
   }
   if (f.start_date && f.end_date && f.end_date < f.start_date) return 'تاريخ النهاية قبل تاريخ البداية';
   return null;
+}
+
+// ---------------- مستويات الاعتماد (اختيارية لكل شركة) ----------------
+// office_settings.contract_approval_chain = [{ label, user_id }] — فاضي = اعتماد واحد من المالك أو الشريك (زي الأول)
+export async function approvalChain(env, officeId) {
+  try {
+    const r = await env.DB.prepare('SELECT contract_approval_chain FROM office_settings WHERE office_id = ?').bind(officeId).first();
+    const list = JSON.parse(r?.contract_approval_chain || '[]');
+    return Array.isArray(list) ? list.filter(s => s && Number(s.user_id) > 0).slice(0, 3) : [];
+  } catch { return []; }
+}
+// مين يقدر يعتمد الخطوة الحالية؟ صاحب الخطوة، أو مالك الحساب (بيعتمد بداله ويتسجل)
+// تنبيه لصاحب الدور في الاعتماد (لو الشركة مفعّلة المستويات)
+function notifyApprover(env, officeId, chain, step, k) {
+  const s = chain[step];
+  if (!s) return null;
+  return createNotification(env, {
+    officeId, userId: Number(s.user_id), type: 'contract_approval',
+    title: `✅ عقد مستني اعتمادك — ${String(k.title).slice(0, 120)}`,
+    body: `المستوى ${step + 1} من ${chain.length}: ${String(s.label || '').slice(0, 40)}`,
+    link: '#contracts', icon: '✅', priority: 'high', referenceType: 'contract', referenceId: k.id,
+  }).catch(() => null);
+}
+function canApproveStep(access, authUser, chain, step) {
+  if (!chain.length) return canApproveContract(access);
+  const s = chain[step];
+  if (!s) return false;
+  return Number(s.user_id) === authUser.user_id || access?.role === 'admin';
 }
 
 const event = (env, officeId, contractId, userId, action, from = null, to = null, note = null) =>
@@ -201,9 +235,23 @@ async function getOne({ env, officeId, params, access, authUser }) {
        FROM contract_events e LEFT JOIN users u ON u.id = e.user_id AND u.office_id = e.office_id
       WHERE e.contract_id = ? AND e.office_id = ? ORDER BY e.id DESC LIMIT 100`
   ).bind(id, officeId).all();
+  const chain = await approvalChain(env, officeId);
+  const step = Math.min(Number(k.approval_step || 0), chain.length);
+  let names = {};
+  if (chain.length) {
+    const { results: us } = await env.DB.prepare(
+      `SELECT id, full_name FROM users WHERE office_id = ? AND id IN (${chain.map(() => '?').join(',')})`
+    ).bind(officeId, ...chain.map(s => Number(s.user_id))).all();
+    names = Object.fromEntries((us || []).map(u => [u.id, u.full_name]));
+  }
   return ok(env, {
     contract: { ...k, ...extra }, versions: versions || [], events: events || [],
-    can_approve: canApproveContract(access), today: await officeToday(env, officeId),
+    can_approve: k.status === 'review' ? canApproveStep(access, authUser, chain, step) : canApproveContract(access),
+    approval: chain.length ? {
+      step, total: chain.length,
+      steps: chain.map((s, i) => ({ label: String(s.label || `المستوى ${i + 1}`), user_id: Number(s.user_id), user_name: names[Number(s.user_id)] || null, done: i < step })),
+    } : null,
+    today: await officeToday(env, officeId),
   });
 }
 
@@ -283,15 +331,37 @@ async function changeStatus({ request, env, officeId, params, access, authUser }
   if (!b) return fail(env, 'JSON غلط', 400);
   const t = canTransition(k.status, b.to);
   if (!t) return fail(env, 'النقلة دي مش مسموحة من الحالة الحالية', 400);
-  if (t.approve && !canApproveContract(access)) return fail(env, 'الاعتماد لمدير الإدارة القانونية أو الشريك بس', 403, { code: 'PERMISSION_DENIED' });
   const note = txt(b.note, 1000) ?? null;
+  if (t.approve) {
+    const chain = await approvalChain(env, officeId);
+    const step = Number(k.approval_step || 0);
+    if (!canApproveStep(access, authUser, chain, step)) {
+      const who = chain[step]?.label;
+      return fail(env, who ? `الاعتماد ده لـ «${who}» أو مالك الحساب` : 'الاعتماد لمدير الإدارة القانونية أو الشريك بس', 403, { code: 'PERMISSION_DENIED' });
+    }
+    // لسه فيه مستويات: العقد بيفضل «مراجعة قانونية» والخطوة بتزيد (compare-and-set على الخطوة)
+    if (chain.length && step + 1 < chain.length) {
+      const r = await env.DB.prepare(
+        `UPDATE contracts SET approval_step = ?, updated_at = datetime('now') WHERE id = ? AND office_id = ? AND status = 'review' AND approval_step = ?`
+      ).bind(step + 1, id, officeId, step).run();
+      if (!r.meta.changes) return fail(env, 'الحالة اتغيّرت من حد تاني — حدّث الصفحة', 409);
+      const label = String(chain[step].label || `المستوى ${step + 1}`).slice(0, 60);
+      await event(env, officeId, id, authUser.user_id, 'approve_step', 'review', 'review', `اعتماد ${step + 1} من ${chain.length} — ${label}${note ? ' · ' + note : ''}`.slice(0, 300));
+      await audit(env, { office_id: officeId, user_id: authUser.user_id, action: 'update', entity: 'contract', entity_id: id, request, metadata: { approve_step: step + 1, of: chain.length } });
+      await notifyApprover(env, officeId, chain, step + 1, k);
+      return ok(env, { id, status: 'review', approval_step: step + 1 });
+    }
+  }
   // compare-and-set: لو حد غيّر الحالة في نفس اللحظة، التاني بيترفض
+  // الرجوع للتعديل/المراجعة بيبدأ الاعتمادات من الأول
+  const resetStep = ['draft', 'review'].includes(b.to) || t.approve ? (t.approve ? Number(k.approval_step || 0) + 1 : 0) : Number(k.approval_step || 0);
   const r = await env.DB.prepare(
-    `UPDATE contracts SET status = ?, updated_at = datetime('now') WHERE id = ? AND office_id = ? AND status = ?`
-  ).bind(b.to, id, officeId, k.status).run();
+    `UPDATE contracts SET status = ?, approval_step = ?, updated_at = datetime('now') WHERE id = ? AND office_id = ? AND status = ?`
+  ).bind(b.to, resetStep, id, officeId, k.status).run();
   if (!r.meta.changes) return fail(env, 'الحالة اتغيّرت من حد تاني — حدّث الصفحة', 409);
   await event(env, officeId, id, authUser.user_id, 'status', k.status, b.to, note);
   await audit(env, { office_id: officeId, user_id: authUser.user_id, action: 'update', entity: 'contract', entity_id: id, request, metadata: { status: { from: k.status, to: b.to } } });
+  if (b.to === 'review') { const chain = await approvalChain(env, officeId); if (chain.length) await notifyApprover(env, officeId, chain, 0, k); }
   return ok(env, { id, status: b.to });
 }
 
@@ -340,4 +410,120 @@ async function addVersion({ request, env, officeId, params, access, authUser }) 
   await event(env, officeId, id, authUser.user_id, 'version', null, null, `نسخة ${no2}${label ? ' — ' + label : ''}`.slice(0, 300));
   await audit(env, { office_id: officeId, user_id: authUser.user_id, action: 'create', entity: 'contract_version', entity_id: r.meta.last_row_id, request });
   return ok(env, { id: r.meta.last_row_id, version_no: no2 }, 201);
+}
+
+// ---------------- الاستيراد من إكسل ----------------
+// الواجهة بتبعت السجلات بعد المعاينة (contract-import.js) على دفعات (200 في الطلب)، وكلهم بنفس رقم الدفعة.
+// السيرفر بيعيد التحقق من كل صف، ويتخطى المكرر (نفس العنوان والطرف التاني وتاريخ النهاية)،
+// ويربط الجهة بالاسم — ولو مش موجودة بيضيفها (لو create_entities وحد الباقة يسمح).
+const IMPORT_STATUSES = ['draft', 'review', 'signed', 'active', 'expired', 'terminated'];
+const chunk = (arr, n) => { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; };
+
+async function importContracts({ request, env, officeId, access, authUser }) {
+  const no = companyOnly(env, access); if (no) return no;
+  const b = await safeJson(request);
+  if (!b || !Array.isArray(b.records)) return fail(env, 'مفيش صفوف', 400);
+  if (!b.records.length) return fail(env, 'مفيش صفوف', 400);
+  if (b.records.length > CONTRACT_IMPORT_CHUNK) return fail(env, `أقصى حاجة ${CONTRACT_IMPORT_CHUNK} صف في المرة`, 400);
+  const batch = typeof b.batch === 'string' && /^imp_[a-z0-9]{6,40}$/.test(b.batch) ? b.batch : 'imp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const skipped = []; const good = [];
+  for (const raw of b.records) {
+    const row = toInt(raw?.row) || null;
+    if (!raw || typeof raw !== 'object') { skipped.push({ row, reason: 'صف مش مفهوم' }); continue; }
+    const f = readBody({ ...raw, client_id: undefined, case_id: undefined, owner_user_id: undefined }, false);
+    if (f.error) { skipped.push({ row, reason: f.error }); continue; }
+    if (f.start_date && f.end_date && f.end_date < f.start_date) { skipped.push({ row, reason: 'تاريخ النهاية قبل البداية' }); continue; }
+    const status = IMPORT_STATUSES.includes(raw.status) ? raw.status : 'active';
+    const clientName = txt(raw.client_name, 200) || null;
+    good.push({ row, f, status, clientName });
+  }
+
+  // المكرر في الحساب (بالعنوان) — استعلامات صغيرة (حد D1 = 100 قيمة في الاستعلام)
+  const titles = [...new Set(good.map(g => g.f.title))];
+  const existing = new Set();
+  for (const part of chunk(titles, 90)) {
+    const { results } = await env.DB.prepare(
+      `SELECT title, counterparty, end_date FROM contracts WHERE office_id = ? AND deleted_at IS NULL AND title IN (${part.map(() => '?').join(',')})`
+    ).bind(officeId, ...part).all();
+    for (const r of results || []) existing.add(dupKey(r));
+  }
+  const fresh = [];
+  for (const g of good) {
+    if (existing.has(dupKey(g.f))) { skipped.push({ row: g.row, reason: 'العقد ده متسجل قبل كده' }); continue; }
+    existing.add(dupKey(g.f));
+    fresh.push(g);
+  }
+
+  // الجهات بالاسم
+  const names = [...new Set(fresh.map(g => g.clientName).filter(Boolean))];
+  const byName = new Map();
+  for (const part of chunk(names, 90)) {
+    const { results } = await env.DB.prepare(
+      `SELECT id, name FROM clients WHERE office_id = ? AND deleted_at IS NULL AND name IN (${part.map(() => '?').join(',')})`
+    ).bind(officeId, ...part).all();
+    for (const r of results || []) if (!byName.has(r.name)) byName.set(r.name, r.id);
+  }
+  const missing = names.filter(n => !byName.has(n));
+  let entitiesCreated = 0;
+  if (missing.length && b.create_entities && can(access, 'clients.create')) {
+    const cnt = await env.DB.prepare('SELECT COUNT(*) AS c FROM clients WHERE office_id = ? AND deleted_at IS NULL').bind(officeId).first();
+    if (!(await checkLimit(env, officeId, 'max_clients', Number(cnt?.c || 0) + missing.length - 1))) {
+      return fail(env, `الجهات الجديدة في الملف (${missing.length}) أكتر من المسموح في باقتك — ضيفها الأول أو اختار «من غير إضافة جهات»`, 403, { code: 'LIMIT_REACHED' });
+    }
+    for (const part of chunk(missing, 50)) {
+      const res = await env.DB.batch(part.map(n => env.DB.prepare(
+        `INSERT INTO clients (office_id, name) VALUES (?, ?)`
+      ).bind(officeId, n)));
+      part.forEach((n, i) => byName.set(n, res[i].meta.last_row_id));
+      entitiesCreated += part.length;
+    }
+  }
+
+  // الإدخال على دفعات (batch = عملية واحدة لكل 50 صف)
+  let created = 0;
+  for (const part of chunk(fresh, 50)) {
+    const stmts = part.map(({ f, status, clientName }) => env.DB.prepare(
+      `INSERT INTO contracts (office_id, title, contract_type, client_id, counterparty, value, currency, start_date, end_date,
+         auto_renew, renewal_months, notice_days, notice_date, owner_user_id, status, confidential, notes, created_by, import_batch)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?)`
+    ).bind(
+      officeId, f.title, f.contract_type ?? null, (clientName && byName.get(clientName)) || null, f.counterparty ?? null,
+      f.value ?? null, f.currency ?? null, f.start_date ?? null, f.end_date ?? null, f.auto_renew ?? 0,
+      f.renewal_months ?? null, f.notice_days ?? null, noticeDate(f.end_date, f.notice_days, f.auto_renew),
+      authUser.user_id, status, f.notes ?? null, authUser.user_id, batch
+    ));
+    await env.DB.batch(stmts);
+    created += part.length;
+  }
+  if (created) {
+    await env.DB.prepare(
+      `INSERT INTO contract_events (office_id, contract_id, action, to_status, note, user_id)
+       SELECT office_id, id, 'import', status, ?, ? FROM contracts WHERE office_id = ? AND import_batch = ? AND id NOT IN (SELECT contract_id FROM contract_events WHERE action = 'import' AND office_id = ?)`
+    ).bind(`استيراد من إكسل (${batch})`, authUser.user_id, officeId, batch, officeId).run();
+  }
+  await audit(env, { office_id: officeId, user_id: authUser.user_id, action: 'import', entity: 'contract', request, metadata: { batch, created, skipped: skipped.length, entities: entitiesCreated } });
+  skipped.sort((a, b2) => (a.row || 0) - (b2.row || 0));
+  return ok(env, { batch, created, skipped, entities_created: entitiesCreated, unmatched_entities: b.create_entities ? [] : missing });
+}
+
+async function listImports({ env, officeId, access }) {
+  const no = companyOnly(env, access); if (no) return no;
+  const { results } = await env.DB.prepare(
+    `SELECT import_batch AS batch, COUNT(*) AS n, MIN(created_at) AS created_at FROM contracts
+      WHERE office_id = ? AND import_batch IS NOT NULL AND deleted_at IS NULL
+      GROUP BY import_batch ORDER BY MIN(id) DESC LIMIT 10`
+  ).bind(officeId).all();
+  return ok(env, results || []);
+}
+
+// التراجع عن دفعة: العقود بتتشال (حذف ناعم) — حتى لو اتعدّلت بعد الاستيراد. الجهات اللي اتضافت بتفضل.
+async function undoImport({ request, env, officeId, params, access, authUser }) {
+  const no = companyOnly(env, access); if (no) return no;
+  const batch = params[0];
+  const r = await env.DB.prepare(
+    `UPDATE contracts SET deleted_at = datetime('now') WHERE office_id = ? AND import_batch = ? AND deleted_at IS NULL`
+  ).bind(officeId, batch).run();
+  if (!r.meta.changes) return fail(env, 'الدفعة دي مش موجودة أو اتشالت قبل كده', 404);
+  await audit(env, { office_id: officeId, user_id: authUser.user_id, action: 'delete', entity: 'contract_import', request, metadata: { batch, removed: r.meta.changes } });
+  return ok(env, { removed: r.meta.changes });
 }
