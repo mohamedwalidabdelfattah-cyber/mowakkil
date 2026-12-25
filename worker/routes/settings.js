@@ -4,7 +4,8 @@
 import { ok, fail } from '../lib/response.js';
 import { audit } from '../lib/audit.js';
 import { safeJson } from '../lib/validation.js';
-import { can, caseScope } from '../lib/permissions.js';
+import { can, caseScope, clearAccessCache, confidentialScope } from '../lib/permissions.js';
+import { ORG_SIZES, SECTORS } from '../lib/org.js';
 import { clearPrefsCache } from './notifications.js';
 import { getAiPrivacy, clearAiPrivacyCache, AI_PRIVACY_MODES } from '../lib/ai-privacy.js';
 import { COUNTRIES } from '../lib/country.js';
@@ -101,7 +102,17 @@ async function update({ request, env, authUser, officeId }) {
     'notif_events', // تذكيرات مواعيد الأجندة
     'expense_approval_limit', // المصروفات اللي فوقه محتاجة موافقة المدير (المتقدمة)
     'country', // دولة المكتب: EG | SA
+    'org_type', 'org_size', 'sector', // نوع الحساب: firm (مكتب/محامي) | company (شركة) + الحجم والقطاع
   ];
+  // نوع الحساب: التغيير بيغيّر الكلمات والقوايم بس — مفيش أي بيانات بتتمسح
+  let orgChange = null;
+  if (b.org_type !== undefined) {
+    if (!['firm', 'company'].includes(b.org_type)) return fail(env, 'نوع الحساب لازم يكون مكتب أو شركة', 400);
+    const prev = await env.DB.prepare('SELECT org_type FROM office_settings WHERE office_id = ?').bind(officeId).first();
+    if ((prev?.org_type || 'firm') !== b.org_type) orgChange = { from: prev?.org_type || 'firm', to: b.org_type };
+  }
+  if (b.org_size !== undefined && b.org_size !== null && !ORG_SIZES.includes(b.org_size)) return fail(env, 'حجم الشركة مش مظبوط', 400);
+  if (b.sector !== undefined && b.sector !== null && !SECTORS.includes(b.sector)) return fail(env, 'القطاع مش مظبوط', 400);
   // طريقة عرض التاريخ: hijri | gregorian | both (فاضي = الافتراضي حسب الدولة)
   if (b.date_format !== undefined) {
     if (b.date_format === null || b.date_format === '') b.date_format = null;
@@ -163,10 +174,12 @@ async function update({ request, env, authUser, officeId }) {
     `UPDATE office_settings SET ${fields.join(', ')} WHERE office_id = ?`
   ).bind(...binds).run();
   clearPrefsCache(officeId);
+  if (orgChange) clearAccessCache();
 
   await audit(env, {
     office_id: officeId, user_id: authUser.user_id,
     action: 'update', entity: 'settings', entity_id: officeId, request,
+    ...(orgChange ? { metadata: { org_type: orgChange } } : {}),
   });
 
   return ok(env, { updated: true });
@@ -248,7 +261,7 @@ async function search({ env, officeId, url, access, authUser }) {
     run('events', 'agenda.view', async () => {
       const own = access?.scope === 'assigned'
         ? { sql: ' AND (e.user_id = ? OR e.case_id IN (SELECT case_id FROM case_members WHERE user_id = ?))', binds: [authUser.user_id, authUser.user_id] }
-        : { sql: '', binds: [] };
+        : confidentialScope(access, authUser, 'e.case_id');
       const { results: rows } = await env.DB.prepare(
         `SELECT e.id, e.title, e.kind, e.start_date, e.start_time, e.location, c.case_number
          FROM agenda_events e LEFT JOIN cases c ON c.id = e.case_id
@@ -266,7 +279,7 @@ async function search({ env, officeId, url, access, authUser }) {
     run('tasks', 'tasks.view', async () => {
       const own = access?.scope === 'assigned'
         ? { sql: ' AND (t.case_id IS NULL OR t.case_id IN (SELECT case_id FROM case_members WHERE user_id = ?))', binds: [authUser.user_id] }
-        : { sql: '', binds: [] };
+        : confidentialScope(access, authUser, 't.case_id');
       const { results: rows } = await env.DB.prepare(
         `SELECT t.id, t.title, t.status, t.due_date, l.name as lawyer_name
          FROM tasks t

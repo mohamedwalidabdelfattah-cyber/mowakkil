@@ -3,6 +3,7 @@
 
 import { apiJson, getRole, clearCache, setSession } from '../api.js';
 import { can } from '../access.js';
+import { setOrgType, ORG_SIZES, SECTORS } from '../org.js';
 import { toast, setOfficeMoneyPrefs } from '../ui.js';
 import { getAppearance, setAppearance } from '../appearance.js';
 import { pickerHTML, bindPicker } from '../ai-privacy.js';
@@ -509,7 +510,32 @@ async function loadTab(host, tab, isAdmin) {
 // ============================================================
 function renderOfficeTab(s, isAdmin) {
   const c = (s.country || 'EG').toUpperCase();
+  const org = s.org_type === 'company' ? 'company' : 'firm';
   return `
+    <div class="card" data-no-org>
+      <h3>🏷️ نوع الحساب</h3>
+      <div class="meta" style="margin:0 0 10px">بيحدد الكلمات والقوايم في النظام كله. التغيير مش بيمسح أي بيانات — قضاياك وكل حاجة بتفضل زي ما هي.</div>
+      <div class="country-pick org-pick" role="radiogroup" aria-label="نوع الحساب">
+        <button type="button" class="country-opt org-opt ${org === 'firm' ? 'active' : ''}" role="radio" aria-checked="${org === 'firm'}" data-set-org="firm" ${!isAdmin ? 'disabled' : ''}><span class="cf">⚖️</span> محامي / مكتب محاماة</button>
+        <button type="button" class="country-opt org-opt ${org === 'company' ? 'active' : ''}" role="radio" aria-checked="${org === 'company'}" data-set-org="company" ${!isAdmin ? 'disabled' : ''}><span class="cf">🏢</span> شركة (إدارة قانونية)</button>
+      </div>
+      <div class="form-grid" data-company-only style="margin-top:12px">
+        <div class="form-row">
+          <label class="label" for="s-org-size">حجم الفريق القانوني</label>
+          <select class="input" id="s-org-size" ${!isAdmin ? 'disabled' : ''}>
+            ${Object.entries(ORG_SIZES).map(([k, l]) => `<option value="${k}" ${s.org_size === k ? 'selected' : ''}>${l}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-row">
+          <label class="label" for="s-sector">مجال الشركة</label>
+          <select class="input" id="s-sector" ${!isAdmin ? 'disabled' : ''}>
+            ${Object.entries(SECTORS).map(([k, l]) => `<option value="${k}" ${(s.sector || 'other') === k ? 'selected' : ''}>${l}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      ${isAdmin ? '<button class="btn btn-ghost btn-sm" data-company-only id="save-org-details" style="margin-top:8px">💾 حفظ الحجم والمجال</button>' : '<div class="meta" style="margin-top:8px">مالك الحساب بس اللي يقدر يغيّر نوعه.</div>'}
+    </div>
+
     <div class="card">
       <h3>🌍 دولة المكتب</h3>
       <div class="meta" style="margin:0 0 10px">بتحدد العملة والضريبة والتوقيت، والتواريخ (في السعودية هجري وميلادي)، والمحاكم ودرجات التقاضي وأنواع القضايا، والقوانين اللي الذكاء الاصطناعي بيجاوب بيها.</div>
@@ -1168,6 +1194,28 @@ function bindTabEvents(host, tab, settings) {
         toast('✅ اتغيّرت طريقة عرض التاريخ', 'ok');
       } catch (e) { toast('⚠️ ' + e.message, 'bad'); }
     }));
+    // نوع الحساب: مكتب / شركة — بيغيّر الكلمات والقوايم بس (مفيش بيانات بتتمسح) ويعيد تحميل البرنامج
+    host.querySelectorAll('[data-set-org]').forEach(b => b.addEventListener('click', async () => {
+      const to = b.dataset.setOrg;
+      if (b.classList.contains('active')) return;
+      const msg = to === 'company'
+        ? 'تحويل الحساب لـ «شركة (إدارة قانونية)»؟\n\n• الموكلين هيبقى اسمهم «الجهات والشركات»\n• تحصيل الأتعاب وفواتير الموكل وبوابة الموكل هيستخبوا\n• هيظهر سجل المحامين الخارجيين والقضايا السرية\n\nمفيش أي بيانات هتتمسح، وتقدر ترجع في أي وقت.'
+        : 'تحويل الحساب لـ «محامي / مكتب محاماة»؟\n\n• كل الشاشات هترجع بكلمات المكاتب\n• الأتعاب والفواتير وبوابة الموكل هيظهروا تاني\n\nمفيش أي بيانات هتتمسح، وتقدر ترجع في أي وقت.';
+      if (!confirm(msg)) return;
+      try {
+        await apiJson('/api/settings', { method: 'PATCH', body: JSON.stringify({ org_type: to }) });
+        setOrgType(to);
+        clearCache?.();
+        toast('✅ اتغيّر نوع الحساب', 'ok');
+        setTimeout(() => location.reload(), 600);
+      } catch (e) { toast('⚠️ ' + e.message, 'bad'); }
+    }));
+    host.querySelector('#save-org-details')?.addEventListener('click', async () => {
+      try {
+        await apiJson('/api/settings', { method: 'PATCH', body: JSON.stringify({ org_size: val('s-org-size'), sector: val('s-sector') }) });
+        toast('✅ اتحفظ', 'ok');
+      } catch (e) { toast('⚠️ ' + e.message, 'bad'); }
+    });
     // دولة المكتب: بتغيّر العملة والضريبة والتوقيت وتعيد تحميل البرنامج بالإعدادات الجديدة
     host.querySelectorAll('[data-set-country]').forEach(b => b.addEventListener('click', async () => {
       const to = b.dataset.setCountry;

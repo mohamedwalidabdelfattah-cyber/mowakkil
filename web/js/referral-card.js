@@ -1,11 +1,13 @@
 // web/js/referral-card.js — كارت «🎁 ادعُ واكسب» في «حسابي» (لمدير المكتب). بيظهر بس لو البرنامج شغال.
 import { apiJson } from './api.js';
 import { esc, toast } from './ui.js';
+import { isCompany } from './org.js';
 
 const nf = n => Number(n || 0).toLocaleString('en-US');
 const dt = s => (s ? `<bdi style="white-space:nowrap">${esc(String(s).slice(0, 10))}</bdi>` : '');
 
 export async function mountReferral(host) {
+  if (isCompany()) return; // «ادعُ واكسب» للمكاتب بس
   let d;
   try { d = await apiJson('/api/referral', { skipCache: true }); } catch { return; }
   if (!d?.enabled) return;

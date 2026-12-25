@@ -9,6 +9,8 @@ import { startIconify, icon } from './icons.js';
 import { applyChartTheme } from './chart-theme.js';
 import { applyAppearance, initThemeButton } from './appearance.js';
 import { loadAccess, canView, guardActions, clearAccess } from './access.js';
+import { menuLabel, clearOrg } from './org.js';
+import { startOrgTerms } from './org-terms.js';
 import { startOffline } from './offline.js';
 import { apiJson } from './api.js';
 import { startMSA } from './msa.js';
@@ -35,6 +37,7 @@ registerView('dashboard',    () => import('./views/dashboard.js'));
 registerView('agenda',       () => import('./views/agenda.js'));
 registerView('cases',        () => import('./views/cases.js'));
 registerView('clients',      () => import('./views/clients.js'));
+registerView('counsel',      () => import('./views/counsel.js'));
 registerView('lawyers',      () => import('./views/lawyers.js'));
 registerView('fees',         () => import('./views/fees.js'));
 registerView('tasks',        () => import('./views/tasks.js'));
@@ -74,6 +77,7 @@ const moreView = {
         { id: 'limitations', icon: 'clock',   label: 'حاسبة التقادم' },
         { id: 'papers',    icon: 'file', label: 'التوكيلات والتنفيذ' },
         { id: 'lawyers',   icon: 'gavel',     label: 'المحامون' },
+        { id: 'counsel',   icon: 'briefcase', label: 'المحامون الخارجيون' },
         { id: 'templates', icon: 'clipboard', label: 'الصيغ' },
         { id: 'search',    icon: 'scale',     label: 'البحث القانوني' },
         { id: 'library',   icon: 'book',      label: 'المكتبة القانونية' },
@@ -91,7 +95,7 @@ const moreView = {
         { id: 'subscription', icon: 'gem',      label: 'اشتراكي' },
         { id: 'account',      icon: 'user',     label: 'حسابي' },
       ] },
-    ].map(g => ({ ...g, items: g.items.filter(it => (!it.adminOnly || isAdmin) && canView(it.id)) }))
+    ].map(g => ({ ...g, items: g.items.filter(it => (!it.adminOnly || isAdmin) && canView(it.id)).map(it => ({ ...it, label: menuLabel(it.id, it.label) })) }))
      .filter(g => g.items.length);
 
     // تابات كل قسم (القضايا: مفتوحة/مؤرشفة، الإدارة المالية: المصاريف/الإيرادات…) — نفس القائمة الجانبية بنفس الصلاحيات
@@ -269,6 +273,7 @@ document.addEventListener('click', e => {
 
 document.getElementById('logout-btn')?.addEventListener('click', () => {
   clearAccess();
+  clearOrg();
   clearSession();
   location.reload();
 });
@@ -355,6 +360,9 @@ if (getToken()) {
   initSubscription();
   // الفصحى المبسطة للمكاتب السعودية (طبقة عرض — المصري زي ما هو)
   startMSA();
+  // وضع الشركة: كلمات الإدارة القانونية (المكاتب: مفيش أي تغيير)
+  startOrgTerms();
+  document.addEventListener('mowakkil:access-changed', () => startOrgTerms());
   // التواريخ بالهجري في كل الشاشات (حسب إعداد المكتب — السعودية هجري افتراضياً)
   startDateDom();
   apiJson('/api/settings').then(setOfficeMoneyPrefs).catch(() => {}); // عملة المكتب ونسبة الضريبة ودولته

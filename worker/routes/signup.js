@@ -6,6 +6,7 @@ import { ok, fail } from '../lib/response.js';
 import { normalizeAttribution } from '../lib/attribution.js';
 import { resolveReferral, recordReferral } from '../lib/referral.js';
 import { normalizeCountry, countryProfile } from '../lib/country.js';
+import { normalizeOrgType, normalizeOrgSize, normalizeSector } from '../lib/org.js';
 import { hashPassword } from '../lib/crypto.js';
 import { signJWT } from '../lib/jwt.js';
 import { checkRateLimit } from '../lib/rate-limit.js';
@@ -56,7 +57,12 @@ async function signup({ request, env }) {
   const email = (b.email || '').trim() || null;
   const password = b.password || '';
 
-  if (!isStr(officeName, 200)) return fail(env, 'اكتب اسم المكتب', 400);
+  // نوع الحساب: مكتب/محامي (الافتراضي — زي ما التسجيل كان دايماً) أو شركة + حجمها وقطاعها
+  const orgType = normalizeOrgType(b.org_type);
+  const orgSize = orgType === 'company' ? normalizeOrgSize(b.org_size) : null;
+  const sector = orgType === 'company' ? normalizeSector(b.sector) : null;
+
+  if (!isStr(officeName, 200)) return fail(env, orgType === 'company' ? 'اكتب اسم الشركة' : 'اكتب اسم المكتب', 400);
   if (!isStr(fullName, 200)) return fail(env, 'اكتب اسمك', 400);
   if (!isValidPhone(phoneRaw)) return fail(env, 'رقم الهاتف غلط', 400);
   if (!isStr(password, 200) || password.length < 8) {
@@ -105,9 +111,10 @@ async function signup({ request, env }) {
 
   // إعدادات المكتب حسب الدولة (العملة والضريبة)
   await env.DB.prepare(
-    `INSERT INTO office_settings (office_id, country, currency, vat_rate) VALUES (?, ?, ?, ?)
-     ON CONFLICT(office_id) DO UPDATE SET country = excluded.country, currency = excluded.currency, vat_rate = excluded.vat_rate`
-  ).bind(officeId, country, cp.currency, cp.vat).run();
+    `INSERT INTO office_settings (office_id, country, currency, vat_rate, org_type, org_size, sector) VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(office_id) DO UPDATE SET country = excluded.country, currency = excluded.currency, vat_rate = excluded.vat_rate,
+       org_type = excluded.org_type, org_size = excluded.org_size, sector = excluded.sector`
+  ).bind(officeId, country, cp.currency, cp.vat, orgType, orgSize, sector).run();
 
   // 5) نعمل المستخدم (admin)
   const { hash, salt } = await hashPassword(password);
@@ -141,7 +148,7 @@ async function signup({ request, env }) {
     await audit(env, {
       office_id: officeId, user_id: userId,
       action: 'signup', entity: 'office', entity_id: officeId, request,
-      metadata: { office_name: officeName, phone, source: attr.source, campaign: attr.campaign },
+      metadata: { office_name: officeName, phone, source: attr.source, campaign: attr.campaign, org_type: orgType, sector },
     });
   } catch (e) {
     console.error('audit failed:', e.message);
@@ -164,5 +171,6 @@ async function signup({ request, env }) {
     office_name: officeName,
     trial_ends_at: trialEnds,
     country, currency: cp.currency, vat_rate: cp.vat,
+    org_type: orgType,
   }, 201);
 }

@@ -3,6 +3,7 @@
 // ⚠️ ده للراحة بس — الحماية الحقيقية في السيرفر (worker/lib/permissions.js) على كل طلب.
 import { apiJson, getToken } from './api.js';
 import { countryInfo } from './country.js';
+import { setOrgType, orgAllowsView, isCompany } from './org.js';
 
 const KEY = 'mowakkil_access';
 let state = null;
@@ -31,6 +32,7 @@ const ACTION_GUARDS = [
   ['[data-case-analyze],[data-ai]', 'ai.use'],
   ['.export-menu,[data-export]', 'export.use'],
 ];
+// وضع الشركة: بوابة الموكل و«ادعُ واكسب» بيستخبوا بالـ CSS (html.org-company في assets/pro.css)
 
 export function getAccessState() { return state; }
 
@@ -46,6 +48,9 @@ export function canView(view) {
   // حاسبة الرسوم القضائية مبنية على القانون المصري — مش بتظهر للمكاتب السعودية
   if (base === 'calc' && !countryInfo().feeCalculator) return false;
   if ((base === 'judgments' || base === 'limitations' || base === 'papers') && !countryInfo().appealDeadlines) return false;
+  // وضع الشركة: من غير تحصيل أتعاب ولا فواتير موكل، وفيه سجل المحامين الخارجيين
+  if (!orgAllowsView(view)) return false;
+  if (base === 'counsel') return isCompany() && can('cases.view');
   return can(VIEW_PERMS[view] || VIEW_PERMS[base]);
 }
 
@@ -55,6 +60,7 @@ export async function loadAccess() {
     const me = await apiJson('/api/team/me', { skipCache: true });
     state = me;
     try { localStorage.setItem(KEY, JSON.stringify(me)); } catch {}
+    setOrgType(me?.org_type);
     document.dispatchEvent(new CustomEvent('mowakkil:access-changed', { detail: me }));
   } catch (e) {
     console.warn('access load failed:', e.message);

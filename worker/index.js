@@ -19,6 +19,7 @@ import * as tasksRoutes           from './routes/tasks.js';
 import * as judgmentsRoutes       from './routes/judgments.js'; // الأحكام ومواعيد الطعن
 import * as limitationsRoutes     from './routes/limitations.js'; // حاسبة التقادم
 import * as papersRoutes          from './routes/papers.js'; // التوكيلات والتنفيذ وأوراق المحضرين
+import * as outsideCounselRoutes  from './routes/outside-counsel.js'; // للشركات: المحامين الخارجيين
 import * as holidaysRoutes        from './routes/holidays.js'; // عطلات المكتب
 import * as calendarFeedRoutes    from './routes/calendar-feed.js'; // اشتراك التقويم (ICS)
 import * as intakeRoutes          from './routes/intake.js'; // البداية في دقيقة: صورة/إكسل/تجربة
@@ -100,6 +101,7 @@ const OFFICE_ROUTES = [
   ...judgmentsRoutes.routes,
   ...limitationsRoutes.routes,
   ...papersRoutes.routes,
+  ...outsideCounselRoutes.routes,
   ...holidaysRoutes.routes,
   ...calendarFeedRoutes.routes,
   ...intakeRoutes.routes,
@@ -196,7 +198,8 @@ async function handleFetch(request, env) {
       return fail(env, 'غير مصرح — لمالك المكتب فقط', 403, { code: 'PERMISSION_DENIED' }, request);
     }
     // "القضايا المكلّف بيها بس": أي طلب على قضية معيّنة (في المسار أو ?case_id=) لازم تكون من قضاياه
-    if (access.scope === 'assigned') {
+    // وضع الشركة: نفس الفحص للقضايا السرية (لغير مالك الحساب)
+    if (access.scope === 'assigned' || (access.orgType === 'company' && access.role !== 'admin')) {
       const caseId = Number((path.match(/^\/api\/cases\/(\d+)/) || [])[1] || url.searchParams.get('case_id') || 0);
       if (caseId && !(await canAccessCase(env, access, authUser, caseId))) {
         return fail(env, 'القضية مش موجودة', 404, {}, request);

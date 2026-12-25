@@ -16,6 +16,7 @@ import { activatePlan, extendTrial, setEndDate, suspendOffice, resumeOffice, isL
 import { providersHealth } from '../services/llm.js';
 import { alertOwner, recentAlerts, channels, linkTelegram } from '../lib/monitor.js';
 import { loadSuperAdmin, forgetSuperAdmin, officeScope, canSeeOffice, maskContact, SA_PERMISSIONS } from '../lib/sa-permissions.js';
+import { clearAccessCache } from '../lib/permissions.js';
 import { revokeTokensBefore, passwordVersion } from '../lib/auth.js';
 
 // 🚨 التنبيهات: القنوات المتظبطة + آخر التنبيهات
@@ -527,7 +528,9 @@ async function getOffice({ env, params, superAdmin }) {
             (SELECT COUNT(*) FROM users u WHERE u.office_id = o.id) as users_count,
             (SELECT COUNT(*) FROM cases c WHERE c.office_id = o.id AND c.deleted_at IS NULL) as cases_count,
             (SELECT COUNT(*) FROM clients cl WHERE cl.office_id = o.id AND cl.deleted_at IS NULL) as clients_count,
-            (SELECT COALESCE(country, 'EG') FROM office_settings WHERE office_id = o.id) AS country
+            (SELECT COALESCE(country, 'EG') FROM office_settings WHERE office_id = o.id) AS country,
+            (SELECT COALESCE(org_type, 'firm') FROM office_settings WHERE office_id = o.id) AS org_type,
+            (SELECT sector FROM office_settings WHERE office_id = o.id) AS sector
      FROM offices o WHERE o.id = ?`
   ).bind(id).first();
 
@@ -570,6 +573,21 @@ async function updateOffice({ request, env, params, superAdmin }) {
 
   const b = await safeJson(request);
   if (!b) return fail(env, 'JSON غلط', 400);
+
+  // نوع الحساب (مكتب / شركة): بيغيّر الكلمات والقوايم بس — مفيش بيانات بتتمسح
+  if (b.org_type !== undefined) {
+    if (!['firm', 'company'].includes(b.org_type)) return fail(env, 'نوع الحساب لازم يكون مكتب أو شركة', 400);
+    const prev = await env.DB.prepare('SELECT org_type FROM office_settings WHERE office_id = ?').bind(id).first();
+    await env.DB.prepare(
+      `INSERT INTO office_settings (office_id, org_type) VALUES (?, ?) ON CONFLICT(office_id) DO UPDATE SET org_type = excluded.org_type`
+    ).bind(id, b.org_type).run();
+    clearAccessCache();
+    await audit(env, {
+      office_id: id, user_id: superAdmin.admin_id, action: 'org_type_change', entity: 'office', entity_id: id, request,
+      metadata: { from: prev?.org_type || 'firm', to: b.org_type, by: superAdmin.admin_id },
+    });
+    if (!b.status && !b.extend_days) return ok(env, { updated: true, org_type: b.org_type });
+  }
 
   // كل التغييرات بتعدّي على services/subscription-control.js (نفس منطق تاب «الاشتراكات»: سجل + إشعار للعميل)
   try {
@@ -648,6 +666,7 @@ async function deleteOffice({ env, params, superAdmin, request }) {
     await env.DB.prepare(`DELETE FROM cases WHERE office_id = ?`).bind(id).run();
     await env.DB.prepare(`DELETE FROM clients WHERE office_id = ?`).bind(id).run();
     await env.DB.prepare(`DELETE FROM lawyers WHERE office_id = ?`).bind(id).run();
+    await env.DB.prepare(`DELETE FROM outside_counsel WHERE office_id = ?`).bind(id).run();
     await env.DB.prepare(`DELETE FROM client_users WHERE office_id = ?`).bind(id).run();
     await env.DB.prepare(`DELETE FROM users WHERE office_id = ?`).bind(id).run();
     await env.DB.prepare(`DELETE FROM office_settings WHERE office_id = ?`).bind(id).run();

@@ -9,6 +9,7 @@ import { openWhatsAppComposer } from '../whatsapp.js';
 import { waLinkFor } from '../phone.js';
 import { mountExportMenu, filterMeta } from '../exporter.js';
 import { countryInfo, isSaudi } from '../country.js';
+import { isCompany, ENTITY_TYPES } from '../org.js';
 import { openModal } from '../modal.js';
 import { quickBar, addFee, addPayment, addCaseForClient, addSession, canAddFee, canAddPayment } from '../quick-actions.js';
 
@@ -84,6 +85,10 @@ export async function render(host) {
           <div><label>رقم الهاتف</label><input id="cl-phone" placeholder="${countryInfo().phonePlaceholder}"></div>
         </div>
         <label>${countryInfo().idLabel} (اختياري)</label><input id="cl-national" inputmode="numeric" placeholder="${countryInfo().idHint}">
+        ${isCompany() ? `<div class="row">
+          <div><label>نوع الجهة</label><select id="cl-entity"><option value="">— اختار —</option>${Object.entries(ENTITY_TYPES).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+          <div><label>تابعة لـ (اختياري)</label><select id="cl-parent"><option value="">— مش تابعة —</option>${list.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></div>
+        </div>` : ''}
         <details style="margin-top:8px">
           <summary style="cursor:pointer;font-weight:600;font-size:13.5px">➕ بيانات إضافية (اختياري): الإيميل، العنوان، ملاحظات</summary>
           <label>الإيميل</label><input id="cl-email" type="email" inputmode="email" placeholder="name@example.com">
@@ -101,7 +106,7 @@ export async function render(host) {
                    placeholder="🔍 بحث بالاسم أو الهاتف..." 
                    value="${esc(currentFilters.search)}">
           </div>
-          <div class="filter-item">
+          <div class="filter-item" data-firm-only>
             <select class="filter-input" id="filter-has-account">
               <option value="">كل الموكلين</option>
               <option value="yes" ${currentFilters.has_account === 'yes' ? 'selected' : ''}>✅ عندهم حساب</option>
@@ -237,9 +242,18 @@ export async function render(host) {
             { name: 'email', label: 'الإيميل (اختياري)', type: 'email' },
             { name: 'address', label: 'العنوان (اختياري)' },
             { name: 'notes', label: 'ملاحظات (اختياري)', type: 'textarea' },
+            ...(isCompany() ? [
+              { name: 'entity_type', label: 'نوع الجهة', type: 'select', options: [{ value: '', label: '— اختار —' }, ...Object.entries(ENTITY_TYPES).map(([k, l]) => ({ value: k, label: l }))] },
+              { name: 'parent_id', label: 'تابعة لـ', type: 'select', options: [{ value: '', label: '— مش تابعة —' }, ...list.filter(x => x.id !== c.id).map(x => ({ value: String(x.id), label: esc(x.name) }))] },
+            ] : []),
           ],
-          initialData: { name: c.name || '', phone: c.phone || '', national_id: c.national_id || '', email: c.email || '', address: c.address || '', notes: c.notes || '' },
-          onSubmit: async (d) => { await apiJson(`/api/clients/${c.id}`, { method: 'PATCH', body: JSON.stringify(d) }); },
+          initialData: { name: c.name || '', phone: c.phone || '', national_id: c.national_id || '', email: c.email || '', address: c.address || '', notes: c.notes || '',
+            ...(isCompany() ? { entity_type: c.entity_type || '', parent_id: String(c.parent_id || '') } : {}) },
+          onSubmit: async (d) => {
+            const body = { ...d };
+            if (isCompany()) { body.entity_type = d.entity_type || null; body.parent_id = d.parent_id || null; }
+            await apiJson(`/api/clients/${c.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+          },
         });
         if (saved) { toast('✅ اتعدّلت بيانات الموكل', 'ok'); loadAndRender(); }
         return;
@@ -303,7 +317,8 @@ function clientItem(c, status) {
         <span class="name">${esc(c.name)}</span>
         <span class="num mono">${esc(c.phone || '')}</span>
       </div>
-      ${accountBadge ? `<div style="margin-top:6px">${accountBadge}</div>` : ''}
+      ${isCompany() && (c.entity_type || c.parent_name) ? `<div class="meta">🏢 ${esc([ENTITY_TYPES[c.entity_type], c.parent_name ? 'تابعة لـ ' + c.parent_name : ''].filter(Boolean).join(' · '))}</div>` : ''}
+      ${accountBadge ? `<div style="margin-top:6px" data-firm-only>${accountBadge}</div>` : ''}
       <div class="acts">
         <button class="ghost" data-view-client="${c.id}" style="color:var(--primary);font-weight:700">👁 ملف</button>
         ${c.phone ? `<button class="ghost wa-ghost" data-wa-client="${c.id}" data-wa-phone="${esc(c.phone)}" data-wa-name="${esc(c.name)}">💬 واتساب</button>` : ''}
@@ -346,6 +361,10 @@ async function addClient(host) {
     address: document.getElementById('cl-address')?.value.trim() || null,
     notes: document.getElementById('cl-notes')?.value.trim() || null,
   };
+  if (isCompany()) {
+    body.entity_type = document.getElementById('cl-entity')?.value || null;
+    body.parent_id = document.getElementById('cl-parent')?.value || null;
+  }
   try {
     await apiJson('/api/clients', { method: 'POST', body: JSON.stringify(body) });
   } catch (e) {

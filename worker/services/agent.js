@@ -3,6 +3,7 @@
 import { chatCompletion } from './llm.js';
 import { officeCountry, localizeLegalPrompt } from '../lib/country.js';
 import { buildLegalContext, STRICT_RULES } from './legal-context.js';
+import { officeOrg } from '../lib/org.js';
 
 export const SYSTEM_PROMPT = `أنت مستشار قانوني مصري خبير بتكلم زميل محامي. هدفك إجابة يقدر يشتغل بيها فوراً، أدق وأعمق من أي إجابة عامة.
 
@@ -176,7 +177,12 @@ export async function chatWithAgent(env, messages, officeId, attachmentText = nu
     }
   }
   // محادثة عن قضية معيّنة: سياقها بيتحط مع التعليمات (chatCompletion بيخفي الأسماء فيه بالـ masker زي باقي الرسايل)
-  const system = localizeLegalPrompt(SYSTEM_PROMPT + legalBlock, country) + (caseContext ? `\n\n${caseContext}` : '') + (modeText || '');
+  // وضع الشركة: المستخدم مستشار في إدارة قانونية لشركة (مش مكتب محاماة) — سطر سياق بس، والمكاتب زي ما هي بالظبط
+  const org = await officeOrg(env, officeId);
+  const orgLine = org.type === 'company'
+    ? '\n\nسياق المستخدم: محامٍ في الإدارة القانونية لشركة' + (org.sector === 'real_estate' ? ' تطوير عقاري' : '') + ' (وليس مكتب محاماة). «الموكل» هنا هو الشركة أو إحدى شركاتها التابعة أو إداراتها، فراعِ مصلحة الشركة والامتثال وإدارة المخاطر في إجابتك.'
+    : '';
+  const system = localizeLegalPrompt(SYSTEM_PROMPT + legalBlock, country) + orgLine + (caseContext ? `\n\n${caseContext}` : '') + (modeText || '');
   const currentMessages = [
     { role: 'system', content: system },
     ...processedMessages,

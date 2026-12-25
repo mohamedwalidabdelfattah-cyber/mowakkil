@@ -44,6 +44,7 @@ async function me({ env, access, authUser }) {
     scope: access.scope,
     plan: access.plan,
     downgraded: access.downgraded,
+    org_type: access.orgType || 'firm',
   });
 }
 

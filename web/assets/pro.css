@@ -415,3 +415,12 @@ html[data-theme="dark"] .hm-link{color:#E9C27A}
 /* أزرار شريط المميزات: مساحة الضغط أكبر على الموبايل من غير ما شكلها يتغير */
 .ftips-go{position:relative}
 .ftips-go::after{content:'';position:absolute;inset:-8px -6px}
+
+/* ===== نوع الحساب: شركة (web/js/org.js) — المكاتب مش بتتأثر ===== */
+html:not(.org-company) [data-company-only] { display: none !important; }
+html.org-company [data-firm-only],
+html.org-company [data-invite-client], html.org-company [data-resend-invite], html.org-company [data-cancel-invite],
+html.org-company [data-toggle-active], html.org-company [data-delete-account],
+html.org-company .referral-card { display: none !important; }
+.badge-confidential { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(185,28,28,.1); color: #b91c1c; }
+html[data-theme="dark"] .badge-confidential { background: rgba(248,113,113,.15); color: #fca5a5; }

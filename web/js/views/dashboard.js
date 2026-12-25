@@ -13,6 +13,7 @@ import { can, canView } from '../access.js';
 import { mountProSlider } from '../pro-slider.js';
 import { setFirstRun } from '../first-run.js';
 import { recentItems } from '../recent.js';
+import { isCompany } from '../org.js';
 
 // آخر بيانات اتعرضت: الرجوع للرئيسية بيظهر فوراً وبعدين بيتحدث في الخلفية
 const lastData = new Map();
@@ -46,13 +47,13 @@ function quickActions() {
     can('cases.create') && ['case', 'folder', 'قضية جديدة'],
     can('agenda.create') && can('cases.view') && ['session', 'calendar', 'جلسة'],
     can('clients.create') && ['client', 'users', 'موكل جديد'],
-    hasFeature('finance') && can('fees.create') && canView('money') && ['pay', 'banknote', 'دفعة من موكل'],
+    !isCompany() && hasFeature('finance') && can('fees.create') && canView('money') && ['pay', 'banknote', 'دفعة من موكل'],
     hasFeature('finance') && can('expenses.create') && canView('money') && ['expense', 'receipt', 'مصروف'],
     canView('templates') && ['template', 'pencil', 'صيغة / مذكرة'],
     hasFeature('ai') && !isSaudi() && can('cases.create') && ['photo', 'camera', 'صوّر مستند'],
     ai && canView('search') && ['ai', 'sparkles', 'المساعد'],
     can('tasks.create') && ['task', 'check', 'مهمة'],
-    can('invoices.create') && hasFeature('finance') && ['invoice', 'file', 'فاتورة'],
+    !isCompany() && can('invoices.create') && hasFeature('finance') && ['invoice', 'file', 'فاتورة'],
   ].filter(Boolean);
   if (!list.length) return '';
   return `<div class="home-qa" id="home-qa" role="toolbar" aria-label="إجراءات سريعة">
@@ -327,9 +328,9 @@ const ONB_STEPS = [
   { key: 'client',  title: 'ضيف أول موكل', hint: 'الاسم ورقم الموبايل بس', view: 'clients', open: '[data-toggle-panel="client-panel"]' },
   { key: 'case',    title: 'ضيف أول قضية', hint: 'رقم القضية والمحكمة واختار الموكل', view: 'cases', open: '[data-toggle-panel="case-panel"]' },
   { key: 'session', title: 'سجّل ميعاد الجلسة الجاية', hint: 'هتنزل في الأجندة ويجيلك تذكير قبلها', view: 'cases', open: '[data-toggle-panel="session-panel"]' },
-  { key: 'fee',     title: 'سجّل الأتعاب المتفق عليها', hint: 'وتابع اللي اتدفع واللي فاضل على الموكل', view: 'fees', open: '#add-fee', feature: 'finance' },
+  { key: 'fee',     title: 'سجّل الأتعاب المتفق عليها', hint: 'وتابع اللي اتدفع واللي فاضل على الموكل', view: 'fees', open: '#add-fee', feature: 'finance', firmOnly: true },
   // الدعوة بتتبعت للموكل على واتساب على طول — فبنوريله الزرار بس ومبنضغطوش بداله
-  { key: 'portal',  title: 'ادعي موكل لبوابة الموكل', hint: 'يتابع قضيته وجلساته من موبايله من غير ما يتصل بيك', view: 'clients', open: '[data-invite-client]', highlight: true, feature: 'portal', needs: 'client' },
+  { key: 'portal',  title: 'ادعي موكل لبوابة الموكل', hint: 'يتابع قضيته وجلساته من موبايله من غير ما يتصل بيك', view: 'clients', open: '[data-invite-client]', highlight: true, feature: 'portal', needs: 'client', firmOnly: true },
   { key: 'ai',      title: 'اسأل المساعد القانوني بالذكاء الاصطناعي', hint: 'اكتب أي سؤال قانوني وهيرد عليك بالمواد والأحكام', view: 'search', open: '#chat-input', focus: true, feature: 'ai' },
 ];
 const onbKey = () => 'mowakkil_onb_hidden_' + getToken().slice(-12);
@@ -349,7 +350,8 @@ async function mountOnboarding(slot) {
     const grid = slot.closest('.home-grid');
     if (grid) grid.before(slot);
   }
-  const steps = ONB_STEPS.filter(s => !s.feature || hasFeature(s.feature));
+  // الشركات: من غير أتعاب الموكل وبوابته
+  const steps = ONB_STEPS.filter(s => (!s.feature || hasFeature(s.feature)) && !(s.firmOnly && isCompany()));
   const done = steps.filter(s => d.steps?.[s.key]).length;
   const allDone = done === steps.length;
   // اللي خلّص كل الخطوات: نهنّيه مرة في أول شهر، والمكاتب القديمة مش محتاجة الكارت أصلاً

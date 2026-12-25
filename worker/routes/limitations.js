@@ -4,7 +4,7 @@
 import { ok, fail } from '../lib/response.js';
 import { audit } from '../lib/audit.js';
 import { isStr, toInt, safeJson } from '../lib/validation.js';
-import { canAccessCase } from '../lib/permissions.js';
+import { canAccessCase, confidentialScope } from '../lib/permissions.js';
 import { refsError } from '../lib/ownership.js';
 import { officeToday } from '../lib/today.js';
 import { officeCountry } from '../lib/country.js';
@@ -46,7 +46,7 @@ function readInput(b, prev = {}) {
 
 // "المكلّف بيها بس": المتابعات بتاعة قضاياه، أو اللي هو عملها ومش مربوطة بقضية
 function scope(access, authUser) {
-  if (access?.scope !== 'assigned') return { sql: '', binds: [] };
+  if (access?.scope !== 'assigned') return confidentialScope(access, authUser, 'l.case_id'); // وضع الشركة: القضايا السرية
   return {
     sql: ` AND ((l.case_id IS NOT NULL AND l.case_id IN (SELECT case_id FROM case_members WHERE user_id = ? AND office_id = ?))
               OR (l.case_id IS NULL AND l.created_by = ?))`,
@@ -59,7 +59,7 @@ async function getRow(env, officeId, access, authUser, id) {
   if (!row) return null;
   if (access?.scope === 'assigned') {
     if (row.case_id ? !(await canAccessCase(env, access, authUser, row.case_id)) : row.created_by !== authUser.user_id) return null;
-  }
+  } else if (row.case_id && !(await canAccessCase(env, access, authUser, row.case_id))) return null; // وضع الشركة: السرية
   return row;
 }
 

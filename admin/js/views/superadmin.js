@@ -852,7 +852,7 @@ async function renderOfficePage(officeId) {
       <div class="adm-office-head">
         <div>
           <h3>${esc(office.name_ar || office.name)}</h3>
-          <div class="adm-office-sub">رقم ${office.id} · اتسجّل ${esc(fmtDate(office.created_at))}${office.country ? ' · ' + esc(COUNTRY_BADGE[office.country] || office.country) : ''}</div>
+          <div class="adm-office-sub">رقم ${office.id} · اتسجّل ${esc(fmtDate(office.created_at))}${office.country ? ' · ' + esc(COUNTRY_BADGE[office.country] || office.country) : ''} · ${office.org_type === 'company' ? '🏢 شركة' : '⚖️ مكتب / محامي'}</div>
         </div>
         <span class="badge">${esc(statusLabels[sub?.status] || '')}</span>
       </div>
@@ -925,7 +925,15 @@ async function renderOfficePage(officeId) {
         <button class="btn btn-ghost" data-action="extend" data-days="30">+30 يوم</button>
         <button class="btn btn-ghost" data-action="suspend" style="color:var(--danger)">⛔ إيقاف</button>
         <button class="btn btn-ghost" data-action="activate" style="color:var(--success)">✅ تفعيل</button>
-      </div></div>` : ''}
+      </div></div>
+      <div class="card" style="margin-bottom:12px"><h4 style="margin:0 0 8px;font-size:14px">🏷️ نوع الحساب</h4>
+        <p style="font-size:12.5px;color:var(--text-soft);margin:0 0 8px;line-height:1.7">لو العميل اختار غلط وقت التسجيل. التغيير بيغيّر الكلمات والقوايم بس — مفيش أي بيانات بتتمسح، وبيتسجل في السجل.</p>
+        <select id="sa-org-select" class="select">
+          <option value="firm" ${office.org_type !== 'company' ? 'selected' : ''}>⚖️ محامي / مكتب محاماة</option>
+          <option value="company" ${office.org_type === 'company' ? 'selected' : ''}>🏢 شركة (إدارة قانونية)</option>
+        </select>
+        <button class="btn btn-ghost btn-block" style="margin-top:8px" data-action="change-org">💾 حفظ نوع الحساب</button>
+      </div>` : ''}
 
       ${isOwner() ? `
       <button class="btn btn-ghost btn-block" data-action="delete-office" style="color:var(--danger);margin-top:8px;border-color:var(--danger)">
@@ -952,6 +960,17 @@ async function renderOfficePage(officeId) {
     loadOfficeHistory(officeId);
 
     modal.querySelector('[data-action="goto-subs"]')?.addEventListener('click', () => { location.hash = '#/subs'; });
+
+    modal.querySelector('[data-action="change-org"]')?.addEventListener('click', async () => {
+      const org = document.getElementById('sa-org-select').value;
+      if (org === (office.org_type === 'company' ? 'company' : 'firm')) return toast('ده نوع الحساب الحالي', 'info');
+      if (!confirm(`تغيير نوع الحساب لـ «${org === 'company' ? 'شركة' : 'مكتب / محامي'}»؟\nالكلمات والقوايم هتتغيّر عند العميل — ومفيش أي بيانات هتتمسح.`)) return;
+      try {
+        await saApiJson(`/api/superadmin/offices/${officeId}`, { method: 'PATCH', body: JSON.stringify({ org_type: org }) });
+        toast('✅ اتغيّر نوع الحساب', 'ok');
+        renderOfficePage(officeId);
+      } catch (e) { toast(e.message, 'bad'); }
+    });
 
     modal.querySelector('[data-action="change-plan"]')?.addEventListener('click', async () => {
       const plan = document.getElementById('sa-plan-select').value;

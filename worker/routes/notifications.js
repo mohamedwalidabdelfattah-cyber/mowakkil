@@ -170,6 +170,15 @@ export function visibility(access, authUser, muted = []) {
             SELECT e.id FROM agenda_events e WHERE e.user_id = ?
               OR e.case_id IN (SELECT case_id FROM case_members WHERE user_id = ?)))`;
     binds.push(uid, uid, uid, uid, uid, uid, uid);
+  } else if (access?.orgType === 'company' && access.role !== 'admin') {
+    // وضع الشركة: إشعارات القضايا السرية (والجلسات والأحكام بتاعتها) لفريقها بس
+    const hidden = `SELECT id FROM cases WHERE office_id = ? AND confidential = 1 AND id NOT IN (SELECT case_id FROM case_members WHERE user_id = ?)`;
+    sql += `
+      AND (n.reference_type IS NOT 'case' OR n.reference_id NOT IN (${hidden}))
+      AND (n.reference_type IS NOT 'session' OR n.reference_id NOT IN (SELECT s.id FROM sessions s WHERE s.case_id IN (${hidden})))
+      AND (n.reference_type IS NOT 'judgment' OR n.reference_id NOT IN (SELECT j.id FROM judgments j WHERE j.case_id IN (${hidden})))`;
+    const o = authUser.office_id;
+    binds.push(o, uid, o, uid, o, uid);
   }
   return { sql, binds };
 }

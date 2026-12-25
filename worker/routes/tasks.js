@@ -3,7 +3,7 @@ import { audit } from '../lib/audit.js';
 import { isStr, toInt, safeJson, isRealDate } from '../lib/validation.js';
 import { autoEntryExpense } from '../services/accounting.js';
 import { createNotification } from './notifications.js';
-import { canAccessCase } from '../lib/permissions.js';
+import { canAccessCase, confidentialScope } from '../lib/permissions.js';
 import { refsError } from '../lib/ownership.js';
 import { officeToday, addDays } from '../lib/today.js';
 
@@ -52,6 +52,9 @@ async function list({ env, officeId, url, access, authUser }) {
     query += ' AND (t.case_id IS NULL OR t.case_id IN (SELECT case_id FROM case_members WHERE user_id = ? AND office_id = ?))';
     binds.push(authUser.user_id, officeId);
   }
+  // وضع الشركة: مهام القضايا السرية لفريقها بس
+  const conf = confidentialScope(access, authUser, 't.case_id');
+  query += conf.sql; binds.push(...conf.binds);
 
   query += ' ORDER BY t.created_at DESC';
 

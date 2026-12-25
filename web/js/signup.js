@@ -28,6 +28,28 @@ const REF_KEY = 'mowakkil_ref';
   } catch {}
 })();
 
+// نوع الحساب: محامي/مكتب (الافتراضي) أو شركة — ولينك ?type=company بيختار شركة على طول
+let selectedOrg = 'firm';
+const ORG_UI = {
+  firm: { hint: 'قضاياك وموكلينك وأتعابك وبوابة للموكل', label: 'اسم المكتب أو المؤسسة القانونية *', ph: 'مثال: مكتب النجد للمحاماة والاستشارات' },
+  company: { hint: 'قضايا الشركة وعقودها وشركاتها التابعة والمحامين الخارجيين', label: 'اسم الشركة *', ph: 'مثال: شركة النيل للتطوير العقاري' },
+};
+function setOrg(org) {
+  selectedOrg = org === 'company' ? 'company' : 'firm';
+  document.querySelectorAll('.org-opt').forEach(b => {
+    const on = b.dataset.org === selectedOrg;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+  const ui = ORG_UI[selectedOrg];
+  document.getElementById('org-hint').textContent = ui.hint;
+  document.getElementById('office-name-label').textContent = ui.label;
+  document.getElementById('office_name').placeholder = ui.ph;
+  document.getElementById('company-fields').hidden = selectedOrg !== 'company';
+}
+document.querySelectorAll('.org-opt').forEach(b => b.addEventListener('click', () => setOrg(b.dataset.org)));
+try { if (new URLSearchParams(location.search).get('type') === 'company') setOrg('company'); } catch {}
+
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   await doSignup();
@@ -43,7 +65,7 @@ async function doSignup() {
   const terms = document.getElementById('terms').checked;
 
   // Validation
-  if (!office_name) return showError('اكتب اسم المكتب');
+  if (!office_name) return showError(selectedOrg === 'company' ? 'اكتب اسم الشركة' : 'اكتب اسم المكتب');
   if (!full_name) return showError('اكتب اسمك');
   if (!phone) return showError('اكتب رقم الهاتف');
   if (password.length < 8) return showError('كلمة المرور لازم 8 حروف على الأقل');
@@ -67,6 +89,8 @@ async function doSignup() {
         email: email || null,
         password,
         country: selectedCountry, // مصر / السعودية
+        org_type: selectedOrg,
+        ...(selectedOrg === 'company' ? { org_size: document.getElementById('org_size').value, sector: document.getElementById('sector').value } : {}),
         ref: (!document.getElementById('ref-row')?.hidden && document.getElementById('ref_code')?.value.trim()) || undefined,
         // مصدر الزيارة (إعلان فيسبوك/إنستجرام…) — من attribution.js
         attribution: (typeof window.mowakkilAttribution === 'function' && window.mowakkilAttribution()) || null,
@@ -89,6 +113,7 @@ async function doSignup() {
     if (data.country) localStorage.setItem('mowakkil_country', data.country);
     if (data.currency) localStorage.setItem('mowakkil_currency', data.currency);
     if (data.vat_rate != null) localStorage.setItem('mowakkil_vat', String(data.vat_rate));
+    localStorage.setItem('mowakkil_org', data.org_type === 'company' ? 'company' : 'firm');
 
     showSuccess('✅ تم إنشاء الحساب! جاري التحويل...');
 
@@ -130,7 +155,7 @@ let selectedCountry = 'EG';
 try { if (/Windows/.test(navigator.userAgent)) document.documentElement.classList.add('no-flags'); } catch {}
 function pickCountry(c) {
   selectedCountry = COUNTRY_UI[c] ? c : 'EG';
-  document.querySelectorAll('.country-opt').forEach(b => {
+  document.querySelectorAll('.country-opt[data-country]').forEach(b => {
     const on = b.dataset.country === selectedCountry;
     b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on));
   });
@@ -139,7 +164,7 @@ function pickCountry(c) {
   if (hint) hint.textContent = COUNTRY_UI[selectedCountry].hint;
 }
 let countryChosenByUser = false;
-document.querySelectorAll('.country-opt').forEach(b => b.addEventListener('click', () => { countryChosenByUser = true; pickCountry(b.dataset.country); }));
+document.querySelectorAll('.country-opt[data-country]').forEach(b => b.addEventListener('click', () => { countryChosenByUser = true; pickCountry(b.dataset.country); }));
 // اختيار تلقائي من أكتر من علامة (اللينك، لغة الجهاز، التوقيت، دولة الاتصال) — region.js
 pickCountry('EG');
 detectVisitorCountry().then(c => { if (!countryChosenByUser) pickCountry(c); }).catch(() => {});

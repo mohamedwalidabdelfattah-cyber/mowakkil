@@ -16,6 +16,7 @@ import { requireLimit } from '../middleware/feature-gate.js';
 import { afterResponse } from '../lib/push-queue.js';
 import { pushNewClient } from '../services/target-sync.js';
 import { clientConflicts } from '../lib/conflicts.js';
+import { ENTITY_TYPES } from '../lib/org.js';
 
 export const routes = [
   { method: 'GET',    path: '/api/clients',                     handler: list },
@@ -39,7 +40,8 @@ async function list({ env, officeId, url, access, authUser }) {
   const from = url.searchParams.get('from');
   const to = url.searchParams.get('to');
 
-  let query = `SELECT * FROM clients WHERE office_id = ? AND deleted_at IS NULL`;
+  let query = `SELECT clients.*, (SELECT p.name FROM clients p WHERE p.id = clients.parent_id AND p.office_id = clients.office_id) AS parent_name
+    FROM clients WHERE office_id = ? AND deleted_at IS NULL`;
   const binds = [officeId];
 
   if (search) {
@@ -115,10 +117,15 @@ async function create({ request, env, authUser, officeId }) {
     if (dup) return fail(env, `فيه موكل بنفس رقم الموبايل: «${dup.name}»`, 409, { code: 'DUPLICATE_PHONE', existing: dup });
   }
 
+  // وضع الشركة: نوع الكيان (الشركة الأم / تابعة / إدارة / طرف خارجي) وتبعيته — اختياري
+  const ent = await entityFields(env, officeId, b, null);
+  if (ent.error) return fail(env, ent.error, 400);
+
   const r = await env.DB.prepare(
-    `INSERT INTO clients (office_id, name, phone, national_id, email, address, notes) VALUES (?,?,?,?,?,?,?)`
+    `INSERT INTO clients (office_id, name, phone, national_id, email, address, notes, entity_type, parent_id) VALUES (?,?,?,?,?,?,?,?,?)`
   ).bind(officeId, b.name.trim(), b.phone ?? null, b.national_id ?? null,
-    b.email ? String(b.email).trim().slice(0, 200) : null, b.address ? String(b.address).trim().slice(0, 300) : null, b.notes ? String(b.notes).trim().slice(0, 2000) : null).run();
+    b.email ? String(b.email).trim().slice(0, 200) : null, b.address ? String(b.address).trim().slice(0, 300) : null, b.notes ? String(b.notes).trim().slice(0, 2000) : null,
+    ent.entity_type ?? null, ent.parent_id ?? null).run();
 
   await audit(env, {
     office_id: officeId, user_id: authUser.user_id,
@@ -233,6 +240,33 @@ async function profile({ env, officeId, params, access, authUser }) {
 }
 
 // تعديل بيانات الموكل: الاسم والموبايل والرقم القومي/الهوية
+/** نوع الكيان والكيان الأب (للشركات). undefined = مبعوتش (مايتغيّرش) */
+async function entityFields(env, officeId, b, selfId) {
+  const out = {};
+  if (b.entity_type !== undefined) {
+    if (b.entity_type === null || b.entity_type === '') out.entity_type = null;
+    else if (!ENTITY_TYPES.includes(b.entity_type)) return { error: 'نوع الجهة مش مظبوط' };
+    else out.entity_type = b.entity_type;
+  }
+  if (b.parent_id !== undefined) {
+    const pid = b.parent_id === null || b.parent_id === '' ? null : toInt(b.parent_id);
+    if (pid) {
+      if (selfId && pid === selfId) return { error: 'الجهة مينفعش تتبع نفسها' };
+      const p = await env.DB.prepare('SELECT id, parent_id FROM clients WHERE id = ? AND office_id = ? AND deleted_at IS NULL').bind(pid, officeId).first();
+      if (!p) return { error: 'الجهة الأم مش موجودة' };
+      // منع الدوران (أ تابعة لـ ب وب تابعة لـ أ) — بنطلع لفوق كام خطوة
+      let cur = p, hops = 0;
+      while (selfId && cur?.parent_id && hops < 10) {
+        if (cur.parent_id === selfId) return { error: 'التبعية دي هتعمل دايرة — اختار جهة أم تانية' };
+        cur = await env.DB.prepare('SELECT id, parent_id FROM clients WHERE id = ? AND office_id = ?').bind(cur.parent_id, officeId).first();
+        hops++;
+      }
+    }
+    out.parent_id = pid || null;
+  }
+  return out;
+}
+
 async function update({ request, env, authUser, officeId, params, access }) {
   const id = toInt(params[0]);
   const cur = await env.DB.prepare('SELECT * FROM clients WHERE id = ? AND office_id = ? AND deleted_at IS NULL').bind(id, officeId).first();
@@ -249,8 +283,13 @@ async function update({ request, env, authUser, officeId, params, access }) {
     address: b.address !== undefined ? clean(b.address, 300) : cur.address,
     notes: b.notes !== undefined ? clean(b.notes, 2000) : cur.notes,
   };
-  await env.DB.prepare('UPDATE clients SET name = ?, phone = ?, national_id = ?, email = ?, address = ?, notes = ? WHERE id = ? AND office_id = ?')
-    .bind(next.name, next.phone, next.national_id, next.email, next.address, next.notes, id, officeId).run();
+  // نوع الكيان وتبعيته: بيتغيّروا بس لو اتبعتوا (الشاشات القديمة مبتبعتهمش → يفضلوا زي ما هما)
+  const ent = await entityFields(env, officeId, b, id);
+  if (ent.error) return fail(env, ent.error, 400);
+  next.entity_type = ent.entity_type !== undefined ? ent.entity_type : (cur.entity_type ?? null);
+  next.parent_id = ent.parent_id !== undefined ? ent.parent_id : (cur.parent_id ?? null);
+  await env.DB.prepare('UPDATE clients SET name = ?, phone = ?, national_id = ?, email = ?, address = ?, notes = ?, entity_type = ?, parent_id = ? WHERE id = ? AND office_id = ?')
+    .bind(next.name, next.phone, next.national_id, next.email, next.address, next.notes, next.entity_type, next.parent_id, id, officeId).run();
   await audit(env, {
     office_id: officeId, user_id: authUser.user_id, action: 'update', entity: 'client', entity_id: id, request,
     metadata: { from: { name: cur.name, phone: cur.phone }, to: { name: next.name, phone: next.phone } },

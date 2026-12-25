@@ -5,6 +5,7 @@ import { showView, getCurrentView } from './router.js';
 import { getRoleFromToken, getNameFromToken, hasFeature } from './api.js';
 import { canView, getAccessState } from './access.js';
 import { icon } from './icons.js';
+import { menuLabel } from './org.js';
 
 // نفس مجموعة الأيقونات الخطية في كل التطبيق (web/js/icons.js)
 const ICONS = Object.fromEntries(
@@ -31,6 +32,7 @@ const MENU = [
   { group: G_WORK, id: 'limitations', icon: ICONS.clock, label: 'حاسبة التقادم' },
   { group: G_WORK, id: 'papers', icon: ICONS.file, label: 'التوكيلات والتنفيذ' },
   { group: G_WORK, id: 'lawyers', icon: ICONS.gavel, label: 'المحامون' },
+  { group: G_WORK, id: 'counsel', icon: ICONS.briefcase, label: 'المحامون الخارجيون' }, // للشركات بس (access.js)
   { group: G_WORK, id: 'templates', icon: ICONS.clipboard, label: 'الصيغ' },
   { group: G_WORK, id: 'search',  icon: ICONS.scale, label: 'البحث القانوني' },
   { group: G_WORK, id: 'library', icon: ICONS.book, label: 'المكتبة القانونية' },
@@ -148,7 +150,7 @@ export function menuItems() {
   const showAccounting = hasFeature('accounting') && (accMode || getAccessState()?.role === 'accountant');
   return MENU
     .filter(item => (!item.adminOnly || isAdmin) && canView(item.id))
-    .map(item => ({ ...item, sub: item.sub?.filter(s => canView(s.id) && (showAccounting || !s.id.startsWith('accounting-'))
+    .map(item => ({ ...item, label: menuLabel(item.id, item.label), sub: item.sub?.filter(s => canView(s.id) && (showAccounting || !s.id.startsWith('accounting-'))
       && (s.id !== 'money-profit' || hasFeature('accounting')) && (s.id !== 'money-invoices' || hasFeature('invoices'))) }));
 }
 

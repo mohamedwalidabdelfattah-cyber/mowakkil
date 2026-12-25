@@ -18,6 +18,7 @@ import { editFee, canEditFee } from '../fee-edit.js';
 import { quickBar, addFee, addPayment, addSession, canAddFee, canAddPayment } from '../quick-actions.js';
 import { STAGES, SMART_FILTERS, caseStage, stageLabel, groupByStage } from '../case-stages.js';
 import { setFirstRun } from '../first-run.js';
+import { isCompany } from '../org.js';
 
 const CASES_PAGE = 200; // القضايا بتتحمّل 200 200
 
@@ -119,6 +120,12 @@ export async function render(host, opts = {}) {
         <textarea id="c-subject" rows="2" placeholder="مثلاً: تعويض عن فسخ عقد توريد"></textarea>
         <label>قيمة الدعوى (اختياري)</label>
         <input id="c-claim" type="number" min="0" step="any" inputmode="decimal" placeholder="المبلغ المطالب بيه">
+        ${isCompany() ? `
+        <div class="row">
+          <div><label>المحامي الخارجي (اختياري)</label><select id="c-oc"><option value="">— الفريق الداخلي —</option></select></div>
+          <div><label>ميزانية المحامي الخارجي (اختياري)</label><input id="c-ocb" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="c-conf" style="width:auto"> 🔒 قضية سرية — تظهر لفريقها ومدير الإدارة بس</label>` : ''}
         <button class="primary" style="margin-top:10px" id="add-case">حفظ القضية</button>
       </div>
 
@@ -327,6 +334,14 @@ export async function render(host, opts = {}) {
     // الفروع (المتقدمة): بتظهر بس لو المكتب عامل فروع
     fillBranchSelect(host.querySelector('#c-branch'), host.querySelector('#c-branch-wrap'));
 
+    // وضع الشركة: قايمة المحامين الخارجيين في فورم القضية
+    if (isCompany() && host.querySelector('#c-oc')) {
+      apiJson('/api/outside-counsel').then(list => {
+        const sel = host.querySelector('#c-oc');
+        if (sel && Array.isArray(list)) sel.insertAdjacentHTML('beforeend', list.map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join(''));
+      }).catch(() => {});
+    }
+
     // ➕ موكل جديد من جوه فورم القضية: الاسم والموبايل، ويتختار على طول
     host.querySelector('#c-new-client')?.addEventListener('click', () => {
       openModal({
@@ -368,6 +383,11 @@ export async function render(host, opts = {}) {
         subject: host.querySelector('#c-subject').value.trim() || null,
         claim_amount: host.querySelector('#c-claim').value || null,
       };
+      if (isCompany()) {
+        body.confidential = host.querySelector('#c-conf')?.checked ? 1 : 0;
+        body.outside_counsel_id = host.querySelector('#c-oc')?.value || null;
+        body.outside_budget = host.querySelector('#c-ocb')?.value || null;
+      }
       if (!body.case_number && !body.court) return toast('اكتب رقم القضية أو المحكمة', 'bad');
       const created = await apiJson('/api/cases', { method: 'POST', body: JSON.stringify(body) });
       setFirstRun(false);
@@ -534,7 +554,7 @@ function caseItem(c) {
       ${'is_mine' in c || c.stage ? `<span class="badge" style="margin-inline-start:6px;font-size:11.5px" title="${st.auto ? 'متحسبة تلقائي' : 'اختيارك'}">${STAGES.find(s => s.id === st.id).icon} ${stageLabel(st.id)}</span>` : ''}
       <div class="top">
         <span class="name">${esc(c.client_name || '—')}</span>
-        <span class="num mono">${esc(c.case_number || '—')}</span>
+        <span class="num mono">${isCompany() && c.confidential ? '<span class="badge-confidential">🔒 سرية</span> ' : ''}${esc(c.case_number || '—')}</span>
       </div>
       <div class="meta">${esc(c.court || '—')} · ${esc(c.degree || '')}${c.case_type ? ' · ' + esc(c.case_type) : ''}</div>
       ${c.opponent_name ? `<div class="meta">⚔️ ضد: ${esc(c.opponent_name)}${c.client_role ? ' · الموكل ' + esc(c.client_role) : ''}</div>` : ''}
@@ -570,6 +590,10 @@ async function editCaseInfo(c, onDone) {
   const degrees = degreeGroups().flatMap(g => g.items);
   const withCur = (list, v) => (v && !list.includes(v) ? [v, ...list] : list);
   const opt = v => ({ value: esc(v), label: esc(v) });
+  // وضع الشركة: المحامي الخارجي والميزانية والسرية
+  const company = isCompany();
+  let counsel = [];
+  if (company) { try { const r = await apiJson('/api/outside-counsel?include_inactive=1'); counsel = (Array.isArray(r) ? r : []).filter(o => o.active || o.id === c.outside_counsel_id); } catch {} }
   const saved = await openModal({
     title: '✏️ تعديل بيانات القضية',
     submitText: 'حفظ التعديل',
@@ -583,11 +607,23 @@ async function editCaseInfo(c, onDone) {
       { name: 'client_role', label: 'صفة الموكل', type: 'select', options: [{ value: '', label: '— اختر —' }, ...withCur(clientRoles(), c.client_role).map(opt)] },
       { name: 'subject', label: 'موضوع الدعوى', type: 'textarea' },
       { name: 'claim_amount', label: `قيمة الدعوى (${cur()})`, type: 'number' },
+      ...(company ? [
+        { name: 'outside_counsel_id', label: 'المحامي الخارجي', type: 'select', options: [{ value: '', label: '— الفريق الداخلي —' }, ...counsel.map(o => ({ value: String(o.id), label: esc(o.name) }))] },
+        { name: 'outside_budget', label: `ميزانية المحامي الخارجي (${cur()})`, type: 'number' },
+        { name: 'confidential', label: '🔒 قضية سرية؟ (تظهر لفريقها ومدير الإدارة بس)', type: 'select', options: [{ value: '0', label: 'لأ — عادية' }, { value: '1', label: 'أيوه — سرية' }] },
+      ] : []),
     ],
     initialData: { client_id: String(c.client_id || ''), case_number: c.case_number || '', court: c.court || '', degree: c.degree || '', case_type: c.case_type || '',
-      opponent_name: c.opponent_name || '', client_role: c.client_role || '', subject: c.subject || '', claim_amount: c.claim_amount ?? '' },
+      opponent_name: c.opponent_name || '', client_role: c.client_role || '', subject: c.subject || '', claim_amount: c.claim_amount ?? '',
+      ...(company ? { outside_counsel_id: String(c.outside_counsel_id || ''), outside_budget: c.outside_budget ?? '', confidential: c.confidential ? '1' : '0' } : {}) },
     onSubmit: async (d) => {
-      await apiJson(`/api/cases/${c.id}`, { method: 'PATCH', body: JSON.stringify({ ...d, client_id: d.client_id || null }) });
+      const body = { ...d, client_id: d.client_id || null };
+      if (company) {
+        body.outside_counsel_id = d.outside_counsel_id || null;
+        body.outside_budget = Number(d.outside_budget) > 0 ? Number(d.outside_budget) : null;
+        body.confidential = d.confidential === '1' ? 1 : 0;
+      }
+      await apiJson(`/api/cases/${c.id}`, { method: 'PATCH', body: JSON.stringify(body) });
     },
   });
   if (saved) { toast('✅ اتعدّلت بيانات القضية', 'ok'); await onDone?.(); }
@@ -662,7 +698,7 @@ export async function showCaseDetail(id, initialTab = 'overview') {
 
     document.getElementById('case-detail-content').innerHTML = `
       <div style="text-align:center;padding:8px 0 16px;border-bottom:1px solid var(--border-soft);margin-bottom:16px">
-        <div style="font-size:20px;font-weight:800">${esc(c.case_number || 'قضية #' + c.id)}</div>
+        <div style="font-size:20px;font-weight:800">${esc(c.case_number || 'قضية #' + c.id)}${isCompany() && c.confidential ? ' <span class="badge-confidential" style="vertical-align:middle">🔒 سرية</span>' : ''}</div>
         <div style="font-size:13px;color:var(--text-soft);margin-top:4px">
           ${esc(c.court || '—')} ${c.degree ? '· ' + esc(c.degree) : ''}
         </div>
@@ -731,6 +767,9 @@ export async function showCaseDetail(id, initialTab = 'overview') {
             </div>` : ''}
             ${c.claim_amount ? `<div style="display:flex;justify-content:space-between;font-size:13.5px;margin-top:6px">
               <span>قيمة الدعوى:</span><strong>${fmtMoney(c.claim_amount)} ${cur()}</strong>
+            </div>` : ''}
+            ${c.outside_counsel_name ? `<div style="display:flex;justify-content:space-between;font-size:13.5px;margin-top:6px">
+              <span>المحامي الخارجي:</span><strong>${esc(c.outside_counsel_name)}${c.outside_budget ? ' · الميزانية ' + fmtMoney(c.outside_budget) + ' ' + cur() : ''}</strong>
             </div>` : ''}
             ${c.subject ? `<div style="font-size:13.5px;margin-top:8px;line-height:1.7"><span>موضوع الدعوى:</span> <strong style="font-weight:600">${esc(c.subject)}</strong></div>` : ''}
             <div style="display:flex;justify-content:space-between;font-size:13.5px;margin-top:6px">

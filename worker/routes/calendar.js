@@ -4,7 +4,7 @@
 import { ok, fail } from '../lib/response.js';
 import { audit } from '../lib/audit.js';
 import { toInt, safeJson, isStr, isRealDate, isTime } from '../lib/validation.js';
-import { caseScope, can, canAccessCase } from '../lib/permissions.js';
+import { caseScope, can, canAccessCase, confidentialScope } from '../lib/permissions.js';
 
 // أنواع المواعيد الحرة في الأجندة (غير الجلسات والمهام والأتعاب)
 export const EVENT_KINDS = {
@@ -40,7 +40,7 @@ async function listEvents({ env, officeId, url, access, authUser }) {
   const sc = caseScope(access, authUser, 'c.id');
   const taskSc = access?.scope === 'assigned'
     ? { sql: ' AND (t.case_id IS NULL OR t.case_id IN (SELECT case_id FROM case_members WHERE user_id = ? AND office_id = ?))', binds: sc.binds }
-    : { sql: '', binds: [] };
+    : confidentialScope(access, authUser, 't.case_id');
   const showFees = can(access, 'fees.view');
   if (type === 'fee' && !showFees) type = 'none';
   const canTasks = can(access, 'tasks.view');
@@ -108,7 +108,7 @@ async function listEvents({ env, officeId, url, access, authUser }) {
   if (!type || type === 'event' || evKind) {
     const evSc = access?.scope === 'assigned'
       ? { sql: ' AND (e.user_id = ? OR (e.case_id IS NOT NULL AND e.case_id IN (SELECT case_id FROM case_members WHERE user_id = ? AND office_id = ?)))', binds: [authUser.user_id, ...sc.binds] }
-      : { sql: '', binds: [] };
+      : confidentialScope(access, authUser, 'e.case_id');
     promises.push(
       env.DB.prepare(
         `SELECT e.id, e.kind, e.title, e.start_date as date, e.start_time as time, e.end_time,

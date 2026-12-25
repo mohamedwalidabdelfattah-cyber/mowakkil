@@ -316,7 +316,9 @@ export function mountExportMenu(container, getDoc, { formats = ['excel', 'word',
     const fmt = b.dataset.fmt;
     // نافذة الطباعة لازم تتفتح مباشرة من الضغطة (عشان المتصفح ميمنعهاش)
     try {
-      const doc = await getDoc();
+      let doc = await getDoc();
+      // وضع الشركة: عناوين الملف وأسماء الأعمدة بكلمات الشركة (البيانات نفسها زي ما هي) — web/js/org-terms.js
+      if (typeof globalThis.mowakkilDocTerms === 'function') doc = globalThis.mowakkilDocTerms(doc);
       if (fmt === 'excel') await toExcel(doc, filename);
       if (fmt === 'word') toWord(doc, filename);
       if (fmt === 'pdf') toPrint(doc);

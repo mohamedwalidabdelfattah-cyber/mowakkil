@@ -10,13 +10,14 @@ import { canView } from './access.js';
 import { isSaudi } from './country.js';
 import { showView } from './router.js';
 import { isFirstRun } from './first-run.js';
+import { isCompany } from './org.js';
 
 // كل نصيحة: ico، text (ممكن فيها <b>)، و sa (نص فصحى بديل اختياري)، و eg: true (للمكاتب المصرية بس)
 // cta: { label, view?, click?, spot? } — view: يفتح صفحة، click: يدوس زرار في الصفحة، spot: ينوّر على عنصر في الصفحة
 const RADAR = { ico: '📡', eg: true,
   text: 'مكتبتك القانونية بتتحدّث لوحدها: <b>رادار التشريعات</b> بيرصد كل يوم القوانين والتعديلات والقرارات الجديدة، وبنضيفها للمكتبة بعد مراجعتها.',
   cta: { label: 'افتح المكتبة', view: 'library' } };
-const PORTAL = { ico: '📱',
+const PORTAL = { ico: '📱', firm: true,
   text: 'ابعت لموكلك <b>دعوة لبوابة الموكل</b>: يتابع قضاياه وجلساته وأتعابه وكشف حسابه من موبايله، ويثبّتها عنده كتطبيق — من غير ما يتصل بيك كل شوية.',
   cta: { label: 'ادعُ موكل', view: 'clients' } };
 const PRIVACY = { ico: '🔒',
@@ -44,8 +45,8 @@ const TIPS = {
   ],
   clients: [
     { ...PORTAL, cta: { label: 'وريني الزرار', spot: '[data-invite-client]' } },
-    { ico: '📄', text: '<b>كشف حساب</b> لكل موكل: الأتعاب واللي اتدفع والمتبقي، والرصيد بعد كل حركة — اطبعه PDF أو ابعته واتساب برسالة جاهزة.' },
-    { ico: '🔐', text: 'اعرف مين من موكلينك <b>فعّل حسابه على البوابة</b> ومين لسه — وتقدر تعيد الدعوة أو تلغيها في أي وقت.' },
+    { ico: '📄', firm: true, text: '<b>كشف حساب</b> لكل موكل: الأتعاب واللي اتدفع والمتبقي، والرصيد بعد كل حركة — اطبعه PDF أو ابعته واتساب برسالة جاهزة.' },
+    { ico: '🔐', firm: true, text: 'اعرف مين من موكلينك <b>فعّل حسابه على البوابة</b> ومين لسه — وتقدر تعيد الدعوة أو تلغيها في أي وقت.' },
     { ico: '💬', text: 'رسالة <b>واتساب جاهزة</b> لأي موكل بدوسة — من غير ما تحفظ رقمه على موبايلك.' },
   ],
   agenda: [
@@ -146,7 +147,8 @@ const isDesktop = () => matchMedia('(min-width: 900px) and (hover: hover)').matc
 function tipsFor(view) {
   const sa = isSaudi();
   const list = [...(TIPS[view] || []), ...(TIPS[view] ? GEMS : [])];
-  return list.filter(t => !(sa && t.eg) && !(t.desk && !isDesktop()) && (!t.cta?.view || canView(t.cta.view.replace(/-.*$/, ''))));
+  // t.firm: للمكاتب بس (بوابة الموكل) — مبتظهرش للشركات
+  return list.filter(t => !(sa && t.eg) && !(t.firm && isCompany()) && !(t.desk && !isDesktop()) && (!t.cta?.view || canView(t.cta.view.replace(/-.*$/, ''))));
 }
 export const hasTips = view => !!TIPS[String(view || '').replace(/-.*$/, '')];
 

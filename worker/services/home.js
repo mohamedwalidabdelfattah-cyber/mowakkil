@@ -3,7 +3,7 @@
 // الأعداد بتتحسب بفهارس موجودة، وكل قايمة ليها حد أقصى، وكل جزء بيرجع بس لو المستخدم عنده صلاحيته.
 // /api/dashboard القديم زي ما هو.
 import { officeToday, addDays } from '../lib/today.js';
-import { caseScope, can } from '../lib/permissions.js';
+import { caseScope, can, confidentialScope } from '../lib/permissions.js';
 import { checkFeature } from '../middleware/feature-gate.js';
 import { cashSummary } from './client-statement.js';
 
@@ -70,13 +70,14 @@ export async function homeSummary(env, officeId, { access, authUser }) {
           AND c.deleted_at IS NULL${sc.sql}
         ORDER BY j.deadline LIMIT 3`,
       [officeId, today, addDays(today, URGENT_DAYS), ...sc.binds], 'all');
+    const limConf = confidentialScope(access, authUser, 'l.case_id'); // وضع الشركة: القضايا السرية
     add('limitations',
       `SELECT l.id, l.case_id, l.deadline, l.title
          FROM limitations l LEFT JOIN cases c ON c.id = l.case_id
         WHERE l.office_id = ? AND l.status = 'open' AND l.deleted_at IS NULL AND l.deadline BETWEEN ? AND ?
-          ${assigned ? sc.sql : ''}
+          ${assigned ? sc.sql : limConf.sql}
         ORDER BY l.deadline LIMIT 3`,
-      [officeId, today, addDays(today, URGENT_DAYS), ...(assigned ? sc.binds : [])], 'all');
+      [officeId, today, addDays(today, URGENT_DAYS), ...(assigned ? sc.binds : limConf.binds)], 'all');
   }
 
   if (seeClients) {
@@ -104,11 +105,12 @@ export async function homeSummary(env, officeId, { access, authUser }) {
   }
 
   if (seeTasks) {
-    const taskSql = assigned ? ' AND (t.case_id IS NULL OR t.case_id IN (SELECT case_id FROM case_members WHERE user_id = ?))' : '';
+    const taskConf = assigned ? { sql: '', binds: [] } : confidentialScope(access, authUser, 't.case_id');
+    const taskSql = (assigned ? ' AND (t.case_id IS NULL OR t.case_id IN (SELECT case_id FROM case_members WHERE user_id = ?))' : '') + taskConf.sql;
     add('tasks',
       `SELECT COUNT(*) AS open, COALESCE(SUM(CASE WHEN t.due_date < ? THEN 1 ELSE 0 END), 0) AS late
          FROM tasks t WHERE t.office_id = ? AND t.status NOT IN ('منجزة', 'ملغية')${taskSql}`,
-      [today, officeId, ...(assigned ? [authUser.user_id] : [])]);
+      [today, officeId, ...(assigned ? [authUser.user_id] : []), ...taskConf.binds]);
   }
 
   if (seeFees) {

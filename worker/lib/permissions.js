@@ -144,7 +144,14 @@ export async function getAccess(env, authUser) {
   if (ROLES[role]?.forceAssigned) scope = 'assigned';
   if (role === 'admin' || !pa.assignedScope) scope = role === 'trainee' ? 'assigned' : 'all';
 
-  const value = { role, roleLabel, permissions, scope, plan, downgraded };
+  // نوع الحساب (شركة/مكتب): استعلام منفصل عشان لو العمود لسه مش موجود ميأثرش على الصلاحيات
+  let orgType = 'firm';
+  try {
+    const o = await env.DB.prepare('SELECT org_type FROM office_settings WHERE office_id = ?').bind(authUser.office_id).first();
+    if (o?.org_type === 'company') orgType = 'company';
+  } catch {}
+
+  const value = { role, roleLabel, permissions, scope, plan, downgraded, orgType };
   if (cache.size > 1000) cache.clear();
   cache.set(authUser.user_id, { exp: Date.now() + 20_000, value });
   return value;
@@ -185,6 +192,8 @@ const RULES = [
   [/^\/api\/poas/, crud('clients')],
   [/^\/api\/(executions|service-papers)/, crud('cases')],
   [/^\/api\/judgments/, crud('cases')],
+  // للشركات: المحامين الخارجيين تبع القضايا
+  [/^\/api\/outside-counsel/, crud('cases')],
   // بوابة الموكل
   [/^\/api\/clients\/(invite|cancel-invite|toggle-active|resend-invite|delete-account)$/, () => 'portal.manage'],
   [/^\/api\/clients/, crud('clients')],
@@ -234,16 +243,45 @@ export function permissionFor(method, path) {
 // ---------------- "القضايا المكلّف بيها بس" ----------------
 /** شرط SQL يتضاف على أي استعلام فيه عمود case id. */
 export function caseScope(access, authUser, column = 'c.id') {
-  if (access?.scope !== 'assigned') return { sql: '', binds: [] };
+  if (access?.scope !== 'assigned') {
+    // وضع الشركة: القضايا السرية بتظهر لفريقها ومالك الحساب بس (المكاتب: مفيش أي تغيير)
+    if (access?.orgType === 'company' && access.role !== 'admin') {
+      return {
+        sql: ` AND (${column} NOT IN (SELECT id FROM cases WHERE office_id = ? AND confidential = 1)
+                OR ${column} IN (SELECT case_id FROM case_members WHERE user_id = ? AND office_id = ?))`,
+        binds: [authUser.office_id, authUser.user_id, authUser.office_id],
+      };
+    }
+    return { sql: '', binds: [] };
+  }
   return {
     sql: ` AND ${column} IN (SELECT case_id FROM case_members WHERE user_id = ? AND office_id = ?)`,
     binds: [authUser.user_id, authUser.office_id],
   };
 }
 
+/** وضع الشركة: يستبعد اللي مربوط بقضية سرية مش من فريقها (مهام، تقادم…). العمود ممكن يبقى NULL (عام) */
+export function confidentialScope(access, authUser, column) {
+  if (access?.orgType !== 'company' || access.role === 'admin' || access.scope === 'assigned') return { sql: '', binds: [] };
+  return {
+    sql: ` AND (${column} IS NULL OR ${column} NOT IN (SELECT id FROM cases WHERE office_id = ? AND confidential = 1)
+            OR ${column} IN (SELECT case_id FROM case_members WHERE user_id = ? AND office_id = ?))`,
+    binds: [authUser.office_id, authUser.user_id, authUser.office_id],
+  };
+}
+
 /** هل المستخدم يقدر يوصل للقضية دي؟ (للمسارات اللي بتاخد case id) */
 export async function canAccessCase(env, access, authUser, caseId) {
-  if (access?.scope !== 'assigned' || !caseId) return true;
+  if (!caseId) return true;
+  if (access?.scope !== 'assigned') {
+    if (access?.orgType !== 'company' || access.role === 'admin') return true;
+    // وضع الشركة: القضية السرية لفريقها بس
+    const r = await env.DB.prepare(
+      `SELECT c.confidential, (SELECT 1 FROM case_members m WHERE m.case_id = c.id AND m.user_id = ? AND m.office_id = ?) AS member
+       FROM cases c WHERE c.id = ? AND c.office_id = ?`
+    ).bind(authUser.user_id, authUser.office_id, caseId, authUser.office_id).first();
+    return !r || !r.confidential || !!r.member;
+  }
   const r = await env.DB.prepare(
     `SELECT 1 FROM case_members WHERE case_id = ? AND user_id = ? AND office_id = ?`
   ).bind(caseId, authUser.user_id, authUser.office_id).first();

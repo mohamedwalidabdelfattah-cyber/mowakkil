@@ -119,9 +119,12 @@ async function create({ request, env, authUser, officeId }) {
 
   const branchId = await validBranch(env, officeId, b.branch_id);
   if (branchId === undefined) return fail(env, 'الفرع مش موجود', 400);
+  const cf = await companyCaseFields(env, officeId, b);
+  if (cf.error) return fail(env, cf.error, 400);
   const r = await env.DB.prepare(
-    `INSERT INTO cases (office_id, client_id, case_number, court, degree, case_type, branch_id, opponent_name, client_role, subject, claim_amount)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+    `INSERT INTO cases (office_id, client_id, case_number, court, degree, case_type, branch_id, opponent_name, client_role, subject, claim_amount,
+       confidential, outside_counsel_id, outside_budget)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
   ).bind(
     officeId,
     b.client_id ?? null,
@@ -133,7 +136,8 @@ async function create({ request, env, authUser, officeId }) {
     b.opponent_name ? String(b.opponent_name).trim().slice(0, 200) : null,
     b.client_role ? String(b.client_role).trim().slice(0, 50) : null,
     b.subject ? String(b.subject).trim().slice(0, 2000) : null,
-    claimAmount(b.claim_amount)
+    claimAmount(b.claim_amount),
+    cf.confidential || 0, cf.outside_counsel_id ?? null, cf.outside_budget ?? null
   ).run();
 
   await audit(env, {
@@ -155,7 +159,8 @@ async function create({ request, env, authUser, officeId }) {
   }
 
   const caseNumber = b.case_number || `#${r.meta.last_row_id}`;
-  await createNotification(env, {
+  // القضية السرية: مفيش إشعار لكل الفريق
+  if (!cf.confidential) await createNotification(env, {
     officeId,
     userId: null,
     type: 'case_created',
@@ -185,7 +190,8 @@ async function profile({ env, officeId, params, access }) {
 
   const caseRow = await env.DB.prepare(
     `SELECT c.*, cl.name as client_name, cl.phone as client_phone,
-            cl.national_id as client_national_id
+            cl.national_id as client_national_id,
+            (SELECT o.name FROM outside_counsel o WHERE o.id = c.outside_counsel_id AND o.office_id = c.office_id) AS outside_counsel_name
      FROM cases c
      LEFT JOIN clients cl ON cl.id = c.client_id
      WHERE c.id = ? AND c.office_id = ? AND c.deleted_at IS NULL`
@@ -258,9 +264,49 @@ async function profile({ env, officeId, params, access }) {
   });
 }
 
+// وضع الشركة: قضية سرية + المحامي الخارجي وميزانيته. undefined = مبعوتش (مايتغيّرش)
+const COMPANY_CASE_KEYS = ['confidential', 'outside_counsel_id', 'outside_budget'];
+async function companyCaseFields(env, officeId, b) {
+  const out = {};
+  if (b.confidential !== undefined) out.confidential = b.confidential ? 1 : 0;
+  if (b.outside_counsel_id !== undefined) {
+    const oc = b.outside_counsel_id === null || b.outside_counsel_id === '' ? null : toInt(b.outside_counsel_id);
+    if (oc) {
+      const row = await env.DB.prepare('SELECT id FROM outside_counsel WHERE id = ? AND office_id = ?').bind(oc, officeId).first();
+      if (!row) return { error: 'المحامي الخارجي مش موجود' };
+    }
+    out.outside_counsel_id = oc || null;
+  }
+  if (b.outside_budget !== undefined) {
+    if (b.outside_budget === null || b.outside_budget === '') out.outside_budget = null;
+    else {
+      const n = Number(b.outside_budget);
+      if (!Number.isFinite(n) || n < 0 || n > 1e12) return { error: 'الميزانية لازم تكون رقم' };
+      out.outside_budget = Math.round(n * 100) / 100;
+    }
+  }
+  return out;
+}
+
 async function updateStatus({ request, env, authUser, officeId, params }) {
   const id = toInt(params[0]);
   const b = await safeJson(request);
+  if (b && COMPANY_CASE_KEYS.some(k => b[k] !== undefined)) {
+    const f = await companyCaseFields(env, officeId, b);
+    if (f.error) return fail(env, f.error, 400);
+    const keys = Object.keys(f);
+    const r = await env.DB.prepare(`UPDATE cases SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ? AND office_id = ? AND deleted_at IS NULL`)
+      .bind(...keys.map(k => f[k]), id, officeId).run();
+    if (!r.meta.changes) return fail(env, 'القضية مش موجودة', 404);
+    // اللي خلّى القضية سرية بيفضل في فريقها (عشان ميتقفلش عليه)
+    if (f.confidential === 1) {
+      await env.DB.prepare('INSERT OR IGNORE INTO case_members (office_id, case_id, user_id) VALUES (?,?,?)').bind(officeId, id, authUser.user_id).run();
+    }
+    await audit(env, { office_id: officeId, user_id: authUser.user_id, action: 'update', entity: 'case', entity_id: id, metadata: f, request });
+    const more = b.stage !== undefined || b.status || b.branch_id !== undefined
+      || ['case_number', 'court', 'degree', 'case_type', 'client_id', 'opponent_name', 'client_role', 'subject', 'claim_amount'].some(k => b[k] !== undefined);
+    if (!more) return ok(env, { updated: true, ...f });
+  }
   // المرحلة في لوحة المراحل (null = ترجع تلقائي)
   if (b && b.stage !== undefined) {
     if (b.stage !== null && !STAGE_IDS.includes(b.stage)) return fail(env, 'مرحلة غلط', 400);

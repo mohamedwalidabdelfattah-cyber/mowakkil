@@ -31,8 +31,36 @@
     </div>
 
     <form id="signup-form" class="signup-form" autocomplete="on">
-      <div class="form-row">
-        <label class="label" for="office_name">اسم المكتب أو المؤسسة القانونية *</label>
+      <div class="form-row fr-full">
+        <span class="label" id="org-label">إنت مين؟ *</span>
+        <div class="country-pick org-pick" role="radiogroup" aria-labelledby="org-label">
+          <button type="button" class="country-opt org-opt active" role="radio" aria-checked="true" data-org="firm"><span class="cf">⚖️</span> محامي / مكتب محاماة</button>
+          <button type="button" class="country-opt org-opt" role="radio" aria-checked="false" data-org="company"><span class="cf">🏢</span> شركة (إدارة قانونية)</button>
+        </div>
+        <div class="field-hint" id="org-hint">قضاياك وموكلينك وأتعابك وبوابة للموكل</div>
+      </div>
+      <div id="company-fields" class="fr-full" hidden>
+        <div class="form-row">
+          <label class="label" for="org_size">حجم الفريق القانوني</label>
+          <select id="org_size" class="input">
+            <option value="solo">محامي واحد (مستشار الشركة)</option>
+            <option value="team">من 2 لـ 10</option>
+            <option value="large">أكتر من 10 / مجموعة شركات</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label class="label" for="sector">مجال الشركة</label>
+          <select id="sector" class="input">
+            <option value="real_estate">عقارات وتطوير عقاري</option>
+            <option value="construction">مقاولات</option>
+            <option value="industry">صناعة وتجارة</option>
+            <option value="finance">تمويل وتأمين</option>
+            <option value="other" selected>مجال تاني</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row fr-full">
+        <label class="label" for="office_name" id="office-name-label">اسم المكتب أو المؤسسة القانونية *</label>
         <input id="office_name" class="input" type="text" placeholder="مثال: مكتب النجد للمحاماة والاستشارات" required autocomplete="organization">
       </div>
       <div class="form-row">
@@ -40,14 +68,14 @@
         <input id="full_name" class="input" type="text" placeholder="أحمد محمد" required autocomplete="name">
       </div>
       <div class="form-row">
-        <span class="label" id="country-label">دولة المكتب *</span>
+        <span class="label" id="country-label">الدولة *</span>
         <div class="country-pick" role="radiogroup" aria-labelledby="country-label">
           <button type="button" class="country-opt active" role="radio" aria-checked="true" data-country="EG"><span class="cf">🇪🇬</span> مصر</button>
           <button type="button" class="country-opt" role="radio" aria-checked="false" data-country="SA"><span class="cf">🇸🇦</span> السعودية</button>
         </div>
         <div class="field-hint" id="country-hint">العملة جنيه، والتواريخ ميلادي، والمحاكم والقوانين المصرية</div>
       </div>
-      <div class="form-row">
+      <div class="form-row fr-full">
         <label class="label" for="phone">رقم الهاتف المحمول *</label>
         <input id="phone" class="input" type="tel" placeholder="01012345678" required autocomplete="tel" inputmode="numeric">
         <div class="field-hint">يُستخدم كرقم دخول رئيسي للنظام</div>
