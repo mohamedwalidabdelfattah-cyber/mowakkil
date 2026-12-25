@@ -8,7 +8,28 @@ import { b2Put, b2Get, b2Delete } from '../lib/b2.js';
 import { requireStorage } from '../middleware/feature-gate.js';
 import { normalizeDocType, folderFor, DOC_CATEGORIES } from '../lib/doc-categories.js';
 import { safeJson } from '../lib/validation.js';
-import { canAccessCase } from '../lib/permissions.js';
+import { canAccessCase, confidentialScope } from '../lib/permissions.js';
+
+// وضع الشركة (لغير مالك الحساب): مستندات القضايا السرية لفريقها بس، وملفات العقود السرية لمسؤولها واللي ضافها بس.
+// حساب المكتب: مفيش أي شرط زيادة.
+const isCompanyMember = access => access?.orgType === 'company' && access.role !== 'admin' && access.scope !== 'assigned';
+function companyDocScope(access, authUser) {
+  if (!isCompanyMember(access)) return { sql: '', binds: [] };
+  const cs = confidentialScope(access, authUser, 'd.case_id');
+  return {
+    sql: `${cs.sql} AND d.id NOT IN (SELECT v.document_id FROM contract_versions v JOIN contracts k ON k.id = v.contract_id
+            WHERE v.office_id = ? AND v.document_id IS NOT NULL AND k.confidential = 1
+              AND COALESCE(k.owner_user_id, 0) != ? AND COALESCE(k.created_by, 0) != ?)`,
+    binds: [...cs.binds, authUser.office_id, authUser.user_id, authUser.user_id],
+  };
+}
+async function docHidden(env, access, authUser, docId) {
+  if (!isCompanyMember(access)) return false;
+  const sc = companyDocScope(access, authUser);
+  const r = await env.DB.prepare(`SELECT 1 AS ok FROM documents d WHERE d.id = ? AND d.office_id = ?${sc.sql}`)
+    .bind(docId, authUser.office_id, ...sc.binds).first().catch(() => ({ ok: 1 }));
+  return !r;
+}
 
 const DEVICE_PREFIX = 'device:';
 const isDevice = doc => String(doc?.r2_key || '').startsWith(DEVICE_PREFIX);
@@ -178,7 +199,7 @@ async function upload({ request, env, authUser, officeId }) {
 // ============================================================
 // List
 // ============================================================
-async function list({ env, officeId, url }) {
+async function list({ env, officeId, url, access, authUser }) {
   const caseId = toInt(url.searchParams.get('case_id'));
   const taskId = toInt(url.searchParams.get('task_id'));
 
@@ -193,6 +214,8 @@ async function list({ env, officeId, url }) {
     const binds = [officeId];
     if (caseId) { q += ` AND d.case_id = ?`; binds.push(caseId); }
     if (taskId) { q += ` AND d.task_id = ?`; binds.push(taskId); }
+    const sc = companyDocScope(access, authUser);
+    q += sc.sql; binds.push(...sc.binds);
     q += ` ORDER BY d.created_at DESC`;
     return env.DB.prepare(q).bind(...binds);
   };
@@ -209,8 +232,9 @@ async function list({ env, officeId, url }) {
 // ============================================================
 // Update (تغيير النوع / الاسم / الملاحظة) — البيانات بس، الملف نفسه مش بيتغير
 // ============================================================
-async function update({ request, env, authUser, officeId, params }) {
+async function update({ request, env, authUser, officeId, params, access }) {
   const id = toInt(params[0]);
+  if (await docHidden(env, access, authUser, id)) return fail(env, 'المستند مش موجود', 404);
   const doc = await env.DB.prepare(
     `SELECT id FROM documents WHERE id = ? AND office_id = ? AND deleted_at IS NULL`
   ).bind(id, officeId).first();
@@ -253,8 +277,9 @@ async function update({ request, env, authUser, officeId, params }) {
 // ============================================================
 // Download
 // ============================================================
-async function download({ env, officeId, params }) {
+async function download({ env, officeId, params, access, authUser }) {
   const id = toInt(params[0]);
+  if (authUser && await docHidden(env, access, authUser, id)) return fail(env, 'not found', 404);
   const doc = await env.DB.prepare(
     `SELECT * FROM documents WHERE id = ? AND office_id = ? AND deleted_at IS NULL`
   ).bind(id, officeId).first();
@@ -303,8 +328,9 @@ async function download({ env, officeId, params }) {
 // ============================================================
 // Remove
 // ============================================================
-async function remove({ request, env, authUser, officeId, params }) {
+async function remove({ request, env, authUser, officeId, params, access }) {
   const id = toInt(params[0]);
+  if (await docHidden(env, access, authUser, id)) return fail(env, 'المستند مش موجود', 404);
   const doc = await env.DB.prepare(
     `SELECT id, r2_key, uploaded_by, file_name FROM documents
      WHERE id = ? AND office_id = ? AND deleted_at IS NULL`

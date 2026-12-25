@@ -44,6 +44,10 @@ export const NOTIF_TYPES = {
   limitation_deadline: { pref: 'notif_cases', perm: 'cases.view',    cat: 'case' }, // التقادم (قبله بـ 30 و7 ويوم ويومه)
   poa_expiry:       { pref: 'notif_clients',  perm: 'clients.view',  cat: 'client' }, // التوكيل بيخلص (قبله بـ 30 و7 ويوم ويومه)
   client_created:   { pref: 'notif_clients',  perm: 'clients.view',  cat: 'client' },
+  // سجل العقود (حسابات الشركات بس)
+  contract_expiry:  { pref: 'notif_cases',    perm: 'cases.view',    cat: 'case' }, // العقد بيخلص (قبله بـ 90/60/30/7 ويومه)
+  contract_notice:  { pref: 'notif_cases',    perm: 'cases.view',    cat: 'case' }, // آخر ميعاد للإخطار بعدم التجديد
+  contract_renewed: { pref: 'notif_cases',    perm: 'cases.view',    cat: 'case' }, // اتجدد تلقائي
   limit_reached:    { pref: null, perm: 'subscription.manage', cat: 'system' },
   limit_warning:    { pref: null, perm: 'subscription.manage', cat: 'system' },
   test:             { pref: null, perm: null, cat: 'system' },
@@ -78,7 +82,7 @@ export function clearPrefsCache(officeId) { prefsCache.delete(officeId); }
 export const USER_PREF_KEYS = [...new Set(Object.values(NOTIF_TYPES).map(t => t.pref).filter(Boolean))];
 
 // التذكيرات اليومية (بتتعمل من الـ cron الصبح بدري) — بتوصل الجهاز في الساعة اللي المستخدم اختارها
-export const REMIND_TYPES = ['session_reminder', 'task_due', 'event_reminder', 'fee_overdue', 'appeal_deadline', 'limitation_deadline', 'poa_expiry'];
+export const REMIND_TYPES = ['session_reminder', 'task_due', 'event_reminder', 'fee_overdue', 'appeal_deadline', 'limitation_deadline', 'poa_expiry', 'contract_expiry', 'contract_notice'];
 const hour = (v, d) => { const n = Number(v); return Number.isInteger(n) && n >= 0 && n <= 23 ? n : d; };
 
 // إعدادات المستخدم (سطر واحد بالـ PRIMARY KEY). لو الجدول لسه مش موجود → الافتراضي
@@ -170,6 +174,13 @@ export function visibility(access, authUser, muted = []) {
             SELECT e.id FROM agenda_events e WHERE e.user_id = ?
               OR e.case_id IN (SELECT case_id FROM case_members WHERE user_id = ?)))`;
     binds.push(uid, uid, uid, uid, uid, uid, uid);
+    if (access.orgType === 'company') {
+      sql += `
+      AND (n.reference_type IS NOT 'contract' OR n.reference_id IN (
+            SELECT k.id FROM contracts k WHERE k.owner_user_id = ? OR k.created_by = ?
+              OR k.case_id IN (SELECT case_id FROM case_members WHERE user_id = ?)))`;
+      binds.push(uid, uid, uid);
+    }
   } else if (access?.orgType === 'company' && access.role !== 'admin') {
     // وضع الشركة: إشعارات القضايا السرية (والجلسات والأحكام بتاعتها) لفريقها بس
     const hidden = `SELECT id FROM cases WHERE office_id = ? AND confidential = 1 AND id NOT IN (SELECT case_id FROM case_members WHERE user_id = ?)`;
@@ -177,8 +188,14 @@ export function visibility(access, authUser, muted = []) {
       AND (n.reference_type IS NOT 'case' OR n.reference_id NOT IN (${hidden}))
       AND (n.reference_type IS NOT 'session' OR n.reference_id NOT IN (SELECT s.id FROM sessions s WHERE s.case_id IN (${hidden})))
       AND (n.reference_type IS NOT 'judgment' OR n.reference_id NOT IN (SELECT j.id FROM judgments j WHERE j.case_id IN (${hidden})))`;
+    // العقود السرية (إلا لو هو المسؤول أو اللي ضافها) وعقود القضايا السرية اللي مش في فريقها
+    sql += `
+      AND (n.reference_type IS NOT 'contract' OR n.reference_id NOT IN (
+            SELECT k.id FROM contracts k WHERE k.office_id = ? AND (
+              (k.confidential = 1 AND COALESCE(k.owner_user_id, 0) != ? AND COALESCE(k.created_by, 0) != ?)
+              OR k.case_id IN (${hidden}))))`;
     const o = authUser.office_id;
-    binds.push(o, uid, o, uid, o, uid);
+    binds.push(o, uid, o, uid, o, uid, o, uid, uid, o, uid);
   }
   return { sql, binds };
 }

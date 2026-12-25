@@ -9,7 +9,7 @@ import { mountExportMenu, filterMeta } from '../exporter.js';
 import { bindPanels } from '../ui.js';
 import { openModal } from '../modal.js';
 import { hasFeature as hasFeatureFn } from '../api.js';
-import { can } from '../access.js';
+import { can, canView } from '../access.js';
 import { openWhatsAppComposer, localDateStr } from '../whatsapp.js';
 import { mountAiMeter } from '../ai-usage.js';
 import { isSaudi } from '../country.js';
@@ -629,6 +629,24 @@ async function editCaseInfo(c, onDone) {
   if (saved) { toast('✅ اتعدّلت بيانات القضية', 'ok'); await onDone?.(); }
 }
 
+// حساب الشركة: العقود المربوطة بالقضية (بتظهر بس لو فيه عقود)
+async function caseContracts(card, caseId) {
+  if (!card) return;
+  let r;
+  try { r = await apiJson(`/api/contracts?case_id=${caseId}`, { silent: true, skipCache: true }); } catch { return; }
+  const items = r?.items || [];
+  if (!items.length || !card.isConnected) return;
+  const { statusOf } = await import('../contracts.js');
+  card.hidden = false;
+  card.innerHTML = `<h4 style="margin:0 0 8px;font-size:14px">📑 العقود المرتبطة (${items.length})</h4>
+    ${items.map(k => `<button class="ghost" data-case-ct="${k.id}" style="display:block;width:100%;text-align:start;padding:8px 10px">
+      ${esc(k.title)} <span class="meta">· ${statusOf(k.status).icon} ${statusOf(k.status).label}${k.end_date ? ' · لحد ' + esc(k.end_date) : ''}</span></button>`).join('')}`;
+  card.querySelectorAll('[data-case-ct]').forEach(b => b.addEventListener('click', async () => {
+    const { openDetail } = await import('./contracts.js');
+    openDetail(Number(b.dataset.caseCt));
+  }));
+}
+
 export async function showCaseDetail(id, initialTab = 'overview') {
   document.getElementById('case-detail-modal')?.remove();
 
@@ -662,7 +680,11 @@ export async function showCaseDetail(id, initialTab = 'overview') {
     const d = await apiJson(`/api/cases/${id}/profile`);
     const { case: c, sessions, expenses, fees, documents, tasks, stats } = d;
     rememberRecent('case', id, c.case_number || `قضية #${id}`, [c.client_name, c.court].filter(Boolean).join(' · '));
-    const hideFees = d.hidden?.fees || !can('fees.view');
+    // حساب الشركة: مفيش أتعاب على الجهة — مكانها «المصاريف القانونية» (ميزانية المحامي الخارجي مقابل المصروف الفعلي)
+    const company = isCompany();
+    const hideFees = company || d.hidden?.fees || !can('fees.view');
+    const spent = (expenses || []).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const budget = Number(c.outside_budget) || 0;
     const hideExp = d.hidden?.expenses || !can('expenses.view');
     const todayStr = localDateStr();
     const nextSession = sessions
@@ -690,7 +712,7 @@ export async function showCaseDetail(id, initialTab = 'overview') {
         ${can('ai.use') ? `<button class="case-tab ${initialTab === 'ai' ? 'active' : ''}" data-tab="ai">🤖 تحليل ذكي</button>` : ''}
         <button class="case-tab" data-tab="sessions">📅 الجلسات (${sessions.length})</button>
         ${hideFees ? '' : `<button class="case-tab" data-tab="fees">💰 الأتعاب (${fees.length})</button>`}
-        ${hideExp ? '' : `<button class="case-tab" data-tab="expenses">💸 المصاريف (${expenses.length})</button>`}
+        ${hideExp ? '' : `<button class="case-tab" data-tab="expenses">💸 ${company ? 'المصاريف القانونية' : 'المصاريف'} (${expenses.length})</button>`}
         ${can('documents.view') ? `<button class="case-tab" data-tab="docs">📎 المستندات (${documents.length})</button>` : ''}
         ${can('tasks.view') ? `<button class="case-tab" data-tab="tasks">✅ المهام (${tasks.length})</button>` : ''}
       </div>
@@ -709,7 +731,10 @@ export async function showCaseDetail(id, initialTab = 'overview') {
 
       <div class="stats" style="margin-bottom:16px">
         <div class="stat"><div class="l">📅 جلسات</div><div class="n primary">${stats.sessions_count}</div></div>
-        ${hideFees ? `
+        ${company && (budget || (spent && !hideExp)) ? `
+        <div class="stat"><div class="l">💼 الميزانية</div><div class="n">${budget ? fmtMoney(budget) : '—'}</div></div>
+        <div class="stat"><div class="l">💸 المصروف الفعلي</div><div class="n">${hideExp ? '—' : fmtMoney(spent)}</div></div>
+        <div class="stat"><div class="l">${budget && spent > budget ? '⚠️ فوق الميزانية' : '✅ المتبقي'}</div><div class="n ${budget && spent > budget ? 'danger' : 'success'}">${budget && !hideExp ? fmtMoney(Math.abs(budget - spent)) : '—'}</div></div>` : hideFees ? `
         <div class="stat"><div class="l">✅ مهام</div><div class="n">${stats.tasks_count}</div></div>
         <div class="stat"><div class="l">📎 مستندات</div><div class="n">${stats.documents_count}</div></div>` : `
         <div class="stat"><div class="l">💰 إجمالي الأتعاب</div><div class="n">${fmtMoney(stats.total_fees)}</div></div>
@@ -785,7 +810,9 @@ export async function showCaseDetail(id, initialTab = 'overview') {
             <div class="meta">جاري التحميل...</div>
           </div>
           <div class="card" style="background:var(--gray-50)" id="case-poa-card"><div class="meta">📜 التوكيل...</div></div>
+          ${company && canView('contracts') ? '<div class="card" style="background:var(--gray-50)" id="case-contracts-card" hidden></div>' : ''}
         `;
+        if (company && canView('contracts')) caseContracts(document.getElementById('case-contracts-card'), c.id);
         renderCaseTeam(document.getElementById('case-team-card'), c.id);
         import('../case-poa.js').then(m => m.renderCasePoa(document.getElementById('case-poa-card'), c)).catch(() => document.getElementById('case-poa-card')?.remove());
         fillCaseBranch(el, c);

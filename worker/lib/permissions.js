@@ -194,6 +194,9 @@ const RULES = [
   [/^\/api\/judgments/, crud('cases')],
   // للشركات: المحامين الخارجيين تبع القضايا
   [/^\/api\/outside-counsel/, crud('cases')],
+  // سجل العقود (وضع الشركة): نفس صلاحيات القضايا، وتغيير الحالة/التجديد/النسخ = تعديل
+  [/^\/api\/contracts\/\d+\/(status|renew|versions)$/, () => 'cases.edit'],
+  [/^\/api\/contracts/, crud('cases')],
   // بوابة الموكل
   [/^\/api\/clients\/(invite|cancel-invite|toggle-active|resend-invite|delete-account)$/, () => 'portal.manage'],
   [/^\/api\/clients/, crud('clients')],
@@ -268,6 +271,31 @@ export function confidentialScope(access, authUser, column) {
             OR ${column} IN (SELECT case_id FROM case_members WHERE user_id = ? AND office_id = ?))`,
     binds: [authUser.office_id, authUser.user_id, authUser.office_id],
   };
+}
+
+// ---------------- العقود (وضع الشركة) ----------------
+// مالك الحساب: كل العقود. «المكلّف بيها بس»: العقود اللي هو مسؤول عنها أو ضافها أو على قضية من قضاياه.
+// الباقي: كل العقود ماعدا السرية (إلا لو هو المسؤول عنها أو اللي ضافها)، ومن غير عقود القضايا السرية اللي مش في فريقها.
+export function contractScope(access, authUser, alias = 'k') {
+  if (access?.role === 'admin') return { sql: '', binds: [] };
+  const o = authUser.office_id, u = authUser.user_id;
+  if (access?.scope === 'assigned') {
+    return {
+      sql: ` AND (${alias}.owner_user_id = ? OR ${alias}.created_by = ?
+              OR ${alias}.case_id IN (SELECT case_id FROM case_members WHERE user_id = ? AND office_id = ?))`,
+      binds: [u, u, u, o],
+    };
+  }
+  const cs = confidentialScope(access, authUser, `${alias}.case_id`);
+  return {
+    sql: ` AND (${alias}.confidential = 0 OR ${alias}.owner_user_id = ? OR ${alias}.created_by = ?)${cs.sql}`,
+    binds: [u, u, ...cs.binds],
+  };
+}
+
+// اعتماد العقد (من «مراجعة قانونية» لـ «معتمد»): مالك الحساب أو الشريك، أو دور مخصص عنده حذف القضايا
+export function canApproveContract(access) {
+  return access?.role === 'admin' || access?.role === 'partner' || (access?.role === 'custom' && can(access, 'cases.delete'));
 }
 
 /** هل المستخدم يقدر يوصل للقضية دي؟ (للمسارات اللي بتاخد case id) */

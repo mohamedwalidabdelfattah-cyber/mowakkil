@@ -20,6 +20,7 @@ import * as judgmentsRoutes       from './routes/judgments.js'; // الأحكا�
 import * as limitationsRoutes     from './routes/limitations.js'; // حاسبة التقادم
 import * as papersRoutes          from './routes/papers.js'; // التوكيلات والتنفيذ وأوراق المحضرين
 import * as outsideCounselRoutes  from './routes/outside-counsel.js'; // للشركات: المحامين الخارجيين
+import * as contractsRoutes       from './routes/contracts.js';       // للشركات: سجل العقود
 import * as holidaysRoutes        from './routes/holidays.js'; // عطلات المكتب
 import * as calendarFeedRoutes    from './routes/calendar-feed.js'; // اشتراك التقويم (ICS)
 import * as intakeRoutes          from './routes/intake.js'; // البداية في دقيقة: صورة/إكسل/تجربة
@@ -102,6 +103,7 @@ const OFFICE_ROUTES = [
   ...limitationsRoutes.routes,
   ...papersRoutes.routes,
   ...outsideCounselRoutes.routes,
+  ...contractsRoutes.routes,
   ...holidaysRoutes.routes,
   ...calendarFeedRoutes.routes,
   ...intakeRoutes.routes,

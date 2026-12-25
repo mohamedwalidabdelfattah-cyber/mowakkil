@@ -205,6 +205,7 @@ function paint(host, d) {
         <div class="home-main">
           ${myDay(d)}
           ${attention(d)}
+          ${isCompany() && canView('contracts') ? '<div id="contracts-slot"></div>' : ''}
           <div id="onb-slot"></div>
         </div>
         <div class="home-side">
@@ -218,8 +219,44 @@ function paint(host, d) {
     `;
 
   mountOnboarding(host.querySelector('#onb-slot'));
+  mountContracts(host.querySelector('#contracts-slot'));
   mountProSlider(host.querySelector('#pro-slider-slot'));
   wire(host, d);
+}
+
+// ====== حسابات الشركات: كارت العقود (مواعيد الإخطار والعقود اللي بتخلص) ======
+async function mountContracts(slot) {
+  if (!slot) return;
+  let s;
+  try { s = await apiJson('/api/contracts/summary', { silent: true, skipCache: true }); } catch { return; }
+  if (!slot.isConnected || !s) return;
+  if (!s.open && !s.notice30 && !s.expiring30) {
+    slot.innerHTML = `<div class="card home-card"><div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h3 style="margin:0;font-size:15px">📑 العقود</h3><button class="ghost btn-sm" data-ct-go="">سجّل أول عقد</button></div>
+      <div class="meta" style="margin:6px 0 0">سجّل عقود الشركة بتاريخ نهايتها ومدة الإخطار، وهننبهك قبل آخر ميعاد عشان العقد ميتجددش غصب عنك.</div></div>`;
+  } else {
+    const line = k => {
+      const n = k.notice_date && k.notice_date >= s.today ? dayDiff(s.today, k.notice_date) : null;
+      const e = k.end_date ? dayDiff(s.today, k.end_date) : null;
+      const isNotice = n !== null && n <= 30 && (e === null || n <= e);
+      return `<button class="ghost" data-ct-open="${k.id}" style="text-align:start;padding:8px 10px;display:block;width:100%">
+        ${isNotice ? '⏰' : '📅'} <b>${esc(k.title)}</b>${k.client_name ? ` · ${esc(k.client_name)}` : ''}
+        <span class="meta" style="display:block;margin:2px 0 0;color:${(isNotice ? n : e) <= 7 ? '#B42318' : '#B54708'}">${isNotice ? `آخر ميعاد للإخطار ${inDays(s.today, k.notice_date)}` : `بيخلص ${inDays(s.today, k.end_date)}`}</span></button>`;
+    };
+    slot.innerHTML = `<div class="card home-card">
+      <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <h3 style="margin:0;font-size:15px">📑 العقود</h3><button class="ghost btn-sm" data-ct-go="open">كل العقود (${count(s.open)})</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+        ${s.notice30 ? `<button class="ghost btn-sm" data-ct-go="notice" style="color:#B42318;font-weight:700">⏰ ${count(s.notice30)} إخطار خلال 30 يوم</button>` : ''}
+        ${s.expiring30 ? `<button class="ghost btn-sm" data-ct-go="expiring" style="color:#B54708;font-weight:700">📅 ${count(s.expiring30)} بيخلص خلال 30 يوم</button>` : ''}
+        ${s.review ? `<button class="ghost btn-sm" data-ct-go="review">🔍 ${count(s.review)} مستني مراجعة</button>` : ''}
+      </div>
+      ${(s.soon || []).map(line).join('')}
+    </div>`;
+  }
+  slot.querySelectorAll('[data-ct-go]').forEach(b => b.addEventListener('click', () => nav('contracts', { filter: b.dataset.ctGo })));
+  slot.querySelectorAll('[data-ct-open]').forEach(b => b.addEventListener('click', () => nav('contracts', { open: b.dataset.ctOpen })));
 }
 
 async function nav(view, opts) {

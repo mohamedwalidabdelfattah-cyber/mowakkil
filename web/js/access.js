@@ -50,7 +50,7 @@ export function canView(view) {
   if ((base === 'judgments' || base === 'limitations' || base === 'papers') && !countryInfo().appealDeadlines) return false;
   // وضع الشركة: من غير تحصيل أتعاب ولا فواتير موكل، وفيه سجل المحامين الخارجيين
   if (!orgAllowsView(view)) return false;
-  if (base === 'counsel') return isCompany() && can('cases.view');
+  if (base === 'counsel' || base === 'contracts') return isCompany() && can('cases.view');
   return can(VIEW_PERMS[view] || VIEW_PERMS[base]);
 }
 

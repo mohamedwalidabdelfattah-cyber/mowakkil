@@ -424,3 +424,7 @@ html.org-company [data-toggle-active], html.org-company [data-delete-account],
 html.org-company .referral-card { display: none !important; }
 .badge-confidential { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(185,28,28,.1); color: #b91c1c; }
 html[data-theme="dark"] .badge-confidential { background: rgba(248,113,113,.15); color: #fca5a5; }
+
+/* سجل العقود (حسابات الشركات) */
+.ct-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+.ct-chips .ct-chip { padding: 6px 12px; border-radius: 999px; font-size: 13px; }

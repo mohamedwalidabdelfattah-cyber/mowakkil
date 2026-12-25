@@ -16,11 +16,13 @@ export async function render(host) {
     list = Array.isArray(list) ? list : [];
     const canEdit = can('cases.edit');
     const totalBudget = list.reduce((s, o) => s + Number(o.total_budget || 0), 0);
+    const totalSpent = list.reduce((s, o) => s + Number(o.total_spent || 0), 0);
+    const over = o => Number(o.total_budget) > 0 && Number(o.total_spent) > Number(o.total_budget);
     host.innerHTML = `
       <div class="app-top">
         <div>
           <h2>المحامون الخارجيون</h2>
-          <div class="meta" style="margin:2px 0 0">${list.length} محامي / مكتب${totalBudget ? ` · إجمالي الميزانيات ${fmtMoney(totalBudget)} ${cur()}` : ''}</div>
+          <div class="meta" style="margin:2px 0 0">${list.length} محامي / مكتب${totalBudget ? ` · إجمالي الميزانيات ${fmtMoney(totalBudget)} ${cur()}` : ''}${totalSpent ? ` · المصروف الفعلي ${fmtMoney(totalSpent)} ${cur()}` : ''}</div>
         </div>
         ${can('cases.create') ? '<button class="btn btn-primary" data-toggle-panel="oc-panel">➕ محامي خارجي</button>' : ''}
       </div>
@@ -41,7 +43,7 @@ export async function render(host) {
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0">
           <input type="checkbox" id="oc-inactive" ${showInactive ? 'checked' : ''} style="width:18px;height:18px"> عرض الموقوفين
         </label>
-        <div class="meta" style="margin-top:6px;line-height:1.7">اربط القضية بالمحامي الخارجي من «تعديل بيانات القضية»، وحط ميزانيته — والإجمالي بيظهر هنا.</div>
+        <div class="meta" style="margin-top:6px;line-height:1.7">اربط القضية بالمحامي الخارجي من «تعديل بيانات القضية»، وحط ميزانيته. المصروف الفعلي = المصاريف المتسجلة على قضاياه (من ملف القضية ← المصاريف القانونية).</div>
       </div>
       <div id="oc-list">
         ${list.length ? list.map(o => `
@@ -51,7 +53,7 @@ export async function render(host) {
               <span class="badge">${Number(o.open_cases || 0)} قضية شغالة</span>
             </div>
             <div class="meta">${[o.specialty, o.contact_name, o.phone, o.email].filter(Boolean).map(esc).join(' · ') || '—'}</div>
-            ${Number(o.total_budget) ? `<div class="meta">💰 الميزانيات: ${fmtMoney(o.total_budget)} ${cur()}</div>` : ''}
+            ${Number(o.total_budget) || Number(o.total_spent) ? `<div class="meta">💼 الميزانية: ${Number(o.total_budget) ? fmtMoney(o.total_budget) + ' ' + cur() : '—'} · 💸 المصروف: ${fmtMoney(o.total_spent || 0)} ${cur()}${over(o) ? ` · <b style="color:#B42318">⚠️ فوق الميزانية بـ ${fmtMoney(Number(o.total_spent) - Number(o.total_budget))}</b>` : ''}</div>` : ''}
             ${canEdit ? `<div class="acts">
               <button class="ghost" data-oc-edit="${o.id}">✏️ تعديل</button>
               ${o.active ? `<button class="ghost" data-oc-stop="${o.id}" style="color:var(--danger)">⏸ إيقاف</button>` : `<button class="ghost" data-oc-on="${o.id}">▶️ تشغيل</button>`}

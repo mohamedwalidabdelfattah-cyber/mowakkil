@@ -20,11 +20,18 @@ async function list({ env, officeId, url, access, authUser }) {
   const { results } = await env.DB.prepare(
     `SELECT o.id, o.name, o.contact_name, o.phone, o.email, o.specialty, o.notes, o.active, o.created_at,
             (SELECT COUNT(*) FROM cases c WHERE c.office_id = o.office_id AND c.outside_counsel_id = o.id AND c.deleted_at IS NULL AND c.status != 'مؤرشفة'${sc.sql}) AS open_cases,
-            (SELECT COALESCE(SUM(c.outside_budget), 0) FROM cases c WHERE c.office_id = o.office_id AND c.outside_counsel_id = o.id AND c.deleted_at IS NULL${sc.sql}) AS total_budget
+            (SELECT COALESCE(SUM(c.outside_budget), 0) FROM cases c WHERE c.office_id = o.office_id AND c.outside_counsel_id = o.id AND c.deleted_at IS NULL${sc.sql}) AS total_budget,
+            -- المصروف الفعلي على قضاياه: مصروفات عامة على القضية + مصاريف الجلسات + مصاريف المهام
+            (SELECT COALESCE(SUM(e.total_amount), 0) FROM expenses e JOIN cases c ON c.id = e.case_id
+              WHERE e.office_id = o.office_id AND c.office_id = o.office_id AND c.outside_counsel_id = o.id AND c.deleted_at IS NULL${sc.sql})
+            + (SELECT COALESCE(SUM(se.amount), 0) FROM session_expenses se JOIN sessions s ON s.id = se.session_id JOIN cases c ON c.id = s.case_id
+              WHERE c.office_id = o.office_id AND c.outside_counsel_id = o.id AND c.deleted_at IS NULL${sc.sql})
+            + (SELECT COALESCE(SUM(te.amount), 0) FROM task_expenses te JOIN tasks t ON t.id = te.task_id JOIN cases c ON c.id = t.case_id
+              WHERE te.office_id = o.office_id AND c.office_id = o.office_id AND c.outside_counsel_id = o.id AND c.deleted_at IS NULL${sc.sql}) AS total_spent
        FROM outside_counsel o
       WHERE o.office_id = ?${all ? '' : ' AND o.active = 1'}
       ORDER BY o.active DESC, o.name`
-  ).bind(...sc.binds, ...sc.binds, officeId).all();
+  ).bind(...sc.binds, ...sc.binds, ...sc.binds, ...sc.binds, ...sc.binds, officeId).all();
   return ok(env, results || []);
 }
 

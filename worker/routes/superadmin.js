@@ -667,6 +667,9 @@ async function deleteOffice({ env, params, superAdmin, request }) {
     await env.DB.prepare(`DELETE FROM clients WHERE office_id = ?`).bind(id).run();
     await env.DB.prepare(`DELETE FROM lawyers WHERE office_id = ?`).bind(id).run();
     await env.DB.prepare(`DELETE FROM outside_counsel WHERE office_id = ?`).bind(id).run();
+    for (const tb of ['contract_events', 'contract_versions', 'contracts']) {
+      await env.DB.prepare(`DELETE FROM ${tb} WHERE office_id = ?`).bind(id).run().catch(() => {});
+    }
     await env.DB.prepare(`DELETE FROM client_users WHERE office_id = ?`).bind(id).run();
     await env.DB.prepare(`DELETE FROM users WHERE office_id = ?`).bind(id).run();
     await env.DB.prepare(`DELETE FROM office_settings WHERE office_id = ?`).bind(id).run();

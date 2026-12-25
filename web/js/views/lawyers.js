@@ -4,6 +4,7 @@ import { esc, empty, waLink, toast, fmtMoney, skeleton, bindPanels, curName } fr
 import { countryInfo } from '../country.js';
 import { openModal } from '../modal.js';
 import { setLawyers } from '../state.js';
+import { isCompany } from '../org.js';
 
 // حالة الفلاتر
 let currentFilters = {
@@ -32,7 +33,7 @@ export async function render(host) {
     host.innerHTML = `
       <div class="app-top">
         <div>
-          <h2>المحامين</h2>
+          <h2>${isCompany() ? 'فريق الإدارة القانونية' : 'المحامين'}</h2>
           <div class="meta" style="margin:2px 0 0">${list.length} محامٍ</div>
         </div>
         <button class="btn btn-primary" data-toggle-panel="lawyer-panel">➕ محامٍ جديد</button>

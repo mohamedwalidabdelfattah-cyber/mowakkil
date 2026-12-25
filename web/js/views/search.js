@@ -634,6 +634,24 @@ export async function render(host) {
     }
   });
 
+  // جاي من زرار «حلل العقد» في سجل العقود (حسابات الشركات): نفتح «تحليل ذكي» على نوع «عقد» ونربط القضية لو فيه
+  try {
+    const raw = sessionStorage.getItem('mowakkil_analyze_contract');
+    if (raw) {
+      sessionStorage.removeItem('mowakkil_analyze_contract');
+      const pre = JSON.parse(raw) || {};
+      host.querySelector('[data-tab="analyze"]')?.click();
+      host.querySelector('.analyze-type-btn[data-type="contract"]')?.click();
+      const caseSel = host.querySelector('#analyze-case');
+      if (pre.case_id && caseSel) {
+        const pick = () => { if (caseSel.querySelector(`option[value="${Number(pre.case_id)}"]`)) caseSel.value = String(Number(pre.case_id)); };
+        pick(); setTimeout(pick, 1500);
+      }
+      const ta = host.querySelector('#analyze-text');
+      if (ta) { ta.placeholder = `ارفع ملف «${String(pre.title || 'العقد').slice(0, 80)}» أو الصق نصه هنا`; ta.focus(); }
+    }
+  } catch {}
+
   async function loadAnalyses() {
     const list = host.querySelector('#analyses-list');
     if (!list) return;

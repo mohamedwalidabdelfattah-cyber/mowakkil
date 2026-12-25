@@ -7,6 +7,7 @@ import { getLimits, getUsage } from '../middleware/feature-gate.js';
 import { appealType, REMINDER_DAYS } from '../../web/js/appeal-deadlines.js';
 import { limitationType, LIMITATION_REMINDER_DAYS } from '../../web/js/limitation.js';
 import { POA_REMINDER_DAYS, labelOf, POA_TYPES } from '../../web/js/papers.js';
+import { CONTRACT_REMINDER_DAYS, NOTICE_REMINDER_DAYS, addMonthsISO, noticeDate } from '../../web/js/contracts.js';
 
 // ============================================================
 // مساعدات التاريخ (توقيت القاهرة)
@@ -449,9 +450,92 @@ export async function checkPoaExpiry(env) {
   }
 }
 
+// ============================================================
+// العقود (حسابات الشركات بس — الجدول فاضي لأي مكتب):
+// 1) العقد الساري اللي تاريخ نهايته عدّى: بيتجدد لوحده لو «تجديد تلقائي»، وإلا بيبقى «انتهى»
+// 2) تنبيه قبل النهاية (90/60/30/7/يومها) وقبل آخر ميعاد للإخطار بعدم التجديد (30/14/7/1/يومه)
+// كله بيقرا بفهارس end_date و notice_date
+// ============================================================
+export async function checkContracts(env) {
+  let made = 0;
+  try {
+    const today = cairoDay();
+    const { results: past } = await env.DB.prepare(
+      `SELECT id, office_id, title, end_date, auto_renew, renewal_months, notice_days FROM contracts
+        WHERE end_date < ? AND status = 'active' AND deleted_at IS NULL LIMIT 200`
+    ).bind(today).all();
+    for (const k of (past || [])) {
+      if (k.auto_renew) {
+        const months = Number(k.renewal_months) > 0 ? Number(k.renewal_months) : 12;
+        let end = k.end_date;
+        for (let i = 0; i < 50 && end < today; i++) end = addMonthsISO(end, months);
+        const nd = noticeDate(end, k.notice_days, 1);
+        const r = await env.DB.prepare(
+          `UPDATE contracts SET end_date = ?, notice_date = ?, updated_at = datetime('now') WHERE id = ? AND status = 'active' AND end_date = ?`
+        ).bind(end, nd, k.id, k.end_date).run();
+        if (!r.meta.changes) continue;
+        await env.DB.prepare(
+          `INSERT INTO contract_events (office_id, contract_id, action, from_status, to_status, note) VALUES (?,?,?,?,?,?)`
+        ).bind(k.office_id, k.id, 'auto_renew', 'active', 'active', `اتجدد تلقائي — النهاية الجديدة ${end}`).run();
+        if (await createNotification(env, {
+          officeId: k.office_id, type: 'contract_renewed',
+          title: `🔁 العقد اتجدد تلقائي — ${k.title}`,
+          body: `فات ميعاد الإخطار بعدم التجديد، فالعقد اتجدد ${months} شهر.\nالنهاية الجديدة: ${end}`,
+          link: '#contracts', icon: '🔁', priority: 'high', referenceType: 'contract', referenceId: k.id, dueAt: end,
+        })) made++;
+      } else {
+        const r = await env.DB.prepare(
+          `UPDATE contracts SET status = 'expired', updated_at = datetime('now') WHERE id = ? AND status = 'active'`
+        ).bind(k.id).run();
+        if (!r.meta.changes) continue;
+        await env.DB.prepare(
+          `INSERT INTO contract_events (office_id, contract_id, action, from_status, to_status, note) VALUES (?,?,?,?,?,?)`
+        ).bind(k.office_id, k.id, 'auto_expire', 'active', 'expired', `انتهى في ${k.end_date}`).run();
+      }
+    }
+
+    const notSentToday = type => `AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.reference_type = 'contract'
+          AND n.reference_id = k.id AND n.type = '${type}' AND date(n.created_at) = date('now'))`;
+    const { results: ending } = await env.DB.prepare(
+      `SELECT k.id, k.office_id, k.title, k.end_date, k.auto_renew, cl.name AS client_name FROM contracts k
+         LEFT JOIN clients cl ON cl.id = k.client_id AND cl.office_id = k.office_id
+        WHERE k.end_date IN (?, ?, ?, ?, ?) AND k.status IN ('signed','active') AND k.deleted_at IS NULL
+          ${notSentToday('contract_expiry')}`
+    ).bind(...CONTRACT_REMINDER_DAYS.map(n => addDays(today, n))).all();
+    for (const k of (ending || [])) {
+      const left = daysBetween(today, k.end_date);
+      if (await createNotification(env, {
+        officeId: k.office_id, type: 'contract_expiry',
+        title: `📑 ${left === 0 ? 'العقد بيخلص النهارده' : `العقد بيخلص ${whenLabel(left)}`} — ${k.title}`,
+        body: `${k.client_name ? k.client_name + ' · ' : ''}بينتهي: ${k.end_date}${k.auto_renew ? ' (بيتجدد تلقائي)' : ''}\nقرر: تجديد، إعادة تفاوض، ولا إنهاء.`,
+        link: '#contracts', icon: '📑', priority: left <= 7 ? 'high' : 'normal', referenceType: 'contract', referenceId: k.id, dueAt: k.end_date,
+      })) made++;
+    }
+
+    const { results: notice } = await env.DB.prepare(
+      `SELECT k.id, k.office_id, k.title, k.end_date, k.notice_date, cl.name AS client_name FROM contracts k
+         LEFT JOIN clients cl ON cl.id = k.client_id AND cl.office_id = k.office_id
+        WHERE k.notice_date IN (?, ?, ?, ?, ?) AND k.auto_renew = 1 AND k.status IN ('signed','active') AND k.deleted_at IS NULL
+          ${notSentToday('contract_notice')}`
+    ).bind(...NOTICE_REMINDER_DAYS.map(n => addDays(today, n))).all();
+    for (const k of (notice || [])) {
+      const left = daysBetween(today, k.notice_date);
+      if (await createNotification(env, {
+        officeId: k.office_id, type: 'contract_notice',
+        title: `⏰ ${left === 0 ? 'النهارده آخر يوم للإخطار بعدم التجديد' : `آخر ميعاد للإخطار بعدم التجديد ${whenLabel(left)}`} — ${k.title}`,
+        body: `${k.client_name ? k.client_name + ' · ' : ''}لو مبعتّوش إخطار لحد ${k.notice_date} العقد هيتجدد لوحده (النهاية الحالية ${k.end_date}).`,
+        link: '#contracts', icon: '⏰', priority: left <= 1 ? 'urgent' : 'high', referenceType: 'contract', referenceId: k.id, dueAt: k.notice_date,
+      })) made++;
+    }
+  } catch (e) {
+    console.error('checkContracts failed:', e.message);
+  }
+  return made;
+}
+
 export async function runNotificationJobs(env) {
   console.log('=== Running notification jobs ===');
-  const [sessions, tasks, fees, limits, events, appeals, prescriptions, poas] = await Promise.all([
+  const [sessions, tasks, fees, limits, events, appeals, prescriptions, poas, contracts] = await Promise.all([
     checkUpcomingSessions(env),
     checkDueTasks(env),
     checkOverdueFees(env),
@@ -460,7 +544,8 @@ export async function runNotificationJobs(env) {
     checkAppealDeadlines(env),
     checkLimitationDeadlines(env),
     checkPoaExpiry(env),
+    checkContracts(env),
   ]);
-  console.log(`✅ Created notifications: sessions=${sessions}, tasks=${tasks}, fees=${fees}, limits=${limits}, events=${events}, appeals=${appeals}, prescriptions=${prescriptions}, poas=${poas}`);
-  return { sessions, tasks, fees, limits, events, appeals, prescriptions, poas };
+  console.log(`✅ Created notifications: sessions=${sessions}, tasks=${tasks}, fees=${fees}, limits=${limits}, events=${events}, appeals=${appeals}, prescriptions=${prescriptions}, poas=${poas}, contracts=${contracts}`);
+  return { sessions, tasks, fees, limits, events, appeals, prescriptions, poas, contracts };
 }
