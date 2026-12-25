@@ -1118,3 +1118,4 @@ CREATE TABLE IF NOT EXISTS referrals (
 CREATE INDEX IF NOT EXISTS idx_referrals_referrer ON referrals(referrer_office_id, status);
 
 CREATE INDEX IF NOT EXISTS idx_sessions_case_date ON sessions(case_id, session_date);
+ALTER TABLE sessions ADD COLUMN internal_note TEXT;

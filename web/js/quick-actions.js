@@ -148,12 +148,13 @@ export async function addSession({ caseId = null, cases = [] }, onDone) {
         options: [{ value: '', label: '— اختار القضية —' }, ...live.map(c => ({ value: String(c.id), label: esc(c.case_number || 'قضية #' + c.id) }))] }]),
       { name: 'session_date', label: 'تاريخ الجلسة', type: 'date', required: true },
       { name: 'session_time', label: 'الساعة (الرول — اختياري)', type: 'time' },
-      { name: 'notes', label: 'ملاحظة (اختياري)', type: 'textarea' },
+      { name: 'notes', label: 'ملاحظة / قرار — بتظهر للموكل في البوابة (اختياري)', type: 'textarea' },
+      { name: 'internal_note', label: '🔒 ملاحظة داخلية — للمكتب بس، مبتظهرش للموكل (اختياري)', type: 'textarea' },
     ],
     onSubmit: async (d) => {
       const cid = caseId || Number(d.case_id);
       if (!cid) throw new Error('اختار القضية');
-      await apiJson('/api/sessions', { method: 'POST', body: JSON.stringify({ case_id: cid, session_date: d.session_date, session_time: d.session_time || null, notes: d.notes || null }) });
+      await apiJson('/api/sessions', { method: 'POST', body: JSON.stringify({ case_id: cid, session_date: d.session_date, session_time: d.session_time || null, notes: d.notes || null, internal_note: d.internal_note || null }) });
     },
   });
   if (saved) { toast('✅ اتسجلت الجلسة', 'ok'); await onDone?.(); }

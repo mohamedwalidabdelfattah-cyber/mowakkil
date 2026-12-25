@@ -52,7 +52,7 @@ async function listEvents({ env, officeId, url, access, authUser }) {
   if (!type || type === 'session') {
     promises.push(
       env.DB.prepare(
-        `SELECT s.id, s.session_date as date, s.session_time as time, s.notes,
+        `SELECT s.id, s.session_date as date, s.session_time as time, s.notes, s.internal_note,
                 c.id as case_id, c.case_number, c.court, c.degree,
                 cl.name as client_name, cl.phone as client_phone
          FROM sessions s

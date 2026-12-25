@@ -86,6 +86,7 @@ function row(s, past, canDecide) {
         ${s.lawyers ? `<br>👨‍⚖️ ${esc(s.lawyers)}` : ''}
         ${s.last_decision ? `<br>📝 آخر قرار: ${esc(s.last_decision)}` : ''}
         ${decided && s.notes ? `<br>✅ ${esc(s.notes)}` : ''}
+        ${s.internal_note ? `<br><span title="مبتظهرش للموكل">🔒 ${esc(s.internal_note)}</span>` : ''}
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
         <button class="ghost" data-open-case="${s.case_id}" style="padding:4px 10px">👁 القضية</button>
@@ -108,6 +109,9 @@ function openDecision(host, s) {
     </div>
     <label>تفاصيل القرار (اختياري)</label>
     <textarea id="d-notes" rows="2" placeholder="مثلاً: للإعلان / لتقديم مستندات / للمرافعة"></textarea>
+    <div class="meta" style="margin-top:2px">القرار وتفاصيله بيظهروا للموكل في البوابة.</div>
+    <label style="margin-top:8px">🔒 ملاحظة داخلية — للمكتب بس، مبتظهرش للموكل (اختياري)</label>
+    <textarea id="d-internal" rows="2">${esc(s.internal_note || '')}</textarea>
     <div class="meta" id="d-hint" style="margin-top:6px"></div>
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-primary" id="d-save">💾 حفظ القرار</button><button class="ghost" id="d-cancel">إلغاء</button></div>`;
   let type = s.decision_type || 'postponed';
@@ -129,7 +133,7 @@ function openDecision(host, s) {
     btn.disabled = true;
     try {
       const r = await apiJson(`/api/sessions/${s.id}/decision`, { method: 'POST', body: JSON.stringify({
-        type, notes: box.querySelector('#d-notes').value,
+        type, notes: box.querySelector('#d-notes').value, internal_note: box.querySelector('#d-internal').value,
         next_date: decisionType(type).needsNext ? box.querySelector('#d-next').value : null,
         next_time: decisionType(type).needsNext ? box.querySelector('#d-time').value || null : null,
       }) });

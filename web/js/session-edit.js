@@ -27,23 +27,28 @@ export function bindSessionActions(root, sessions, onDone) {
 }
 
 export async function editSession(s, onDone) {
+  // الملاحظة الداخلية بتظهر بس لو الشاشة جايبة قيمتها (عشان التعديل ميمسحهاش بالغلط)
+  const hasInternal = 'internal_note' in s;
   const saved = await openModal({
     title: '✏️ تعديل الجلسة',
     submitText: 'حفظ التعديل',
     fields: [
       { name: 'session_date', label: 'تاريخ الجلسة', type: 'date', required: true },
       { name: 'session_time', label: 'الساعة (الرول)', type: 'time' },
-      { name: 'notes', label: 'ملاحظات / قرار الجلسة', type: 'textarea' },
+      { name: 'notes', label: 'ملاحظة / قرار — بتظهر للموكل في البوابة (اختياري)', type: 'textarea' },
+      ...(hasInternal ? [{ name: 'internal_note', label: '🔒 ملاحظة داخلية — للمكتب بس، مبتظهرش للموكل (اختياري)', type: 'textarea' }] : []),
     ],
     initialData: {
       session_date: String(s.session_date || s.date || '').slice(0, 10),
       session_time: s.session_time || s.time || '',
       notes: s.notes || '',
+      internal_note: s.internal_note || '',
     },
     onSubmit: async (d) => {
       await apiJson(`/api/sessions/${s.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ session_date: d.session_date, session_time: d.session_time || null, notes: d.notes || null }),
+        body: JSON.stringify({ session_date: d.session_date, session_time: d.session_time || null, notes: d.notes || null,
+          ...(hasInternal ? { internal_note: d.internal_note || null } : {}) }),
       });
     },
   });

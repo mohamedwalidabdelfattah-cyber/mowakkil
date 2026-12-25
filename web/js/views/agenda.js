@@ -540,7 +540,8 @@ function showEventDetails(event) {
       }
       if (a === 'edit' && cat === 'session') {
         close();
-        return editSession({ id: realId, session_date: date, session_time: time || r.time || '', notes: r.notes || '' }, refresh);
+        return editSession({ id: realId, session_date: date, session_time: time || r.time || '', notes: r.notes || '',
+          ...('internal_note' in r ? { internal_note: r.internal_note || '' } : {}) }, refresh);
       }
       if (a === 'edit') {
         close();
@@ -681,7 +682,8 @@ async function openEventForm(init = {}) {
         ${refs.lawyers.length ? `<label class="ag-field"><span>المسؤول</span><select name="lawyer_id" class="input"><option value="">— —</option>${refs.lawyers.map(l => `<option value="${l.id}" ${String(l.id) === String(values.lawyer_id) ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>` : ''}
       ` : ''}
 
-      ${kind !== 'task' ? `<label class="ag-field ag-wide"><span>ملاحظات</span><textarea name="notes" class="input" rows="2" maxlength="3000">${esc(values.notes || '')}</textarea></label>` : ''}
+      ${kind !== 'task' ? `<label class="ag-field ag-wide"><span>${kind === 'session' ? 'ملاحظة — بتظهر للموكل في البوابة' : 'ملاحظات'}</span><textarea name="notes" class="input" rows="2" maxlength="3000">${esc(values.notes || '')}</textarea></label>` : ''}
+      ${kind === 'session' ? `<label class="ag-field ag-wide"><span>🔒 ملاحظة داخلية — للمكتب بس</span><textarea name="internal_note" class="input" rows="2" maxlength="2000">${esc(values.internal_note || '')}</textarea></label>` : ''}
     `;
     form.querySelector('[name="all_day"]')?.addEventListener('change', () => {
       Object.assign(values, collect());
@@ -717,7 +719,7 @@ async function openEventForm(init = {}) {
     if (kind === 'session') {
       if (!v.case_id) return bad('اختار القضية');
       path = '/api/sessions';
-      body = { case_id: Number(v.case_id), session_date: v.date, session_time: v.start_time || null, notes: v.notes || null };
+      body = { case_id: Number(v.case_id), session_date: v.date, session_time: v.start_time || null, notes: v.notes || null, internal_note: v.internal_note || null };
     } else if (kind === 'task') {
       if (!String(v.title || '').trim()) return bad('اكتب العنوان');
       path = '/api/tasks';

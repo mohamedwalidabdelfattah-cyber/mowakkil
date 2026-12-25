@@ -21,13 +21,19 @@ export const routes = [
 // الجلسة بتاعة المكتب ده؟ (ومتاحة للمستخدم لو صلاحيته "القضايا المكلّف بيها بس")
 async function ownSession(env, officeId, access, authUser, id) {
   const s = await env.DB.prepare(
-    `SELECT s.id, s.case_id, s.session_date, s.session_time, s.notes, c.case_number
+    `SELECT s.id, s.case_id, s.session_date, s.session_time, s.notes, s.internal_note, c.case_number
        FROM sessions s JOIN cases c ON c.id = s.case_id
       WHERE s.id = ? AND c.office_id = ? AND c.deleted_at IS NULL`
   ).bind(id, officeId).first();
   if (!s) return null;
   if (!(await canAccessCase(env, access, authUser, s.case_id))) return null;
   return s;
+}
+
+/** الملاحظة الداخلية: نص لحد 2000 حرف، والفاضي = null */
+function cleanInternal(v) {
+  const t = v == null ? '' : String(v).trim().slice(0, 2000);
+  return t || null;
 }
 
 // الرول: جلسات يوم (الافتراضي بكرة بتوقيت المكتب) بالمحكمة والساعة والموكل والخصم والمحامين وآخر قرار
@@ -37,7 +43,7 @@ async function roll({ env, officeId, url, access, authUser }) {
   const date = isRealDate(url.searchParams.get('date')) ? url.searchParams.get('date') : d.toISOString().slice(0, 10);
   const sc = caseScope(access, authUser, 'c.id');
   const { results } = await env.DB.prepare(
-    `SELECT s.id, s.case_id, s.session_date, s.session_time, s.notes, s.decision_type,
+    `SELECT s.id, s.case_id, s.session_date, s.session_time, s.notes, s.internal_note, s.decision_type,
             c.case_number, c.court, c.opponent_name, c.degree, cl.name AS client_name,
             (SELECT GROUP_CONCAT(u.full_name, '، ') FROM case_members m JOIN users u ON u.id = m.user_id WHERE m.case_id = c.id) AS lawyers,
             (SELECT p.notes FROM sessions p WHERE p.case_id = s.case_id AND p.session_date < s.session_date AND p.notes IS NOT NULL AND p.notes != ''
@@ -62,7 +68,9 @@ async function decide({ request, env, authUser, officeId, access, params }) {
   const d = checkDecision(b, s.session_date);
   if (!d.ok) return fail(env, d.error, 400);
   const note = decisionNote(d);
-  await env.DB.prepare(`UPDATE sessions SET notes = ?, decision_type = ?, decided_at = datetime('now') WHERE id = ?`).bind(note, d.type, id).run();
+  // ملاحظة داخلية مع القرار (اختيارية): لو اتبعتت بتتحفظ، ولو مش مبعوتة القديمة زي ما هي
+  const internal = b.internal_note !== undefined ? cleanInternal(b.internal_note) : s.internal_note ?? null;
+  await env.DB.prepare(`UPDATE sessions SET notes = ?, internal_note = ?, decision_type = ?, decided_at = datetime('now') WHERE id = ?`).bind(note, internal, d.type, id).run();
   let nextId = null, warnings = [];
   if (d.next_date) {
     const dup = await env.DB.prepare('SELECT id FROM sessions WHERE case_id = ? AND session_date = ?').bind(s.case_id, d.next_date).first();
@@ -101,9 +109,11 @@ async function updateSession({ request, env, authUser, officeId, access, params 
   if (b.notes !== undefined) {
     notes = b.notes == null ? null : String(b.notes).slice(0, 2000);
   }
+  // الملاحظة الداخلية بتتغير بس لو اتبعتت (الشاشات القديمة اللي مبتبعتهاش مبتمسحهاش)
+  const internal = b.internal_note !== undefined ? cleanInternal(b.internal_note) : s.internal_note ?? null;
 
-  await env.DB.prepare(`UPDATE sessions SET session_date = ?, session_time = ?, notes = ? WHERE id = ?`)
-    .bind(date, time, notes, id).run();
+  await env.DB.prepare(`UPDATE sessions SET session_date = ?, session_time = ?, notes = ?, internal_note = ? WHERE id = ?`)
+    .bind(date, time, notes, internal, id).run();
   await audit(env, {
     office_id: officeId, user_id: authUser.user_id, action: 'update', entity: 'session', entity_id: id, request,
     metadata: { from: { date: s.session_date, time: s.session_time }, to: { date, time } },
@@ -113,7 +123,7 @@ async function updateSession({ request, env, authUser, officeId, access, params 
     try { warnings = await sessionWarnings(env, officeId, { caseId: s.case_id, date, time, excludeId: id }); }
     catch (e) { console.warn('session warnings failed:', e.message); }
   }
-  return ok(env, { id, session_date: date, session_time: time, notes, ...(warnings.length ? { warnings } : {}) });
+  return ok(env, { id, session_date: date, session_time: time, notes, internal_note: internal, ...(warnings.length ? { warnings } : {}) });
 }
 
 // حذف جلسة — لو عليها مصاريف متسجلة (ليها قيود في الحسابات) لازم تتمسح الأول
@@ -147,8 +157,8 @@ async function createSession({ request, env, authUser, officeId, access }) {
   if (b.session_time && !isTime(b.session_time)) return fail(env, 'وقت الجلسة غلط — اكتبه بالشكل 10:30', 400);
   const time = b.session_time || null;
   const r = await env.DB.prepare(
-    `INSERT INTO sessions (case_id, session_date, notes, session_time) VALUES (?,?,?,?)`
-  ).bind(b.case_id, b.session_date, b.notes ?? null, time).run();
+    `INSERT INTO sessions (case_id, session_date, notes, session_time, internal_note) VALUES (?,?,?,?,?)`
+  ).bind(b.case_id, b.session_date, b.notes ?? null, time, cleanInternal(b.internal_note)).run();
 
   await audit(env, {
     office_id: officeId, user_id: authUser.user_id,

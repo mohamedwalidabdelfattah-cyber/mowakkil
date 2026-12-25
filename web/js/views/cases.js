@@ -129,7 +129,7 @@ export async function render(host, opts = {}) {
           <div><label>تاريخ الجلسة</label><input id="sx-date" type="date"></div>
           <div><label>الساعة (الرول — اختياري)</label><input id="sx-time" type="time"></div>
         </div>
-        <input id="sx-note" placeholder="ملاحظة (اختياري)">
+        <input id="sx-note" placeholder="ملاحظة — بتظهر للموكل (اختياري)">
         <button class="primary" style="margin-top:10px" id="add-session">حفظ الجلسة</button>
       </div>
 
@@ -791,6 +791,7 @@ export async function showCaseDetail(id, initialTab = 'overview') {
                   </span>
                 </div>
                 ${s.notes ? `<div class="meta">📝 ${esc(s.notes)}</div>` : ''}
+                ${s.internal_note ? `<div class="meta" title="مبتظهرش للموكل">🔒 داخلي: ${esc(s.internal_note)}</div>` : ''}
                 ${s.session_time ? `<div class="meta">🕘 ${esc(s.session_time)}</div>` : ''}
                 ${c.client_id && String(s.session_date).slice(0, 10) >= todayStr
                   ? `<button class="btn btn-ghost btn-sm wa-ghost" data-wa="session" data-wa-id="${s.id}" style="margin-top:6px">💬 تذكير الموكل</button>` : ''}
@@ -809,10 +810,11 @@ export async function showCaseDetail(id, initialTab = 'overview') {
               fields: [
                 { name: 'session_date', label: 'تاريخ الجلسة', type: 'date', required: true },
                 { name: 'session_time', label: 'الساعة (الرول — اختياري)', type: 'time' },
-                { name: 'notes', label: 'ملاحظة (اختياري)', type: 'textarea' },
+                { name: 'notes', label: 'ملاحظة / قرار — بتظهر للموكل في البوابة (اختياري)', type: 'textarea' },
+                { name: 'internal_note', label: '🔒 ملاحظة داخلية — للمكتب بس، مبتظهرش للموكل (اختياري)', type: 'textarea' },
               ],
               onSubmit: async (d) => {
-                await apiJson('/api/sessions', { method: 'POST', body: JSON.stringify({ case_id: id, session_date: d.session_date, session_time: d.session_time || null, notes: d.notes || null }) });
+                await apiJson('/api/sessions', { method: 'POST', body: JSON.stringify({ case_id: id, session_date: d.session_date, session_time: d.session_time || null, notes: d.notes || null, internal_note: d.internal_note || null }) });
               },
             });
             if (saved) { toast('✅ اتسجلت الجلسة', 'ok'); reloadCases?.(); showCaseDetail(id, 'sessions'); }
