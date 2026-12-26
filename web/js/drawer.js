@@ -34,6 +34,7 @@ const MENU = [
   { group: G_WORK, id: 'lawyers', icon: ICONS.gavel, label: 'المحامون' },
   { group: G_WORK, id: 'contracts', icon: ICONS.file, label: 'العقود' }, // للشركات بس (access.js)
   { group: G_WORK, id: 'requests', icon: ICONS.inbox, label: 'طلبات الإدارات' }, // للشركات بس (access.js)
+  { group: G_WORK, id: 'realestate', icon: ICONS.building, label: 'المشروعات والوحدات' }, // شركات العقارات بس (access.js)
   { group: G_WORK, id: 'counsel', icon: ICONS.briefcase, label: 'المحامون الخارجيون' }, // للشركات بس (access.js)
   { group: G_WORK, id: 'lreport', icon: ICONS.chart || ICONS.briefcase, label: 'تقرير الإدارة القانونية' }, // للشركات بس (access.js)
   { group: G_WORK, id: 'templates', icon: ICONS.clipboard, label: 'الصيغ' },

@@ -54,6 +54,8 @@ export function canView(view) {
   // تقرير الإدارة القانونية: مدير الإدارة والشريك، أو اللي عنده التقارير والقضايا كلها
   if (base === 'lreport') return isCompany() && (state?.role === 'admin' || state?.role === 'partner'
     || (state?.scope !== 'assigned' && can('cases.view') && can('reports.view')));
+  // حزمة العقارات: شركات العقارات بس، ولمدير الإدارة واللي شايفين كل القضايا
+  if (base === 'realestate') return isCompany() && state?.org_sector === 'real_estate' && can('cases.view') && (state?.role === 'admin' || state?.scope !== 'assigned');
   return can(VIEW_PERMS[view] || VIEW_PERMS[base]);
 }
 

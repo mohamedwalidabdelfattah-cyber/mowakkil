@@ -54,6 +54,7 @@ async function me({ env, access, authUser, officeId }) {
     plan: access.plan,
     downgraded: access.downgraded,
     org_type: access.orgType || 'firm',
+    ...(access.orgType === 'company' ? { org_sector: access.orgSector || null } : {}),
   });
 }
 

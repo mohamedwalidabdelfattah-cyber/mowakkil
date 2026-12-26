@@ -559,9 +559,42 @@ export async function checkLegalRequests(env) {
   return made;
 }
 
+// حزمة العقارات: ملخص يومي واحد لكل شركة (مش إشعار لكل شيك): مستحق النهارده + متأخر مش متعلّم + مرتد من غير قضية
+export async function checkRealEstate(env) {
+  let made = 0;
+  try {
+    const today = cairoDay();
+    const { results } = await env.DB.prepare(
+      `SELECT x.office_id,
+              SUM(CASE WHEN x.status = 'pending' AND x.due_date = ? THEN 1 ELSE 0 END) AS due_today,
+              SUM(CASE WHEN x.status = 'pending' AND x.due_date = ? THEN x.amount ELSE 0 END) AS due_amount,
+              SUM(CASE WHEN x.status = 'pending' AND x.due_date < ? THEN 1 ELSE 0 END) AS overdue,
+              SUM(CASE WHEN x.status = 'bounced' AND x.case_id IS NULL THEN 1 ELSE 0 END) AS bounced
+         FROM re_payments x JOIN office_settings s ON s.office_id = x.office_id AND s.org_type = 'company'
+        WHERE x.deleted_at IS NULL AND ((x.status = 'pending' AND x.due_date <= ?) OR (x.status = 'bounced' AND x.case_id IS NULL))
+          AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.office_id = x.office_id AND n.type = 're_payments_due' AND date(n.created_at) = date('now'))
+        GROUP BY x.office_id LIMIT 500`
+    ).bind(today, today, today, today).all();
+    for (const r of results || []) {
+      const parts = [];
+      if (r.due_today) parts.push(`${r.due_today} مستحق النهارده (${Math.round(r.due_amount).toLocaleString('en-US')})`);
+      if (r.overdue) parts.push(`${r.overdue} متأخر لسه متعلّمش اتحصّل ولا ارتد`);
+      if (r.bounced) parts.push(`${r.bounced} شيك مرتد من غير قضية`);
+      if (!parts.length) continue;
+      if (await createNotification(env, {
+        officeId: r.office_id, userId: null, type: 're_payments_due',
+        title: r.due_today ? `🏢 ${r.due_today} شيك/قسط مستحق النهارده` : '🏢 متابعة الشيكات والأقساط',
+        body: parts.join(' · '), link: '#realestate', icon: '🏢', priority: r.bounced || r.overdue ? 'high' : 'normal',
+        referenceType: 're_daily', referenceId: r.office_id,
+      })) made++;
+    }
+  } catch (e) { console.error('checkRealEstate failed:', e.message); }
+  return made;
+}
+
 export async function runNotificationJobs(env) {
   console.log('=== Running notification jobs ===');
-  const [sessions, tasks, fees, limits, events, appeals, prescriptions, poas, contracts, requests] = await Promise.all([
+  const [sessions, tasks, fees, limits, events, appeals, prescriptions, poas, contracts, requests, realestate] = await Promise.all([
     checkUpcomingSessions(env),
     checkDueTasks(env),
     checkOverdueFees(env),
@@ -572,7 +605,8 @@ export async function runNotificationJobs(env) {
     checkPoaExpiry(env),
     checkContracts(env),
     checkLegalRequests(env),
+    checkRealEstate(env),
   ]);
-  console.log(`✅ Created notifications: sessions=${sessions}, tasks=${tasks}, fees=${fees}, limits=${limits}, events=${events}, appeals=${appeals}, prescriptions=${prescriptions}, poas=${poas}, contracts=${contracts}, requests=${requests}`);
-  return { sessions, tasks, fees, limits, events, appeals, prescriptions, poas, contracts, requests };
+  console.log(`✅ Created notifications: sessions=${sessions}, tasks=${tasks}, fees=${fees}, limits=${limits}, events=${events}, appeals=${appeals}, prescriptions=${prescriptions}, poas=${poas}, contracts=${contracts}, requests=${requests}, realestate=${realestate}`);
+  return { sessions, tasks, fees, limits, events, appeals, prescriptions, poas, contracts, requests, realestate };
 }

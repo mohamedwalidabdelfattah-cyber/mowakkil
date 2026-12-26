@@ -154,13 +154,13 @@ export async function getAccess(env, authUser) {
   if (role === 'requester') scope = 'all';
 
   // نوع الحساب (شركة/مكتب): استعلام منفصل عشان لو العمود لسه مش موجود ميأثرش على الصلاحيات
-  let orgType = 'firm';
+  let orgType = 'firm', orgSector = null;
   try {
-    const o = await env.DB.prepare('SELECT org_type FROM office_settings WHERE office_id = ?').bind(authUser.office_id).first();
-    if (o?.org_type === 'company') orgType = 'company';
+    const o = await env.DB.prepare('SELECT org_type, sector FROM office_settings WHERE office_id = ?').bind(authUser.office_id).first();
+    if (o?.org_type === 'company') { orgType = 'company'; orgSector = o.sector || null; }
   } catch {}
 
-  const value = { role, roleLabel, permissions, scope, plan, downgraded, orgType };
+  const value = { role, roleLabel, permissions, scope, plan, downgraded, orgType, orgSector };
   if (cache.size > 1000) cache.clear();
   cache.set(authUser.user_id, { exp: Date.now() + 20_000, value });
   return value;
@@ -209,6 +209,7 @@ const RULES = [
   // طلبات الإدارات: الطالب (requester) بيقدّم ويتابع طلباته، والفريق القانوني بصلاحيات القضايا — الفحص جوه المسار
   [/^\/api\/legal-requests/, () => null],
   [/^\/api\/legal-overview$/, () => null],
+  [/^\/api\/re\//, () => null], // حزمة العقارات — الصلاحيات جوه المسار
   // بوابة الموكل
   [/^\/api\/clients\/(invite|cancel-invite|toggle-active|resend-invite|delete-account)$/, () => 'portal.manage'],
   [/^\/api\/clients/, crud('clients')],

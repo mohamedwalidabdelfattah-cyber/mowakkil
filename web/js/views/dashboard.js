@@ -205,6 +205,7 @@ function paint(host, d) {
         <div class="home-main">
           ${myDay(d)}
           ${attention(d)}
+          ${isCompany() && canView('realestate') ? '<div id="re-slot"></div>' : ''}
           ${isCompany() && canView('requests') ? '<div id="requests-slot"></div>' : ''}
           ${isCompany() && canView('contracts') ? '<div id="contracts-slot"></div>' : ''}
           <div id="onb-slot"></div>
@@ -220,10 +221,39 @@ function paint(host, d) {
     `;
 
   mountOnboarding(host.querySelector('#onb-slot'));
+  mountRealEstate(host.querySelector('#re-slot'));
   mountRequests(host.querySelector('#requests-slot'));
   mountContracts(host.querySelector('#contracts-slot'));
   mountProSlider(host.querySelector('#pro-slider-slot'));
   wire(host, d);
+}
+
+// ====== شركات العقارات: شيكات النهارده والمتأخرة والمرتدة ======
+async function mountRealEstate(slot) {
+  if (!slot) return;
+  let s;
+  try { s = await apiJson('/api/re/summary', { silent: true, skipCache: true }); } catch { return; }
+  if (!slot.isConnected || !s) return;
+  if (!s.projects) {
+    slot.innerHTML = `<div class="card home-card"><div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h3 style="margin:0;font-size:15px">🏢 المشروعات والوحدات</h3><button class="ghost btn-sm" data-re-go="">سجّل أول مشروع</button></div>
+      <div class="meta" style="margin:6px 0 0">سجّل وحدات مشروعاتك ومشتريها وجدول الشيكات، وهننبهك بالمستحق والمرتد ونفتح قضايا الشيكات بضغطة.</div></div>`;
+  } else {
+    const b = (f, n, label, color) => (n ? `<button class="ghost btn-sm" data-re-go="${f}" style="color:${color};font-weight:700">${label}</button>` : '');
+    const any = s.due_today || s.overdue || s.bounced_open || s.due_week;
+    slot.innerHTML = `<div class="card home-card">
+      <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <h3 style="margin:0;font-size:15px">🏢 الشيكات والأقساط</h3><button class="ghost btn-sm" data-re-go="">${count(s.projects)} مشروع · ${count(s.units)} وحدة</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0">
+        ${b('today', s.due_today, `📅 ${count(s.due_today)} مستحق النهارده (${fmtMoney(s.due_today_amount)})`, '#175CD3')}
+        ${b('bounced_open', s.bounced_open, `⛔ ${count(s.bounced_open)} مرتد من غير قضية`, '#B42318')}
+        ${b('overdue', s.overdue, `⏰ ${count(s.overdue)} متأخر مش متعلّم`, '#B54708')}
+        ${b('week', s.due_week, `🗓 ${count(s.due_week)} خلال أسبوع`, '')}
+        ${any ? '' : '<span class="meta" style="margin:0">✓ مفيش حاجة مستحقة النهارده</span>'}
+      </div></div>`;
+  }
+  slot.querySelectorAll('[data-re-go]').forEach(x => x.addEventListener('click', () => nav('realestate', x.dataset.reGo ? { filter: x.dataset.reGo } : {})));
 }
 
 // ====== حسابات الشركات: كارت طلبات الإدارات (بيظهر بس لما يكون فيه طلبات مفتوحة) ======

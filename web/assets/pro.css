@@ -504,3 +504,20 @@ html[data-theme="dark"] .lo-warn { color: #fec84b; } html[data-theme="dark"] .lo
 .lo-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; width: 100%; text-align: start; background: none;
   border: 1px solid var(--border-soft, #E3E7EF); border-radius: 10px; padding: 8px 10px; cursor: pointer; font: inherit; color: inherit; }
 @media (max-width: 420px) { .lo-two { grid-template-columns: 1fr; } }
+/* ===== حزمة العقارات ===== */
+.re-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.re-proj { cursor: pointer; transition: box-shadow .15s, transform .15s; }
+.re-proj:hover, .re-proj:focus-visible { box-shadow: 0 6px 18px rgba(16,24,40,.1); transform: translateY(-1px); }
+.re-proj-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 6px; margin-top: 10px; }
+.re-proj-stats > div { text-align: center; padding: 6px 4px; border-radius: 10px; background: var(--gray-50, #f8fafc); }
+.re-proj-stats b { display: block; font-size: 16px; }
+.re-proj-stats span { font-size: 11.5px; color: var(--text-3, #667085); }
+html[data-theme="dark"] .re-proj-stats > div { background: rgba(255,255,255,.05); }
+.re-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; margin-top: 10px; }
+.re-kv { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; margin-top: 6px; }
+.re-kv b { text-align: end; overflow-wrap: anywhere; }
+.re-table td { vertical-align: top; }
+.re-table .icon-btn { width: 30px; height: 30px; font-size: 14px; }
+.re-bulk { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; margin-bottom: 8px; border-radius: 12px; background: var(--surface, #fff); border: 1px solid var(--border-soft, #e5e7eb); box-shadow: 0 4px 14px rgba(16,24,40,.08); }
+html[data-theme="dark"] .re-bulk { background: var(--surface, #111827); }
+.re-acts { display: flex; gap: 4px; flex-wrap: nowrap; justify-content: flex-end; }

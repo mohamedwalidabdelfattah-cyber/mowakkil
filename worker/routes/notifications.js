@@ -53,6 +53,7 @@ export const NOTIF_TYPES = {
   legal_request_new:      { pref: 'notif_cases', perm: 'cases.view', cat: 'case' }, // طلب جديد من إدارة
   legal_request_assigned: { pref: 'notif_cases', perm: 'cases.view', cat: 'case' }, // اتكلّفت بطلب
   legal_request_overdue:  { pref: 'notif_cases', perm: 'cases.view', cat: 'case' }, // الطلب عدّى ميعاد الرد
+  re_payments_due:        { pref: 'notif_cases', perm: 'cases.view', cat: 'case' }, // حزمة العقارات: ملخص شيكات/أقساط النهارده والمتأخرة
   legal_request_update:   { pref: null,          perm: null,         cat: 'case' }, // رد أو تغيير حالة (للطالب أو المسؤول — بالاسم)
   limit_reached:    { pref: null, perm: 'subscription.manage', cat: 'system' },
   limit_warning:    { pref: null, perm: 'subscription.manage', cat: 'system' },

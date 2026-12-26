@@ -23,6 +23,7 @@ import * as outsideCounselRoutes  from './routes/outside-counsel.js'; // للش�
 import * as contractsRoutes       from './routes/contracts.js';       // للشركات: سجل العقود
 import * as legalRequestsRoutes   from './routes/legal-requests.js';  // للشركات: طلبات الإدارات
 import * as legalOverviewRoutes   from './routes/legal-overview.js';  // للشركات: تقرير الإدارة القانونية
+import * as realEstateRoutes      from './routes/real-estate.js';     // للشركات: حزمة العقارات
 import * as holidaysRoutes        from './routes/holidays.js'; // عطلات المكتب
 import * as calendarFeedRoutes    from './routes/calendar-feed.js'; // اشتراك التقويم (ICS)
 import * as intakeRoutes          from './routes/intake.js'; // البداية في دقيقة: صورة/إكسل/تجربة
@@ -110,6 +111,7 @@ const OFFICE_ROUTES = [
   ...contractsRoutes.routes,
   ...legalRequestsRoutes.routes,
   ...legalOverviewRoutes.routes,
+  ...realEstateRoutes.routes,
   ...holidaysRoutes.routes,
   ...calendarFeedRoutes.routes,
   ...intakeRoutes.routes,
