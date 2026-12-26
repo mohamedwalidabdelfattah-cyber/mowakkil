@@ -205,6 +205,7 @@ function paint(host, d) {
         <div class="home-main">
           ${myDay(d)}
           ${attention(d)}
+          ${isCompany() && canView('requests') ? '<div id="requests-slot"></div>' : ''}
           ${isCompany() && canView('contracts') ? '<div id="contracts-slot"></div>' : ''}
           <div id="onb-slot"></div>
         </div>
@@ -219,9 +220,27 @@ function paint(host, d) {
     `;
 
   mountOnboarding(host.querySelector('#onb-slot'));
+  mountRequests(host.querySelector('#requests-slot'));
   mountContracts(host.querySelector('#contracts-slot'));
   mountProSlider(host.querySelector('#pro-slider-slot'));
   wire(host, d);
+}
+
+// ====== حسابات الشركات: كارت طلبات الإدارات (بيظهر بس لما يكون فيه طلبات مفتوحة) ======
+async function mountRequests(slot) {
+  if (!slot) return;
+  let s;
+  try { s = await apiJson('/api/legal-requests/summary', { silent: true, skipCache: true }); } catch { return; }
+  if (!slot.isConnected || !s || !s.open) return;
+  const b = (f, n, label, color) => (n ? `<button class="ghost btn-sm" data-rq-go="${f}" style="${color ? `color:${color};` : ''}font-weight:700">${label} ${count(n)}</button>` : '');
+  slot.innerHTML = `<div class="card home-card">
+    <div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h3 style="margin:0;font-size:15px">📨 طلبات الإدارات</h3><button class="ghost btn-sm" data-rq-go="open">المفتوحة (${count(s.open)})</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0">
+      ${b('overdue', s.overdue, '⏰ متأخرة', '#B42318')}${b('new', s.new, '🆕 جديدة', '#175CD3')}${b('mine', s.mine, '👤 عليّا', '#B54708')}${b('unassigned', s.unassigned, 'من غير مسؤول', '')}
+    </div></div>`;
+  slot.querySelectorAll('[data-rq-go]').forEach(x => x.addEventListener('click', () => nav('requests', { filter: x.dataset.rqGo })));
 }
 
 // ====== حسابات الشركات: كارت العقود (مواعيد الإخطار والعقود اللي بتخلص) ======

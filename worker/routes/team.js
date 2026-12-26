@@ -35,8 +35,17 @@ async function planOf(env, officeId) {
 // ============================================================
 // صلاحياتي (الواجهة بتستخدمها تخفي الأقسام والأزرار)
 // ============================================================
-async function me({ env, access, authUser }) {
+async function me({ env, access, authUser, officeId }) {
+  // «موظف من الإدارات»: صفحته محتاجة اسمه وإدارته واسم الشركة (مفيش مسار تاني مسموح له)
+  let extra = {};
+  if (access.role === 'requester') {
+    const u = await env.DB.prepare(
+      `SELECT u.full_name, u.department, o.name AS office_name FROM users u LEFT JOIN offices o ON o.id = u.office_id WHERE u.id = ? AND u.office_id = ?`
+    ).bind(authUser.user_id, officeId).first().catch(() => null);
+    extra = { full_name: u?.full_name || null, department: u?.department || null, office_name: u?.office_name || null };
+  }
   return ok(env, {
+    ...extra,
     user_id: authUser.user_id,
     role: access.role,
     role_label: access.roleLabel,
@@ -51,7 +60,7 @@ async function me({ env, access, authUser }) {
 // أسماء أعضاء المكتب النشطين بس (لاختيار فريق القضية) — من غير إيميلات ولا تليفونات
 async function directory({ env, officeId }) {
   const { results } = await env.DB.prepare(
-    `SELECT id, full_name, role FROM users WHERE office_id = ? AND active = 1 ORDER BY full_name`
+    `SELECT id, full_name, role FROM users WHERE office_id = ? AND active = 1 AND role != 'requester' ORDER BY full_name`
   ).bind(officeId).all();
   return ok(env, (results || []).map(u => ({ id: u.id, full_name: u.full_name, role_label: ROLES[u.role]?.label || 'دور مخصص' })));
 }
@@ -59,11 +68,11 @@ async function directory({ env, officeId }) {
 // ============================================================
 // قايمة الفريق + الأدوار المتاحة في الباقة
 // ============================================================
-async function list({ env, officeId }) {
+async function list({ env, officeId, access }) {
   const plan = await planOf(env, officeId);
   const pa = planAccess(plan);
   const { results: users } = await env.DB.prepare(
-    `SELECT id, full_name, email, phone, role, scope, custom_role_id, active, last_login_at, created_at
+    `SELECT id, full_name, email, phone, role, scope, custom_role_id, active, last_login_at, created_at, department
      FROM users WHERE office_id = ? ORDER BY (role = 'admin') DESC, active DESC, id ASC`
   ).bind(officeId).all();
   let customRoles = [];
@@ -74,7 +83,7 @@ async function list({ env, officeId }) {
   return ok(env, {
     plan,
     users: users || [],
-    roles: rolesForPlan(plan),
+    roles: rolesForPlan(plan, access?.orgType),
     can_assign_scope: pa.assignedScope,
     can_custom_roles: pa.customRoles,
     custom_roles: customRoles,
@@ -86,8 +95,9 @@ async function list({ env, officeId }) {
 const safeParse = s => { try { const v = JSON.parse(s || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 
 // يتحقق إن الدور/النطاق مسموحين في الباقة
-async function validateRole(env, officeId, plan, { role, scope, custom_role_id }) {
+async function validateRole(env, officeId, plan, { role, scope, custom_role_id }, orgType = 'firm') {
   const pa = planAccess(plan);
+  if (ROLES[role]?.companyOnly && orgType !== 'company') return 'دور غير معروف';
   if (role === 'custom') {
     if (!pa.customRoles) return 'الأدوار المخصصة متاحة في الباقة المتقدمة بس';
     const r = await env.DB.prepare(`SELECT id FROM office_roles WHERE id = ? AND office_id = ?`).bind(toInt(custom_role_id), officeId).first();
@@ -103,7 +113,7 @@ async function validateRole(env, officeId, plan, { role, scope, custom_role_id }
 // ============================================================
 // إضافة عضو
 // ============================================================
-async function create({ request, env, authUser, officeId }) {
+async function create({ request, env, authUser, officeId, access }) {
   const b = await safeJson(request);
   if (!b) return fail(env, 'JSON غلط', 400);
   const fullName = String(b.full_name || '').trim();
@@ -123,7 +133,7 @@ async function create({ request, env, authUser, officeId }) {
   const role = String(b.role || 'lawyer');
   const scope = b.scope === 'assigned' ? 'assigned' : 'all';
   const plan = await planOf(env, officeId);
-  const roleErr = await validateRole(env, officeId, plan, { role, scope, custom_role_id: b.custom_role_id });
+  const roleErr = await validateRole(env, officeId, plan, { role, scope, custom_role_id: b.custom_role_id }, access?.orgType);
   if (roleErr) return fail(env, roleErr, 400, { code: 'ROLE_NOT_IN_PLAN' });
 
   const counts = await env.DB.prepare(
@@ -146,6 +156,11 @@ async function create({ request, env, authUser, officeId }) {
     `INSERT INTO users (office_id, email, phone, password_hash, salt, full_name, role, scope, custom_role_id)
      VALUES (?,?,?,?,?,?,?,?,?)`
   ).bind(officeId, email, phone, hash, salt, fullName, role, scope, role === 'custom' ? toInt(b.custom_role_id) : null).run();
+  // الإدارة اللي الموظف تبعها (حسابات الشركات) — عمود إضافي، فبنحدّثه لوحده
+  const dept = String(b.department || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (dept && access?.orgType === 'company') {
+    await env.DB.prepare('UPDATE users SET department = ? WHERE id = ? AND office_id = ?').bind(dept, r.meta.last_row_id, officeId).run().catch(() => {});
+  }
 
   await audit(env, {
     office_id: officeId, user_id: authUser.user_id, action: 'create', entity: 'user',
@@ -157,7 +172,7 @@ async function create({ request, env, authUser, officeId }) {
 // ============================================================
 // تعديل عضو (الدور / النطاق / التفعيل / الاسم)
 // ============================================================
-async function update({ request, env, authUser, officeId, params }) {
+async function update({ request, env, authUser, officeId, params, access }) {
   const id = toInt(params[0]);
   const b = await safeJson(request);
   if (!b) return fail(env, 'JSON غلط', 400);
@@ -183,7 +198,7 @@ async function update({ request, env, authUser, officeId, params }) {
 
   if (b.role !== undefined || b.scope !== undefined || b.custom_role_id !== undefined) {
     const plan = await planOf(env, officeId);
-    const roleErr = await validateRole(env, officeId, plan, { role, scope, custom_role_id: customRoleId });
+    const roleErr = await validateRole(env, officeId, plan, { role, scope, custom_role_id: customRoleId }, access?.orgType);
     if (roleErr) return fail(env, roleErr, 400, { code: 'ROLE_NOT_IN_PLAN' });
   }
   // إعادة تفعيل عضو = بيحسب من حد المستخدمين
@@ -198,6 +213,10 @@ async function update({ request, env, authUser, officeId, params }) {
   await env.DB.prepare(
     `UPDATE users SET role = ?, scope = ?, custom_role_id = ?, active = ?, full_name = ? WHERE id = ? AND office_id = ?`
   ).bind(role, scope, customRoleId, active, fullName, id, officeId).run();
+  if (b.department !== undefined && access?.orgType === 'company') {
+    const dept = String(b.department || '').replace(/\s+/g, ' ').trim().slice(0, 80) || null;
+    await env.DB.prepare('UPDATE users SET department = ? WHERE id = ? AND office_id = ?').bind(dept, id, officeId).run().catch(() => {});
+  }
   clearAccessCache(id);
 
   await audit(env, {

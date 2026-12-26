@@ -76,12 +76,20 @@ export const ROLES = {
     permissions: ['cases.view', 'clients.view', 'agenda.view', 'agenda.create', 'agenda.edit', 'tasks.view', 'tasks.edit', 'documents.view'],
     forceAssigned: true,
   },
+  // حسابات الشركات بس: موظف من إدارة تانية (مشتريات، مبيعات، موارد بشرية…) بيقدّم طلبات للشؤون القانونية
+  // ويتابع طلباته هو بس — من غير أي صلاحية على القضايا أو الجهات أو المستندات (index.js بيقفل أي مسار تاني)
+  requester: {
+    label: 'موظف من الإدارات (طلبات بس)', icon: '📨',
+    description: 'بيقدّم طلبات للإدارة القانونية ويتابع طلباته بس — مش بيشوف أي بيانات تانية.',
+    permissions: [],
+    companyOnly: true,
+  },
 };
 
 // ---------------- ربط الأدوار بالباقات ----------------
 const PLAN_ACCESS = {
-  starter:        { roles: ['admin', 'lawyer', 'secretary'], assignedScope: false, customRoles: false },
-  lifetime_basic: { roles: ['admin', 'lawyer', 'secretary'], assignedScope: false, customRoles: false },
+  starter:        { roles: ['admin', 'lawyer', 'secretary', 'requester'], assignedScope: false, customRoles: false },
+  lifetime_basic: { roles: ['admin', 'lawyer', 'secretary', 'requester'], assignedScope: false, customRoles: false },
   pro:            { roles: Object.keys(ROLES), assignedScope: true, customRoles: false },
   lifetime_pro:   { roles: Object.keys(ROLES), assignedScope: true, customRoles: false },
   plus:           { roles: Object.keys(ROLES), assignedScope: true, customRoles: true },
@@ -143,6 +151,7 @@ export async function getAccess(env, authUser) {
   let scope = row?.scope === 'assigned' ? 'assigned' : 'all';
   if (ROLES[role]?.forceAssigned) scope = 'assigned';
   if (role === 'admin' || !pa.assignedScope) scope = role === 'trainee' ? 'assigned' : 'all';
+  if (role === 'requester') scope = 'all';
 
   // نوع الحساب (شركة/مكتب): استعلام منفصل عشان لو العمود لسه مش موجود ميأثرش على الصلاحيات
   let orgType = 'firm';
@@ -197,6 +206,8 @@ const RULES = [
   // سجل العقود (وضع الشركة): نفس صلاحيات القضايا، وتغيير الحالة/التجديد/النسخ = تعديل
   [/^\/api\/contracts\/\d+\/(status|renew|versions)$/, () => 'cases.edit'],
   [/^\/api\/contracts/, crud('cases')],
+  // طلبات الإدارات: الطالب (requester) بيقدّم ويتابع طلباته، والفريق القانوني بصلاحيات القضايا — الفحص جوه المسار
+  [/^\/api\/legal-requests/, () => null],
   // بوابة الموكل
   [/^\/api\/clients\/(invite|cancel-invite|toggle-active|resend-invite|delete-account)$/, () => 'portal.manage'],
   [/^\/api\/clients/, crud('clients')],
@@ -344,9 +355,9 @@ export async function canAccessClient(env, access, authUser, clientId) {
 }
 
 /** للواجهة: الأدوار المتاحة في الباقة */
-export function rolesForPlan(plan) {
+export function rolesForPlan(plan, orgType = 'firm') {
   const pa = planAccess(plan);
-  return Object.entries(ROLES).map(([id, r]) => ({
+  return Object.entries(ROLES).filter(([, r]) => !r.companyOnly || orgType === 'company').map(([id, r]) => ({
     id, label: r.label, icon: r.icon, description: r.description,
     available: id === 'admin' || pa.roles.includes(id),
     forceAssigned: !!r.forceAssigned,

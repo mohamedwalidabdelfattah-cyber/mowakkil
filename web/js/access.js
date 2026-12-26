@@ -50,7 +50,7 @@ export function canView(view) {
   if ((base === 'judgments' || base === 'limitations' || base === 'papers') && !countryInfo().appealDeadlines) return false;
   // وضع الشركة: من غير تحصيل أتعاب ولا فواتير موكل، وفيه سجل المحامين الخارجيين
   if (!orgAllowsView(view)) return false;
-  if (base === 'counsel' || base === 'contracts') return isCompany() && can('cases.view');
+  if (base === 'counsel' || base === 'contracts' || base === 'requests') return isCompany() && can('cases.view');
   return can(VIEW_PERMS[view] || VIEW_PERMS[base]);
 }
 
@@ -61,6 +61,8 @@ export async function loadAccess() {
     state = me;
     try { localStorage.setItem(KEY, JSON.stringify(me)); } catch {}
     setOrgType(me?.org_type);
+    // «موظف من الإدارات»: ليه صفحة طلبات لوحدها (مش البرنامج كله)
+    if (me?.role === 'requester' && !/\/requests(\.html)?$/.test(location.pathname)) { location.replace('/requests.html'); return state; }
     document.dispatchEvent(new CustomEvent('mowakkil:access-changed', { detail: me }));
   } catch (e) {
     console.warn('access load failed:', e.message);

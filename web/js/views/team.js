@@ -73,6 +73,10 @@ function draw(host) {
           ${data.can_assign_scope ? '' : '<div class="meta" style="font-size:12px">متاحة من الباقة الاحترافية</div>'}
         </div>
       </div>
+      <div class="row" id="tm-dept-row" hidden>
+        <div><label>الإدارة اللي تبعها</label><input id="tm-dept" maxlength="80" placeholder="مثال: المشتريات، المبيعات، الموارد البشرية"></div>
+        <div class="meta" style="align-self:end;font-size:12.5px">📨 الموظف ده بيقدّم طلبات للإدارة القانونية ويتابع طلباته بس — مش هيشوف أي قضايا أو بيانات تانية.</div>
+      </div>
       <button class="btn btn-primary" id="tm-save" style="margin-top:10px">حفظ العضو</button>
       <div id="tm-status" class="status"></div>
     </div>
@@ -99,11 +103,11 @@ function memberRow(u) {
       <div class="team-avatar">${esc((u.full_name || '؟').charAt(0))}</div>
       <div class="team-info">
         <div class="team-name">${esc(u.full_name || '—')} ${isMe ? '<span class="badge active">أنت</span>' : ''} ${u.active ? '' : '<span class="badge suspended">موقوف</span>'}</div>
-        <div class="meta" style="margin:0">${esc(login)}${u.last_login_at ? ` · آخر دخول ${esc(String(u.last_login_at).slice(0, 10))}` : ''}</div>
+        <div class="meta" style="margin:0">${u.role === 'requester' && u.department ? `📨 ${esc(u.department)} · ` : ''}${esc(login)}${u.last_login_at ? ` · آخر دخول ${esc(String(u.last_login_at).slice(0, 10))}` : ''}</div>
       </div>
       <div class="team-controls">
         <select data-role ${isMe ? 'disabled title="مينفعش تغيّر دورك بنفسك"' : ''}>${roleOptions(u.role, u.custom_role_id)}</select>
-        <select data-scope ${!data.can_assign_scope || forced || u.role === 'admin' ? 'disabled' : ''} title="القضايا اللي يشوفها">
+        <select data-scope ${!data.can_assign_scope || forced || u.role === 'admin' || u.role === 'requester' ? 'disabled' : ''} title="القضايا اللي يشوفها">
           <option value="all" ${u.scope !== 'assigned' && !forced ? 'selected' : ''}>كل القضايا</option>
           <option value="assigned" ${u.scope === 'assigned' || forced ? 'selected' : ''}>المكلّف بيها بس</option>
         </select>
@@ -173,7 +177,7 @@ function roleEditor(role = null) {
     <div class="cr-editor">
       <label>اسم الدور</label><input id="cr-name" value="${esc(role?.name || '')}" placeholder="مثلاً: محامي أول">
       <div class="meta" style="margin:8px 0">ابدأ من دور جاهز:
-        ${data.roles.filter(r => r.id !== 'admin').map(r => `<button class="btn btn-ghost btn-sm" data-cr-preset="${r.id}">${r.icon} ${esc(r.label)}</button>`).join(' ')}
+        ${data.roles.filter(r => r.id !== 'admin' && r.id !== 'requester').map(r => `<button class="btn btn-ghost btn-sm" data-cr-preset="${r.id}">${r.icon} ${esc(r.label)}</button>`).join(' ')}
       </div>
       <table class="perm-matrix editable">
         ${modules.map(m => `<tr><th>${esc(m.label)}</th><td>${m.actions.map(a => `
@@ -205,6 +209,8 @@ function bind(host) {
   host.querySelector('#tm-role').addEventListener('change', e => {
     const forced = data.roles.find(r => r.id === e.target.value)?.forceAssigned;
     if (forced) host.querySelector('#tm-scope').value = 'assigned';
+    host.querySelector('#tm-dept-row').hidden = e.target.value !== 'requester';
+    if (data.can_assign_scope) host.querySelector('#tm-scope').disabled = e.target.value === 'requester';
   });
   host.querySelector('#tm-save').addEventListener('click', async () => {
     const st = host.querySelector('#tm-status');
@@ -219,6 +225,7 @@ function bind(host) {
         password: host.querySelector('#tm-pass').value,
         role, custom_role_id: customId,
         scope: host.querySelector('#tm-scope').value,
+        ...(role === 'requester' ? { department: host.querySelector('#tm-dept').value.trim() } : {}),
       }) });
       toast('اتضاف العضو ✓ — ابعتله بيانات الدخول', 'ok');
       await render(host);

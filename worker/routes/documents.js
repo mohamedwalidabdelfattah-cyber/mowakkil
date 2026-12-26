@@ -19,8 +19,11 @@ function companyDocScope(access, authUser) {
   return {
     sql: `${cs.sql} AND d.id NOT IN (SELECT v.document_id FROM contract_versions v JOIN contracts k ON k.id = v.contract_id
             WHERE v.office_id = ? AND v.document_id IS NOT NULL AND k.confidential = 1
-              AND COALESCE(k.owner_user_id, 0) != ? AND COALESCE(k.created_by, 0) != ?)`,
-    binds: [...cs.binds, authUser.office_id, authUser.user_id, authUser.user_id],
+              AND COALESCE(k.owner_user_id, 0) != ? AND COALESCE(k.created_by, 0) != ?)
+          AND d.id NOT IN (SELECT f.document_id FROM legal_request_files f JOIN legal_requests q ON q.id = f.request_id
+            WHERE f.office_id = ? AND q.confidential = 1 AND COALESCE(q.assigned_to, 0) != ?
+              AND COALESCE(q.created_by, 0) != ? AND COALESCE(q.requested_by, 0) != ?)`,
+    binds: [...cs.binds, authUser.office_id, authUser.user_id, authUser.user_id, authUser.office_id, authUser.user_id, authUser.user_id, authUser.user_id],
   };
 }
 async function docHidden(env, access, authUser, docId) {
@@ -104,7 +107,7 @@ function storageKey(officeId, { caseId, taskId, docType, fileName }) {
 // ============================================================
 // Upload
 // ============================================================
-async function upload({ request, env, authUser, officeId }) {
+export async function upload({ request, env, authUser, officeId }) {
   const url = new URL(request.url);
   const case_id = toInt(url.searchParams.get('case_id'));
   const task_id = toInt(url.searchParams.get('task_id'));
@@ -277,7 +280,7 @@ async function update({ request, env, authUser, officeId, params, access }) {
 // ============================================================
 // Download
 // ============================================================
-async function download({ env, officeId, params, access, authUser }) {
+export async function download({ env, officeId, params, access, authUser }) {
   const id = toInt(params[0]);
   if (authUser && await docHidden(env, access, authUser, id)) return fail(env, 'not found', 404);
   const doc = await env.DB.prepare(

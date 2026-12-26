@@ -533,9 +533,35 @@ export async function checkContracts(env) {
   return made;
 }
 
+// طلبات الإدارات اللي عدّت ميعاد الرد: تنبيه للمسؤول (أو للفريق لو مفيش مسؤول والطلب مش سري) — مرة في اليوم
+export async function checkLegalRequests(env) {
+  let made = 0;
+  try {
+    const today = cairoDay();
+    const { results } = await env.DB.prepare(
+      `SELECT q.id, q.office_id, q.title, q.ref_no, q.due_date, q.assigned_to, q.confidential, q.department FROM legal_requests q
+        WHERE q.status IN ('new','in_review','needs_info') AND q.due_date < ? AND q.deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.reference_type = 'legal_request' AND n.reference_id = q.id
+                            AND n.type = 'legal_request_overdue' AND date(n.created_at) = date('now'))
+        LIMIT 300`
+    ).bind(today).all();
+    for (const q of results || []) {
+      if (!q.assigned_to && q.confidential) continue;
+      const late = daysBetween(q.due_date, today);
+      if (await createNotification(env, {
+        officeId: q.office_id, userId: q.assigned_to || null, type: 'legal_request_overdue',
+        title: `⏰ طلب متأخر ${late} يوم — ${q.department ? q.department + ': ' : ''}${q.title}`.slice(0, 200),
+        body: `رقم ${q.ref_no || q.id} · كان المفروض الرد يوم ${q.due_date}`,
+        link: '#requests', icon: '⏰', priority: late >= 3 ? 'urgent' : 'high', referenceType: 'legal_request', referenceId: q.id,
+      })) made++;
+    }
+  } catch (e) { console.error('checkLegalRequests failed:', e.message); }
+  return made;
+}
+
 export async function runNotificationJobs(env) {
   console.log('=== Running notification jobs ===');
-  const [sessions, tasks, fees, limits, events, appeals, prescriptions, poas, contracts] = await Promise.all([
+  const [sessions, tasks, fees, limits, events, appeals, prescriptions, poas, contracts, requests] = await Promise.all([
     checkUpcomingSessions(env),
     checkDueTasks(env),
     checkOverdueFees(env),
@@ -545,7 +571,8 @@ export async function runNotificationJobs(env) {
     checkLimitationDeadlines(env),
     checkPoaExpiry(env),
     checkContracts(env),
+    checkLegalRequests(env),
   ]);
-  console.log(`✅ Created notifications: sessions=${sessions}, tasks=${tasks}, fees=${fees}, limits=${limits}, events=${events}, appeals=${appeals}, prescriptions=${prescriptions}, poas=${poas}, contracts=${contracts}`);
-  return { sessions, tasks, fees, limits, events, appeals, prescriptions, poas, contracts };
+  console.log(`✅ Created notifications: sessions=${sessions}, tasks=${tasks}, fees=${fees}, limits=${limits}, events=${events}, appeals=${appeals}, prescriptions=${prescriptions}, poas=${poas}, contracts=${contracts}, requests=${requests}`);
+  return { sessions, tasks, fees, limits, events, appeals, prescriptions, poas, contracts, requests };
 }

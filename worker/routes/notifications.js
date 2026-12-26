@@ -49,6 +49,11 @@ export const NOTIF_TYPES = {
   contract_notice:  { pref: 'notif_cases',    perm: 'cases.view',    cat: 'case' }, // آخر ميعاد للإخطار بعدم التجديد
   contract_renewed: { pref: 'notif_cases',    perm: 'cases.view',    cat: 'case' }, // اتجدد تلقائي
   contract_approval:{ pref: 'notif_cases',    perm: 'cases.view',    cat: 'case' }, // دورك تعتمد العقد (مستويات الاعتماد)
+  // طلبات الإدارات (حسابات الشركات بس)
+  legal_request_new:      { pref: 'notif_cases', perm: 'cases.view', cat: 'case' }, // طلب جديد من إدارة
+  legal_request_assigned: { pref: 'notif_cases', perm: 'cases.view', cat: 'case' }, // اتكلّفت بطلب
+  legal_request_overdue:  { pref: 'notif_cases', perm: 'cases.view', cat: 'case' }, // الطلب عدّى ميعاد الرد
+  legal_request_update:   { pref: null,          perm: null,         cat: 'case' }, // رد أو تغيير حالة (للطالب أو المسؤول — بالاسم)
   limit_reached:    { pref: null, perm: 'subscription.manage', cat: 'system' },
   limit_warning:    { pref: null, perm: 'subscription.manage', cat: 'system' },
   test:             { pref: null, perm: null, cat: 'system' },
@@ -152,6 +157,12 @@ export function visibility(access, authUser, muted = []) {
 
   // الأنواع اللي مش من حقه
   // + الأنواع اللي هو قافلها لنفسه من الإعدادات
+  // «موظف من الإدارات»: إشعارات طلباته هو بس (بالاسم)
+  if (access?.role === 'requester') {
+    sql += ` AND n.user_id = ? AND n.type = 'legal_request_update'`;
+    binds.push(uid);
+    return { sql, binds };
+  }
   const blocked = [...new Set([...Object.entries(NOTIF_TYPES)
     .filter(([, t]) => t.perm && !(access?.role === 'admin' || can(access, t.perm)))
     .map(([k]) => k), ...mutedTypes(muted)])];
@@ -179,8 +190,9 @@ export function visibility(access, authUser, muted = []) {
       sql += `
       AND (n.reference_type IS NOT 'contract' OR n.reference_id IN (
             SELECT k.id FROM contracts k WHERE k.owner_user_id = ? OR k.created_by = ?
-              OR k.case_id IN (SELECT case_id FROM case_members WHERE user_id = ?)))`;
-      binds.push(uid, uid, uid);
+              OR k.case_id IN (SELECT case_id FROM case_members WHERE user_id = ?)))
+      AND (n.reference_type IS NOT 'legal_request' OR n.user_id = ?)`;
+      binds.push(uid, uid, uid, uid);
     }
   } else if (access?.orgType === 'company' && access.role !== 'admin') {
     // وضع الشركة: إشعارات القضايا السرية (والجلسات والأحكام بتاعتها) لفريقها بس

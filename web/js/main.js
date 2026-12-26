@@ -39,6 +39,7 @@ registerView('cases',        () => import('./views/cases.js'));
 registerView('clients',      () => import('./views/clients.js'));
 registerView('counsel',      () => import('./views/counsel.js'));
 registerView('contracts',    () => import('./views/contracts.js'));
+registerView('requests',     () => import('./views/requests.js'));
 registerView('lawyers',      () => import('./views/lawyers.js'));
 registerView('fees',         () => import('./views/fees.js'));
 registerView('tasks',        () => import('./views/tasks.js'));
@@ -79,6 +80,7 @@ const moreView = {
         { id: 'papers',    icon: 'file', label: 'التوكيلات والتنفيذ' },
         { id: 'lawyers',   icon: 'gavel',     label: 'المحامون' },
         { id: 'contracts', icon: 'file',      label: 'العقود' },
+        { id: 'requests',  icon: 'inbox',     label: 'طلبات الإدارات' },
         { id: 'counsel',   icon: 'briefcase', label: 'المحامون الخارجيون' },
         { id: 'templates', icon: 'clipboard', label: 'الصيغ' },
         { id: 'search',    icon: 'scale',     label: 'البحث القانوني' },

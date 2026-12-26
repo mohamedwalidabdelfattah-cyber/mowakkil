@@ -21,6 +21,7 @@ import * as limitationsRoutes     from './routes/limitations.js'; // حاسبة 
 import * as papersRoutes          from './routes/papers.js'; // التوكيلات والتنفيذ وأوراق المحضرين
 import * as outsideCounselRoutes  from './routes/outside-counsel.js'; // للشركات: المحامين الخارجيين
 import * as contractsRoutes       from './routes/contracts.js';       // للشركات: سجل العقود
+import * as legalRequestsRoutes   from './routes/legal-requests.js';  // للشركات: طلبات الإدارات
 import * as holidaysRoutes        from './routes/holidays.js'; // عطلات المكتب
 import * as calendarFeedRoutes    from './routes/calendar-feed.js'; // اشتراك التقويم (ICS)
 import * as intakeRoutes          from './routes/intake.js'; // البداية في دقيقة: صورة/إكسل/تجربة
@@ -57,6 +58,8 @@ import * as saSalesRoutes         from './routes/sa-sales.js';
 import * as saSubscriptionsRoutes from './routes/sa-subscriptions.js';
 import { isAiRequest, checkAiQuota, recordAiUse } from './lib/ai-quota.js';
 import { ensureFinanceRepaired } from './services/finance-repair.js';
+
+const REQUESTER_PATHS = /^\/api\/(legal-requests(\/[\w/-]*)?|team\/me|notifications(\/[\w/-]*)?|auth\/(me|password|logout-all))$/;
 
 const PUBLIC_ROUTES = [
   ...authRoutes.publicRoutes,
@@ -104,6 +107,7 @@ const OFFICE_ROUTES = [
   ...papersRoutes.routes,
   ...outsideCounselRoutes.routes,
   ...contractsRoutes.routes,
+  ...legalRequestsRoutes.routes,
   ...holidaysRoutes.routes,
   ...calendarFeedRoutes.routes,
   ...intakeRoutes.routes,
@@ -191,6 +195,10 @@ async function handleFetch(request, env) {
 
     // الصلاحيات: كل طلب ليه صلاحية مطلوبة حسب القسم والإجراء (lib/permissions.js)
     const access = await getAccess(env, authUser);
+    // «موظف من الإدارات» (حسابات الشركات): طلباته وحسابه وإشعاراته بس — أي مسار تاني مقفول
+    if (access.role === 'requester' && !REQUESTER_PATHS.test(path)) {
+      return fail(env, 'الحساب ده للطلبات القانونية بس', 403, { code: 'PERMISSION_DENIED' }, request);
+    }
     const perm = permissionFor(method, path);
     if (perm && !can(access, perm)) {
       return fail(env, 'مش عندك صلاحية للإجراء ده — كلّم مالك المكتب', 403,
