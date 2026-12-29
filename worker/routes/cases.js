@@ -265,7 +265,8 @@ async function profile({ env, officeId, params, access }) {
 }
 
 // وضع الشركة: قضية سرية + المحامي الخارجي وميزانيته. undefined = مبعوتش (مايتغيّرش)
-const COMPANY_CASE_KEYS = ['confidential', 'outside_counsel_id', 'outside_budget'];
+const COMPANY_CASE_KEYS = ['confidential', 'outside_counsel_id', 'outside_budget', 'risk_level', 'provision'];
+const RISK_LEVELS = ['low', 'medium', 'high'];
 async function companyCaseFields(env, officeId, b) {
   const out = {};
   if (b.confidential !== undefined) out.confidential = b.confidential ? 1 : 0;
@@ -283,6 +284,19 @@ async function companyCaseFields(env, officeId, b) {
       const n = Number(b.outside_budget);
       if (!Number.isFinite(n) || n < 0 || n > 1e12) return { error: 'الميزانية لازم تكون رقم' };
       out.outside_budget = Math.round(n * 100) / 100;
+    }
+  }
+  if (b.risk_level !== undefined) {
+    if (b.risk_level === null || b.risk_level === '') out.risk_level = null;
+    else if (!RISK_LEVELS.includes(b.risk_level)) return { error: 'درجة الخطر مش معروفة' };
+    else out.risk_level = b.risk_level;
+  }
+  if (b.provision !== undefined) {
+    if (b.provision === null || b.provision === '') out.provision = null;
+    else {
+      const n = Number(b.provision);
+      if (!Number.isFinite(n) || n < 0 || n > 1e12) return { error: 'المخصص لازم يكون رقم' };
+      out.provision = Math.round(n * 100) / 100;
     }
   }
   return out;

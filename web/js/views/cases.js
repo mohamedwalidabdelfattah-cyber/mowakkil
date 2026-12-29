@@ -20,6 +20,10 @@ import { STAGES, SMART_FILTERS, caseStage, stageLabel, groupByStage } from '../c
 import { setFirstRun } from '../first-run.js';
 import { isCompany } from '../org.js';
 
+// تقدير الخطر (وضع الشركة)
+const RISK_OPTS = [{ value: 'low', label: 'منخفض' }, { value: 'medium', label: 'متوسط' }, { value: 'high', label: 'عالي' }];
+const riskBadge = (v) => { const o = RISK_OPTS.find(x => x.value === v); return o ? `<span class="risk-badge rk-${v}">${o.label}</span>` : ''; };
+
 const CASES_PAGE = 200; // القضايا بتتحمّل 200 200
 
 let currentFilters = {
@@ -611,17 +615,22 @@ async function editCaseInfo(c, onDone) {
         { name: 'outside_counsel_id', label: 'المحامي الخارجي', type: 'select', options: [{ value: '', label: '— الفريق الداخلي —' }, ...counsel.map(o => ({ value: String(o.id), label: esc(o.name) }))] },
         { name: 'outside_budget', label: `ميزانية المحامي الخارجي (${cur()})`, type: 'number' },
         { name: 'confidential', label: '🔒 قضية سرية؟ (تظهر لفريقها ومدير الإدارة بس)', type: 'select', options: [{ value: '0', label: 'لأ — عادية' }, { value: '1', label: 'أيوه — سرية' }] },
+        { name: 'risk_level', label: 'تقدير احتمالية الخسارة (لتقرير المخاطر)', type: 'select', options: [{ value: '', label: '— لسه متقدرتش —' }, ...RISK_OPTS] },
+        { name: 'provision', label: `المخصص المقترح (${cur()})`, type: 'number' },
       ] : []),
     ],
     initialData: { client_id: String(c.client_id || ''), case_number: c.case_number || '', court: c.court || '', degree: c.degree || '', case_type: c.case_type || '',
       opponent_name: c.opponent_name || '', client_role: c.client_role || '', subject: c.subject || '', claim_amount: c.claim_amount ?? '',
-      ...(company ? { outside_counsel_id: String(c.outside_counsel_id || ''), outside_budget: c.outside_budget ?? '', confidential: c.confidential ? '1' : '0' } : {}) },
+      ...(company ? { outside_counsel_id: String(c.outside_counsel_id || ''), outside_budget: c.outside_budget ?? '', confidential: c.confidential ? '1' : '0',
+        risk_level: c.risk_level || '', provision: c.provision ?? '' } : {}) },
     onSubmit: async (d) => {
       const body = { ...d, client_id: d.client_id || null };
       if (company) {
         body.outside_counsel_id = d.outside_counsel_id || null;
         body.outside_budget = Number(d.outside_budget) > 0 ? Number(d.outside_budget) : null;
         body.confidential = d.confidential === '1' ? 1 : 0;
+        body.risk_level = d.risk_level || null;
+        body.provision = d.provision === '' || d.provision == null ? null : Number(d.provision);
       }
       await apiJson(`/api/cases/${c.id}`, { method: 'PATCH', body: JSON.stringify(body) });
     },
@@ -795,6 +804,9 @@ export async function showCaseDetail(id, initialTab = 'overview') {
             </div>` : ''}
             ${c.outside_counsel_name ? `<div style="display:flex;justify-content:space-between;font-size:13.5px;margin-top:6px">
               <span>المحامي الخارجي:</span><strong>${esc(c.outside_counsel_name)}${c.outside_budget ? ' · الميزانية ' + fmtMoney(c.outside_budget) + ' ' + cur() : ''}</strong>
+            </div>` : ''}
+            ${company && (c.risk_level || c.provision) ? `<div style="display:flex;justify-content:space-between;font-size:13.5px;margin-top:6px">
+              <span>تقدير الخطر:</span><strong>${c.risk_level ? riskBadge(c.risk_level) : '—'}${c.provision ? ' · مخصص ' + fmtMoney(c.provision) + ' ' + cur() : ''}</strong>
             </div>` : ''}
             ${c.subject ? `<div style="font-size:13.5px;margin-top:8px;line-height:1.7"><span>موضوع الدعوى:</span> <strong style="font-weight:600">${esc(c.subject)}</strong></div>` : ''}
             <div style="display:flex;justify-content:space-between;font-size:13.5px;margin-top:6px">

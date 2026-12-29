@@ -51,6 +51,9 @@ export function canView(view) {
   // وضع الشركة: من غير تحصيل أتعاب ولا فواتير موكل، وفيه سجل المحامين الخارجيين
   if (!orgAllowsView(view)) return false;
   if (base === 'counsel' || base === 'contracts' || base === 'requests') return isCompany() && can('cases.view');
+  // تقرير الإدارة القانونية: مدير الإدارة والشريك، أو اللي عنده التقارير والقضايا كلها
+  if (base === 'lreport') return isCompany() && (state?.role === 'admin' || state?.role === 'partner'
+    || (state?.scope !== 'assigned' && can('cases.view') && can('reports.view')));
   return can(VIEW_PERMS[view] || VIEW_PERMS[base]);
 }
 

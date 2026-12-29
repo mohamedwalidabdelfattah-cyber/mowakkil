@@ -479,3 +479,28 @@ html[data-theme="dark"] .rq-badge.t-warn { color: #fec84b !important; background
 html[data-theme="dark"] .rq-badge.t-bad  { color: #fda29b !important; background: rgba(240,68,56,.16) !important; }
 html[data-theme="dark"] .rq-badge.t-ok   { color: #75e0a7 !important; background: rgba(23,178,106,.16) !important; }
 html[data-theme="dark"] .rq-badge.t-gray { color: #d0d5dd !important; background: rgba(255,255,255,.08) !important; }
+
+/* تقرير الإدارة القانونية (شركات) */
+.risk-badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.risk-badge.rk-high { background: rgba(192,57,43,.14); color: #b03a2e; }
+.risk-badge.rk-medium { background: rgba(230,126,34,.16); color: #b9650f; }
+.risk-badge.rk-low { background: rgba(39,174,96,.14); color: #1e8449; }
+.risk-badge.rk-none { background: rgba(127,140,141,.16); color: #5d6d7e; }
+html[data-theme="dark"] .risk-badge.rk-high { color: #fda29b; } html[data-theme="dark"] .risk-badge.rk-medium { color: #fec84b; }
+html[data-theme="dark"] .risk-badge.rk-low { color: #75e0a7; } html[data-theme="dark"] .risk-badge.rk-none { color: #d0d5dd; }
+html[data-theme="dark"] .lo-warn { color: #fec84b; } html[data-theme="dark"] .lo-bad { color: #fda29b; } html[data-theme="dark"] .lo-ok { color: #75e0a7; }
+.lo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.lo-card { text-align: center; padding: 10px 8px; border: 1px solid var(--border-soft, #E3E7EF); border-radius: 12px; background: var(--surface, #fff); }
+.lo-num { font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
+.lo-bad { color: #B42318; }
+.lo-warn { color: #B54708; }
+.lo-ok { color: #067647; }
+.lo-pct { font-weight: 800; }
+.lo-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+.lo-two > .card { margin: 0; }
+.lo-link { cursor: pointer; }
+.lo-link:hover td { background: var(--surface-2, rgba(0,0,0,.03)); }
+.lo-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.lo-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; width: 100%; text-align: start; background: none;
+  border: 1px solid var(--border-soft, #E3E7EF); border-radius: 10px; padding: 8px 10px; cursor: pointer; font: inherit; color: inherit; }
+@media (max-width: 420px) { .lo-two { grid-template-columns: 1fr; } }

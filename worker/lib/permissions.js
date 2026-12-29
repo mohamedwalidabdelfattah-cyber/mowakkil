@@ -208,6 +208,7 @@ const RULES = [
   [/^\/api\/contracts/, crud('cases')],
   // طلبات الإدارات: الطالب (requester) بيقدّم ويتابع طلباته، والفريق القانوني بصلاحيات القضايا — الفحص جوه المسار
   [/^\/api\/legal-requests/, () => null],
+  [/^\/api\/legal-overview$/, () => null],
   // بوابة الموكل
   [/^\/api\/clients\/(invite|cancel-invite|toggle-active|resend-invite|delete-account)$/, () => 'portal.manage'],
   [/^\/api\/clients/, crud('clients')],

@@ -1253,3 +1253,7 @@ CREATE TABLE IF NOT EXISTS legal_request_files (
 CREATE INDEX IF NOT EXISTS idx_lreq_files ON legal_request_files(request_id);
 CREATE INDEX IF NOT EXISTS idx_lreq_files_doc ON legal_request_files(document_id);
 ALTER TABLE users ADD COLUMN department TEXT;
+
+-- 088
+ALTER TABLE cases ADD COLUMN risk_level TEXT;
+ALTER TABLE cases ADD COLUMN provision REAL;
