@@ -53,7 +53,12 @@ async function getMySubscription({ env, officeId }) {
   const limits = effectiveLimits(sub);
 
   // الحالة الحقيقية من المكتب (هي اللي بتقفل/تفتح): بيانات قديمة فيها اشتراك «نشط» لمكتب لسه في التجربة
-  const office = await env.DB.prepare('SELECT status, trial_ends_at, suspended_reason FROM offices WHERE id = ?').bind(officeId).first();
+  // الاستعلامات دي مش معتمدة على بعض → مع بعض بدل ورا بعض
+  const [office, usage, ai] = await Promise.all([
+    env.DB.prepare('SELECT status, trial_ends_at, suspended_reason FROM offices WHERE id = ?').bind(officeId).first(),
+    getUsage(env, officeId),
+    getAiUsage(env, officeId, sub),
+  ]);
   const status = office?.status === 'trial' ? 'trial'
     : office?.status === 'suspended' ? (/التجربة|الاشتراك/.test(office.suspended_reason || '') ? 'expired' : 'suspended')
     : sub.status;
@@ -65,9 +70,6 @@ async function getMySubscription({ env, officeId }) {
       (new Date(targetDate) - new Date()) / 86400000
     ));
   }
-
-  const usage = await getUsage(env, officeId);
-  const ai = await getAiUsage(env, officeId, sub);
 
   return ok(env, {
     plan: sub.plan,

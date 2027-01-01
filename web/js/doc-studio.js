@@ -7,7 +7,8 @@ import { esc, toast, skeleton } from './ui.js';
 import { openModal } from './modal.js';
 import { mountExportMenu } from './exporter.js';
 import { isSaudi } from './country.js';
-import { mountTemplates } from './doc-templates.js';
+// القوالب (حوالي 700 ك.ب) بتتحمّل بس لما تاب القوالب يتفتح — مش مع أي شاشة بتستورد الاستوديو
+const mountTemplates = (...a) => import('./doc-templates.js').then(m => m.mountTemplates(...a));
 
 const DOC_TYPES_EG = ['مذكرة دفاع', 'صحيفة دعوى', 'صحيفة استئناف', 'إنذار على يد محضر', 'إنذار رسمي بفسخ عقد', 'عقد',
   'اتفاق صلح', 'بلاغ للنيابة العامة', 'شكوى إدارية', 'إخطار بإنهاء علاقة عمل', 'توكيل خاص'];

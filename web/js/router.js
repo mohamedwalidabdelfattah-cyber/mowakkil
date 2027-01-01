@@ -20,10 +20,22 @@ async function resolveView(name) {
 }
 
 // تحميل مسبق في الخلفية لشاشات معينة (بعد الدخول، في وقت فراغ المتصفح)
-export function prefetchViews(names) {
-  const run = () => names.forEach(n => { if (typeof views.get(n) === 'function') resolveView(n).catch(() => {}); });
-  if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 4000 });
-  else setTimeout(run, 1500);
+// شاشة واحدة كل مرة وفي وقت فراغ المتصفح بس — قبل كده كانت كلها بتتحمّل مع بعض (حوالي 1.7 م.ب)
+// فالقايمة والأزرار كانت بتتقل في أول ثواني بعد الفتح. كلها لسه بتتحمّل (للشغل من غير نت) بس على مهل.
+// extra: موديولات تانية (مش شاشات) بتتحمّل في الآخر بنفس الطريقة.
+export function prefetchViews(names, extra = []) {
+  const queue = [
+    ...names.filter(n => typeof views.get(n) === 'function').map(n => () => resolveView(n)),
+    ...extra,
+  ];
+  const idle = cb => ('requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 8000 }) : setTimeout(cb, 400));
+  const next = () => {
+    const job = queue.shift();
+    if (!job) return;
+    if (document.hidden) { queue.unshift(job); document.addEventListener('visibilitychange', next, { once: true }); return; }
+    idle(() => { Promise.resolve().then(job).catch(() => {}).finally(() => setTimeout(next, 300)); });
+  };
+  setTimeout(next, 2500);
 }
 
 export function getCurrentView() { return currentView; }

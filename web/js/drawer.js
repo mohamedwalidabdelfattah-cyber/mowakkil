@@ -117,7 +117,6 @@ export function openDrawer() {
   const backdrop = document.getElementById('drawer-backdrop');
   if (drawer) {
     drawer.classList.add('open');
-    drawer.style.right = '0';
     drawer.style.display = 'flex';
     drawer.style.zIndex = '9999';
   }
@@ -133,7 +132,6 @@ export function closeDrawer() {
   const backdrop = document.getElementById('drawer-backdrop');
   if (drawer) {
     drawer.classList.remove('open');
-    drawer.style.right = '-340px';
   }
   if (backdrop) {
     backdrop.classList.remove('open');

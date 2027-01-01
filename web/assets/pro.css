@@ -521,3 +521,11 @@ html[data-theme="dark"] .re-proj-stats > div { background: rgba(255,255,255,.05)
 .re-bulk { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; margin-bottom: 8px; border-radius: 12px; background: var(--surface, #fff); border: 1px solid var(--border-soft, #e5e7eb); box-shadow: 0 4px 14px rgba(16,24,40,.08); }
 html[data-theme="dark"] .re-bulk { background: var(--surface, #111827); }
 .re-acts { display: flex; gap: 4px; flex-wrap: nowrap; justify-content: flex-end; }
+
+/* القايمة الجانبية (موبايل وتابلت): بتتحرك بـ transform بدل right (من غير إعادة حساب الصفحة كل فريم)،
+   والخلفية تعتيم عادي بدل blur على الشاشة كلها (كان بيتقل مع اللوجو المتحرك) */
+@media (max-width: 1099.98px) {
+  .drawer { right: 0 !important; transform: translate3d(calc(100% + 24px), 0, 0); transition: transform .28s cubic-bezier(.4, 0, .2, 1) !important; will-change: transform; }
+  .drawer.open { transform: none; }
+  .drawer-backdrop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgba(0, 11, 25, .55) !important; transition: opacity .2s ease !important; }
+}

@@ -117,28 +117,39 @@ export async function clientBalances(env, officeId) {
 // ============================================================
 // الوضع المبسط: الفلوس اللي دخلت وخرجت فعلاً في فترة
 // ============================================================
-export async function cashSummary(env, officeId, from, to) {
-  const one = async (sql, ...b) => (await env.DB.prepare(sql).bind(...b).first()) || {};
-  const isCash = `TRIM(COALESCE(method, '')) IN ('', 'نقدي', 'نقدا', 'نقداً', 'كاش')`;
-  const pay = await one(
-    `SELECT COALESCE(SUM(amount), 0) AS total,
-            COALESCE(SUM(CASE WHEN ${isCash} THEN amount ELSE 0 END), 0) AS cash,
+// نفس الاستعلامات بتاعة «اللي دخل واللي خرج» — cashSummary (كاملة) وcashNet (الصافي بس للرئيسية) بيستخدموها
+const CASH_IS_CASH = `TRIM(COALESCE(method, '')) IN ('', 'نقدي', 'نقدا', 'نقداً', 'كاش')`;
+const CASH_PAY_SQL = `SELECT COALESCE(SUM(amount), 0) AS total,
+            COALESCE(SUM(CASE WHEN ${CASH_IS_CASH} THEN amount ELSE 0 END), 0) AS cash,
             COUNT(*) AS n
-     FROM payments WHERE office_id = ? AND payment_date BETWEEN ? AND ?`, officeId, from, to);
-  const office = await one(
-    `SELECT
+     FROM payments WHERE office_id = ? AND payment_date BETWEEN ? AND ?`;
+const CASH_OFFICE_SQL = `SELECT
        (SELECT COALESCE(SUM(total_amount), 0) FROM expenses WHERE office_id = ?1 AND approval_status = 'approved' AND COALESCE(is_reimbursable, 0) = 0 AND COALESCE(paid_from_trust, 0) = 0 AND expense_date BETWEEN ?2 AND ?3)
      + (SELECT COALESCE(SUM(se.amount), 0) FROM session_expenses se JOIN sessions s ON s.id = se.session_id JOIN cases c ON c.id = s.case_id
           WHERE c.office_id = ?1 AND se.billable = 0 AND substr(se.created_at, 1, 10) BETWEEN ?2 AND ?3)
-     + (SELECT COALESCE(SUM(amount), 0) FROM task_expenses WHERE office_id = ?1 AND billable = 0 AND substr(created_at, 1, 10) BETWEEN ?2 AND ?3) AS total`,
-    officeId, from, to);
-  const forClients = await one(
-    `SELECT
+     + (SELECT COALESCE(SUM(amount), 0) FROM task_expenses WHERE office_id = ?1 AND billable = 0 AND substr(created_at, 1, 10) BETWEEN ?2 AND ?3) AS total`;
+const CASH_CLIENTS_SQL = `SELECT
        (SELECT COALESCE(SUM(total_amount), 0) FROM expenses WHERE office_id = ?1 AND approval_status = 'approved' AND is_reimbursable = 1 AND expense_date BETWEEN ?2 AND ?3)
      + (SELECT COALESCE(SUM(se.amount), 0) FROM session_expenses se JOIN sessions s ON s.id = se.session_id JOIN cases c ON c.id = s.case_id
           WHERE c.office_id = ?1 AND se.billable = 1 AND substr(se.created_at, 1, 10) BETWEEN ?2 AND ?3)
-     + (SELECT COALESCE(SUM(amount), 0) FROM task_expenses WHERE office_id = ?1 AND billable = 1 AND substr(created_at, 1, 10) BETWEEN ?2 AND ?3) AS total`,
-    officeId, from, to);
+     + (SELECT COALESCE(SUM(amount), 0) FROM task_expenses WHERE office_id = ?1 AND billable = 1 AND substr(created_at, 1, 10) BETWEEN ?2 AND ?3) AS total`;
+
+/** صافي الفترة بس (اللي دخل − مصاريف المكتب − المصاريف على الموكلين) — نفس رقم cashSummary().net في طلب واحد للقاعدة */
+export async function cashNet(env, officeId, from, to) {
+  const [p, o, c] = await env.DB.batch([
+    env.DB.prepare(CASH_PAY_SQL).bind(officeId, from, to),
+    env.DB.prepare(CASH_OFFICE_SQL).bind(officeId, from, to),
+    env.DB.prepare(CASH_CLIENTS_SQL).bind(officeId, from, to),
+  ]);
+  const v = r => Number(r?.results?.[0]?.total) || 0;
+  return { net: v(p) - v(o) - v(c) };
+}
+
+export async function cashSummary(env, officeId, from, to) {
+  const one = async (sql, ...b) => (await env.DB.prepare(sql).bind(...b).first()) || {};
+  const pay = await one(CASH_PAY_SQL, officeId, from, to);
+  const office = await one(CASH_OFFICE_SQL, officeId, from, to);
+  const forClients = await one(CASH_CLIENTS_SQL, officeId, from, to);
   const agreed = await one(
     `SELECT COALESCE(SUM(amount_due), 0) AS total, COUNT(*) AS n FROM fees WHERE office_id = ? AND substr(created_at, 1, 10) BETWEEN ? AND ?`, officeId, from, to);
   // الفلوس اللي معاك دلوقتي (الصندوق والبنك من الدفاتر)

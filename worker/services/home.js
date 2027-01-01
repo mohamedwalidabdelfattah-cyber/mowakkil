@@ -5,7 +5,7 @@
 import { officeToday, addDays } from '../lib/today.js';
 import { caseScope, can, confidentialScope } from '../lib/permissions.js';
 import { checkFeature } from '../middleware/feature-gate.js';
-import { cashSummary } from './client-statement.js';
+import { cashNet } from './client-statement.js';
 
 export const STALE_DAYS = 30;        // نفس case-stages.js
 export const APPEAL_SOON_DAYS = 14;  // نفس case-stages.js
@@ -16,7 +16,12 @@ const URGENT_DAYS = 30;
 const n = v => Number(v) || 0;
 
 export async function homeSummary(env, officeId, { access, authUser }) {
-  const today = await officeToday(env, officeId);
+  // اليوم والباقة مع بعض (كانوا بيستنوا بعض)
+  const wantFees = can(access, 'fees.view');
+  const [today, feeFeature] = await Promise.all([
+    officeToday(env, officeId),
+    wantFees ? checkFeature(env, officeId, 'finance').catch(() => false) : false,
+  ]);
   const tomorrow = addDays(today, 1);
   const week = addDays(today, 7);
   const sc = caseScope(access, authUser, 'c.id');
@@ -25,7 +30,7 @@ export async function homeSummary(env, officeId, { access, authUser }) {
   const seeCases = can(access, 'cases.view');
   const seeClients = can(access, 'clients.view');
   const seeTasks = can(access, 'tasks.view');
-  const seeFees = can(access, 'fees.view') && await checkFeature(env, officeId, 'finance').catch(() => false);
+  const seeFees = wantFees && feeFeature;
 
   const q = [];      // [key, statement, kind]
   const add = (key, sql, binds, kind = 'first') => q.push([key, env.DB.prepare(sql).bind(...binds), kind]);
@@ -124,7 +129,7 @@ export async function homeSummary(env, officeId, { access, authUser }) {
 
   const [rows, cash] = await Promise.all([
     q.length ? env.DB.batch(q.map(x => x[1])) : [],
-    seeFees ? cashSummary(env, officeId, today.slice(0, 8) + '01', today).catch(() => null) : null,
+    seeFees ? cashNet(env, officeId, today.slice(0, 8) + '01', today).catch(() => null) : null,
   ]);
   const r = {};
   q.forEach(([key, , kind], i) => { const res = rows[i]?.results || []; r[key] = kind === 'all' ? res : (res[0] || {}); });

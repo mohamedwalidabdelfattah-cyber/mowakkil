@@ -358,13 +358,13 @@ if (getToken()) {
   }
   // الشاشات الأكتر استخداماً تتحمل في الخلفية عشان التنقل يبقى فوري
   // كل الشاشات بتتحمّل في الخلفية (وبتتحفظ على الجهاز) عشان أي شاشة تفتح من غير نت
+  // موديولات بتتحمّل جوه الشاشات وقت الحاجة — بتتحمّل في الآخر عشان تبقى متاحة من غير نت
   prefetchViews(['cases', 'clients', 'tasks', 'agenda', 'fees', 'search', 'money', 'accounting', 'reports',
-    'lawyers', 'calc', 'settings', 'subscription', 'team']);
-  // موديولات بتتحمّل جوه الشاشات وقت الحاجة — نحمّلها كمان عشان تبقى متاحة من غير نت
-  setTimeout(() => {
-    import('./views/invoice-detail.js').catch(() => {});
-    import('./ai-privacy.js').catch(() => {});
-  }, 6000);
+    'lawyers', 'calc', 'settings', 'subscription', 'team'], [
+    () => import('./views/invoice-detail.js'),
+    () => import('./ai-privacy.js'),
+    () => import('./doc-templates.js'),
+  ]);
   initSubscription();
   // الفصحى المبسطة للمكاتب السعودية (طبقة عرض — المصري زي ما هو)
   startMSA();
